@@ -107,6 +107,7 @@ export interface ICEvalInput {
 
 export interface ICEvalOutput {
   drivenPins: Record<number, LogicLevel>;
+  asyncTriggered?: boolean;
 }
 
 /**
@@ -126,6 +127,7 @@ export function evaluateIC({
 
   const p = (n: number): LogicLevel => pinInputs[n] ?? 'Z';
   const out: Record<number, LogicLevel> = {};
+  let asyncTriggered = false;
 
   switch (partNumber) {
     // ======================== GROUP A: BASIC LOGIC GATES ========================
@@ -722,6 +724,7 @@ export function evaluateIC({
         (r9_1 === 'Z' && r9_2 === 1);
 
       if (r9Active) {
+        asyncTriggered = true;
         if (commitSequential) {
           ff.qa = 1;
           ff.mod5Val = 4; // QD=1, QC=0, QB=0 -> 1001 = 9
@@ -731,6 +734,7 @@ export function evaluateIC({
         out[8] = 0;
         out[11] = 1;
       } else if (r0Active) {
+        asyncTriggered = true;
         if (commitSequential) {
           ff.qa = 0;
           ff.mod5Val = 0;
@@ -790,8 +794,10 @@ export function evaluateIC({
       if (runtime.prevClockState.down === undefined) runtime.prevClockState.down = down;
 
       if (clr === 1) {
+        asyncTriggered = true;
         if (commitSequential) ff.bcd = 0;
       } else if (clr === 0 && load === 0) {
+        asyncTriggered = true;
         const a = withDefault(p(15), 0);
         const b = withDefault(p(1), 0);
         const c = withDefault(p(10), 0);
@@ -941,5 +947,5 @@ export function evaluateIC({
       break;
   }
 
-  return { drivenPins: out };
+  return { drivenPins: out, asyncTriggered };
 }

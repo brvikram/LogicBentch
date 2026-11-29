@@ -54,11 +54,6 @@ function createEmptyDisplayState(caLevel: LogicLevel = 'Z'): SevenSegmentDigitSt
   };
 }
 
-interface SequentialPreStepSnapshot {
-  flipFlopState?: ICInstanceRuntimeState['flipFlopState'];
-  prevClockState?: ICInstanceRuntimeState['prevClockState'];
-}
-
 /**
  * Stateful Digital Simulation Engine instance.
  * Preserves sequential flip-flop, counter, shift-register, and 6116 SRAM states
@@ -279,17 +274,6 @@ export class DigitalSimulationEngine {
       }
     }
 
-    // Snapshot pre-step sequential state for each placed IC so multi-IC cascades
-    // evaluate clock transitions against the true pre-step state across delta cycles.
-    const preStepSequential = new Map<string, SequentialPreStepSnapshot>();
-    for (const placed of circuit.placedICs) {
-      const rt = this.icRuntime.get(placed.instanceId)!;
-      preStepSequential.set(placed.instanceId, {
-        flipFlopState: rt.flipFlopState ? { ...rt.flipFlopState } : undefined,
-        prevClockState: rt.prevClockState ? { ...rt.prevClockState } : undefined,
-      });
-    }
-
     // Track per-IC driven pin states across delta cycles (seeded from previous step's steady outputs)
     const icDrivenByInstance = new Map<string, Record<number, LogicLevel>>();
     for (const placed of circuit.placedICs) {
@@ -368,7 +352,32 @@ export class DigitalSimulationEngine {
       return resolveDrivers(drivers);
     };
 
-    // Iterative event-driven propagation across all placed ICs
+    // Warm-start initial output states for newly placed ICs (without committing clock edges)
+    // so downstream sequential clock pins see settled power-on Q=0/~Q=1 instead of floating 'Z'.
+    for (const placed of circuit.placedICs) {
+      if (icDrivenByInstance.has(placed.instanceId)) continue;
+      const def = getICDefinition(placed.partNumber);
+      const rt = this.icRuntime.get(placed.instanceId)!;
+      if (!def || !rt.powered) continue;
+      const pinInputs: Record<number, LogicLevel> = {};
+      for (const pin of def.pins) {
+        const term = getICPinTerminalId(placed, pin.pin);
+        if (!term) continue;
+        pinInputs[pin.pin] = resolvePinInput(placed.instanceId, pin.pin, netlist.getNetId(term));
+      }
+      const warmRes = evaluateIC({
+        partNumber: placed.partNumber,
+        pinInputs,
+        runtime: rt,
+        commitSequential: false,
+      });
+      icDrivenByInstance.set(placed.instanceId, warmRes.drivenPins);
+    }
+
+    // Iterative double-buffered (non-blocking) event-driven propagation across all placed ICs.
+    // All ICs read the same pre-cycle outputs and publish next-cycle outputs simultaneously,
+    // ensuring accurate setup/hold sampling for synchronous feedback (ring counters, sync counters,
+    // FF conversions) while still propagating ripple clocks and async presets cleanly.
     const MAX_DELTA_CYCLES = 16;
     let settled = false;
     let deltaCount = 0;
@@ -376,22 +385,12 @@ export class DigitalSimulationEngine {
     for (let cycle = 0; cycle < MAX_DELTA_CYCLES; cycle++) {
       deltaCount = cycle + 1;
       let changed = false;
+      const nextDrivenBatch = new Map<string, Record<number, LogicLevel>>();
 
       for (const placed of circuit.placedICs) {
         const def = getICDefinition(placed.partNumber);
         const rt = this.icRuntime.get(placed.instanceId)!;
         if (!def) continue;
-
-        // Restore pre-step sequential state before evaluating this IC on the current delta cycle
-        const seqSnap = preStepSequential.get(placed.instanceId);
-        if (seqSnap) {
-          if (seqSnap.flipFlopState) {
-            rt.flipFlopState = { ...seqSnap.flipFlopState };
-          }
-          if (seqSnap.prevClockState) {
-            rt.prevClockState = { ...seqSnap.prevClockState };
-          }
-        }
 
         const pinInputs: Record<number, LogicLevel> = {};
         for (const pin of def.pins) {
@@ -421,7 +420,11 @@ export class DigitalSimulationEngine {
             break;
           }
         }
-        icDrivenByInstance.set(placed.instanceId, nextDriven);
+        nextDrivenBatch.set(placed.instanceId, nextDriven);
+      }
+
+      for (const [id, driven] of nextDrivenBatch.entries()) {
+        icDrivenByInstance.set(id, driven);
       }
 
       if (!changed) {
@@ -538,7 +541,11 @@ export class DigitalSimulationEngine {
           arr.push({ label: `${placed.partNumber} Pin ${pin.pin} (${pin.name})`, level: outVal });
         }
 
-        if (pin.direction === 'input' && val === 'Z') {
+        const isUnusedSramUpperAddr =
+          placed.partNumber === '6116' &&
+          (pin.pin <= 6 || pin.pin === 19 || pin.pin === 22 || pin.pin === 23);
+
+        if (pin.direction === 'input' && val === 'Z' && !isUnusedSramUpperAddr) {
           if (def.family === 'CMOS' || hasAnySignalWire) {
             floatingInputNames.push(`${pin.pin}:${pin.name}`);
           }

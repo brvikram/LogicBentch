@@ -186,18 +186,72 @@ export interface ExperimentTruthRow {
   passed?: boolean;
 }
 
-export interface ExperimentTemplate {
+export interface ExperimentTableColumn {
+  key: string;
+  label: string;
+  sublabel?: string;
+}
+
+export interface ExperimentTableRow {
+  id: string;
+  values: Record<string, string>;
+  note?: string;
+  /** Optional live-test switch mapping (e.g. { SW0: 0, SW1: 1 }) */
+  testInputs?: Record<string, 0 | 1>;
+  /** Optional expected LED outputs (e.g. { LED0: 1, LED1: 0 }) */
+  testExpected?: Record<string, 0 | 1 | 'X' | 'Z'>;
+  /** Optional expected 7-segment display pattern on DISP1 (e.g. "0", "8", "Blank") */
+  expectedDisplay?: string;
+}
+
+export interface ExperimentTruthTableSection {
   id: string;
   title: string;
-  category: string;
-  isExample: boolean;
+  subtitle?: string;
+  inputColumns: ExperimentTableColumn[];
+  outputColumns: ExperimentTableColumn[];
+  rows: ExperimentTableRow[];
+}
+
+export type ExperimentGroup = 'Combinational Logic' | 'Sequential Logic' | 'Memory';
+
+export interface ExperimentPresetCircuit {
+  placedICs: Array<{ socketId: ZIFSocketId; partNumber: string }>;
+  wires: Array<{ from: TerminalId; to: TerminalId; color?: WireColor }>;
+  initialSwitches?: Record<number, 0 | 1>;
+  clockMode?: 'manual' | 'single-step';
+}
+
+export interface ExperimentControlKey {
+  control: string;
+  label: string;
+  role: 'input' | 'output' | 'clock' | 'display';
+}
+
+export interface ExperimentCircuitPart {
+  id: string;
+  shortTitle: string;
+  title: string;
   aim: string;
   requiredICs: string[];
-  constructionNotes: string[];
+  mode: 'combinational' | 'sequential' | 'display' | 'memory';
+  controlKey: ExperimentControlKey[];
+  steps: string[];
+  tip?: string;
   pinConnections: Array<{ from: string; to: string; signal: string }>;
-  procedure: string[];
-  truthTable: ExperimentTruthRow[];
-  expectedResult: string;
+  truthTables: ExperimentTruthTableSection[];
+  preset: ExperimentPresetCircuit;
+}
+
+export interface ManualExperiment {
+  id: string;
+  number: number;
+  expLabel: string;
+  title: string;
+  group: ExperimentGroup;
+  manualPages: string;
+  summary: string;
+  parts: ExperimentCircuitPart[];
 }
 
 export interface ProjectDocument {

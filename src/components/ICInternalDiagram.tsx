@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ICDefinition, LogicLevel } from '../types/circuit';
+import { SvgLogicText, stripTildeText } from './LogicLabel';
 
 interface ICInternalDiagramProps {
   ic: ICDefinition;
@@ -113,12 +114,12 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
         title: 'SN74LS83A 4-BIT BINARY FULL ADDER',
         subtitle: '4 Full-Adder Stages + Lookahead Carry Generator',
         stages: [
-          { heading: 'STAGE 1 & 2 ADDERS', subline: 'FA1(A1,B1,C0) · FA2(A2,B2,C1)' },
-          { heading: 'LOOKAHEAD CARRY GEN', subline: 'Fast Internal C1, C2, C3, C4' },
+          { heading: 'STAGE 1 & 2 ADDERS', subline: 'FA1(A1,B1,Cin) · FA2(A2,B2,C1)' },
+          { heading: 'LOOKAHEAD CARRY GEN', subline: 'Fast Internal C1, C2, C3, Cout' },
           { heading: 'STAGE 3 & 4 ADDERS', subline: 'FA3(A3,B3,C2) · FA4(A4,B4,C3)' },
         ],
         leftPins: [
-          { pin: 13, name: 'C0', role: 'IN' },
+          { pin: 13, name: 'Cin', role: 'IN' },
           { pin: 10, name: 'A1', role: 'IN' },
           { pin: 8, name: 'A2', role: 'IN' },
           { pin: 3, name: 'A3', role: 'IN' },
@@ -129,14 +130,14 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
           { pin: 16, name: 'B4', role: 'IN' },
         ],
         rightPins: [
-          { pin: 9, name: 'Σ1', role: 'OUT' },
-          { pin: 6, name: 'Σ2', role: 'OUT' },
-          { pin: 2, name: 'Σ3', role: 'OUT' },
-          { pin: 15, name: 'Σ4', role: 'OUT' },
-          { pin: 14, name: 'C4', role: 'OUT' },
+          { pin: 9, name: 'S1', role: 'OUT' },
+          { pin: 6, name: 'S2', role: 'OUT' },
+          { pin: 2, name: 'S3', role: 'OUT' },
+          { pin: 15, name: 'S4', role: 'OUT' },
+          { pin: 14, name: 'Cout', role: 'OUT' },
         ],
         powerLine: 'Supply: VCC = Pin 5 (+5V) · GND = Pin 12 (0V)',
-        operationLine: 'Function: Σ4..Σ1 + C4 = (A4..A1) + (B4..B1) + C0',
+        operationLine: 'Function: S4..S1 + Cout = (A4..A1) + (B4..B1) + Cin',
       };
     case '7485':
       return {
@@ -161,9 +162,9 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
           { pin: 4, name: 'IA>B', role: 'IN' },
         ],
         rightPins: [
-          { pin: 5, name: 'OA>B', role: 'OUT' },
-          { pin: 6, name: 'OA=B', role: 'OUT' },
-          { pin: 7, name: 'OA<B', role: 'OUT' },
+          { pin: 5, name: 'A>B', role: 'OUT' },
+          { pin: 6, name: 'A=B', role: 'OUT' },
+          { pin: 7, name: 'A<B', role: 'OUT' },
         ],
         powerLine: 'Supply: VCC = Pin 16 (+5V) · GND = Pin 8 (0V)',
         operationLine: 'Cascade: Tie IA=B (Pin 3)=1, IA<B=0, IA>B=0 for single IC',
@@ -203,16 +204,16 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
         title: 'SN74LS139 DUAL 2-TO-4 DECODER / DEMUX',
         subtitle: 'Two Independent 2-to-4 Active-Low NAND Decoders',
         stages: [
-          { heading: 'DECODER 1 (PINS 1..7)', subline: '~1G=0: (1B,1A) -> ~1Y0..~1Y3' },
-          { heading: 'DECODER 2 (PINS 9..15)', subline: '~2G=0: (2B,2A) -> ~2Y0..~2Y3' },
+          { heading: 'DECODER 1 (PINS 1..7)', subline: '~E1=0: (1S1,1S0) -> ~1Y0..~1Y3' },
+          { heading: 'DECODER 2 (PINS 9..15)', subline: '~E2=0: (2S1,2S0) -> ~2Y0..~2Y3' },
         ],
         leftPins: [
-          { pin: 1, name: '~1G', role: 'EN' },
-          { pin: 2, name: '1A', role: 'IN' },
-          { pin: 3, name: '1B', role: 'IN' },
-          { pin: 15, name: '~2G', role: 'EN' },
-          { pin: 14, name: '2A', role: 'IN' },
-          { pin: 13, name: '2B', role: 'IN' },
+          { pin: 1, name: '~E1', role: 'EN' },
+          { pin: 2, name: '1S0', role: 'IN' },
+          { pin: 3, name: '1S1', role: 'IN' },
+          { pin: 15, name: '~E2', role: 'EN' },
+          { pin: 14, name: '2S0', role: 'IN' },
+          { pin: 13, name: '2S1', role: 'IN' },
         ],
         rightPins: [
           { pin: 4, name: '~1Y0', role: 'OUT' },
@@ -225,7 +226,7 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
           { pin: 9, name: '~2Y3', role: 'OUT' },
         ],
         powerLine: 'Supply: VCC = Pin 16 (+5V) · GND = Pin 8 (0V)',
-        operationLine: 'Active-Low Enable (~1G, ~2G) & Active-Low Outputs (~Y = 0)',
+        operationLine: 'Active-Low Enable (~E1, ~E2) & Active-Low Outputs (~Y = 0)',
       };
     case '7446':
     case '7447':
@@ -293,15 +294,15 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
         title: 'SN74LS151 8-TO-1 DATA MULTIPLEXER',
         subtitle: '3-Bit Select Decoder + 8-Channel AND-OR Tree',
         stages: [
-          { heading: 'SELECT & STROBE', subline: 'Address C(9), B(10), A(11) · ~G(7)' },
+          { heading: 'SELECT & ENABLE', subline: 'Select S2(9), S1(10), S0(11) · ~EN(7)' },
           { heading: '8× AND STEERING', subline: 'Selects 1 of 8 Inputs D0..D7' },
-          { heading: 'COMPLEMENTARY OUT', subline: 'True Y (Pin 5) & Inverted ~W (Pin 6)' },
+          { heading: 'COMPLEMENTARY OUT', subline: 'True Y (Pin 5) & Inverted ~Y (Pin 6)' },
         ],
         leftPins: [
-          { pin: 7, name: '~G', role: 'EN' },
-          { pin: 11, name: 'A', role: 'SEL' },
-          { pin: 10, name: 'B', role: 'SEL' },
-          { pin: 9, name: 'C', role: 'SEL' },
+          { pin: 7, name: '~EN', role: 'EN' },
+          { pin: 11, name: 'S0', role: 'SEL' },
+          { pin: 10, name: 'S1', role: 'SEL' },
+          { pin: 9, name: 'S2', role: 'SEL' },
           { pin: 4, name: 'D0', role: 'IN' },
           { pin: 3, name: 'D1', role: 'IN' },
           { pin: 2, name: 'D2', role: 'IN' },
@@ -313,40 +314,40 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
         ],
         rightPins: [
           { pin: 5, name: 'Y', role: 'OUT' },
-          { pin: 6, name: '~W', role: 'OUT' },
+          { pin: 6, name: '~Y', role: 'OUT' },
         ],
         powerLine: 'Supply: VCC = Pin 16 (+5V) · GND = Pin 8 (0V)',
-        operationLine: 'When ~G=0: Y = D[CBA], ~W = ~Y · When ~G=1: Y=0, ~W=1',
+        operationLine: 'When ~EN=0: Y = D[S2S1S0], ~Y = inverted · When ~EN=1: Y=0, ~Y=1',
       };
     case '74153':
       return {
         title: 'SN74LS153 DUAL 4-TO-1 MULTIPLEXER',
-        subtitle: 'Common Select Lines (B, A) + Dual 4-to-1 MUX',
+        subtitle: 'Common Select Lines (S1, S0) + Dual 4-to-1 MUX',
         stages: [
-          { heading: 'COMMON SELECT', subline: 'Select B (Pin 2), Select A (Pin 14)' },
-          { heading: 'MUX 1 (1C0..1C3)', subline: 'Strobe ~1G (Pin 1) -> Output 1Y (7)' },
-          { heading: 'MUX 2 (2C0..2C3)', subline: 'Strobe ~2G (Pin 15) -> Output 2Y (9)' },
+          { heading: 'COMMON SELECT', subline: 'Select S1 (Pin 2), Select S0 (Pin 14)' },
+          { heading: 'MUX 1 (1D0..1D3)', subline: 'Enable ~E1 (Pin 1) -> Output 1Y (7)' },
+          { heading: 'MUX 2 (2D0..2D3)', subline: 'Enable ~E2 (Pin 15) -> Output 2Y (9)' },
         ],
         leftPins: [
-          { pin: 14, name: 'A', role: 'SEL' },
-          { pin: 2, name: 'B', role: 'SEL' },
-          { pin: 1, name: '~1G', role: 'EN' },
-          { pin: 6, name: '1C0', role: 'IN' },
-          { pin: 5, name: '1C1', role: 'IN' },
-          { pin: 4, name: '1C2', role: 'IN' },
-          { pin: 3, name: '1C3', role: 'IN' },
-          { pin: 15, name: '~2G', role: 'EN' },
-          { pin: 10, name: '2C0', role: 'IN' },
-          { pin: 11, name: '2C1', role: 'IN' },
-          { pin: 12, name: '2C2', role: 'IN' },
-          { pin: 13, name: '2C3', role: 'IN' },
+          { pin: 14, name: 'S0', role: 'SEL' },
+          { pin: 2, name: 'S1', role: 'SEL' },
+          { pin: 1, name: '~E1', role: 'EN' },
+          { pin: 6, name: '1D0', role: 'IN' },
+          { pin: 5, name: '1D1', role: 'IN' },
+          { pin: 4, name: '1D2', role: 'IN' },
+          { pin: 3, name: '1D3', role: 'IN' },
+          { pin: 15, name: '~E2', role: 'EN' },
+          { pin: 10, name: '2D0', role: 'IN' },
+          { pin: 11, name: '2D1', role: 'IN' },
+          { pin: 12, name: '2D2', role: 'IN' },
+          { pin: 13, name: '2D3', role: 'IN' },
         ],
         rightPins: [
           { pin: 7, name: '1Y', role: 'OUT' },
           { pin: 9, name: '2Y', role: 'OUT' },
         ],
         powerLine: 'Supply: VCC = Pin 16 (+5V) · GND = Pin 8 (0V)',
-        operationLine: 'Non-Inverting Outputs: 1Y = 1C[BA], 2Y = 2C[BA]',
+        operationLine: 'Non-Inverting Outputs: 1Y = 1D[S1S0], 2Y = 2D[S1S0]',
       };
     case '7474':
       return {
@@ -409,26 +410,26 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
         title: 'SN74LS90 BCD DECADE COUNTER',
         subtitle: 'Divide-by-2 + Divide-by-5 Ripple Counter Chain',
         stages: [
-          { heading: 'DIVIDE-BY-2 STAGE', subline: 'CKA↓ (Pin 14) toggles QA (Pin 12)' },
-          { heading: 'DIVIDE-BY-5 STAGE', subline: 'CKB↓ (Pin 1) steps QD, QC, QB (0..4)' },
-          { heading: 'MASTER RESET GATES', subline: 'R0(2,3)->0000 · R9(6,7)->1001 (9)' },
+          { heading: 'DIVIDE-BY-2 STAGE', subline: 'CKA↓ (Pin 14) toggles Q0 (Pin 12)' },
+          { heading: 'DIVIDE-BY-5 STAGE', subline: 'CKB↓ (Pin 1) steps Q3, Q2, Q1 (0..4)' },
+          { heading: 'MASTER RESET GATES', subline: 'MR1,MR2(2,3)->0000 · MS1,MS2(6,7)->1001' },
         ],
         leftPins: [
           { pin: 14, name: 'CKA↓', role: 'CLK' },
           { pin: 1, name: 'CKB↓', role: 'CLK' },
-          { pin: 2, name: 'R0(1)', role: 'RST' },
-          { pin: 3, name: 'R0(2)', role: 'RST' },
-          { pin: 6, name: 'R9(1)', role: 'SET' },
-          { pin: 7, name: 'R9(2)', role: 'SET' },
+          { pin: 2, name: 'MR1', role: 'RST' },
+          { pin: 3, name: 'MR2', role: 'RST' },
+          { pin: 6, name: 'MS1', role: 'SET' },
+          { pin: 7, name: 'MS2', role: 'SET' },
         ],
         rightPins: [
-          { pin: 12, name: 'QA', role: 'OUT' },
-          { pin: 9, name: 'QB', role: 'OUT' },
-          { pin: 8, name: 'QC', role: 'OUT' },
-          { pin: 11, name: 'QD', role: 'OUT' },
+          { pin: 12, name: 'Q0', role: 'OUT' },
+          { pin: 9, name: 'Q1', role: 'OUT' },
+          { pin: 8, name: 'Q2', role: 'OUT' },
+          { pin: 11, name: 'Q3', role: 'OUT' },
         ],
         powerLine: 'Supply: VCC = Pin 5 (+5V) · GND = Pin 10 (0V)',
-        operationLine: 'BCD Mode: Connect QA (Pin 12) -> CKB (Pin 1), Clock CKA',
+        operationLine: 'BCD Mode: Connect Q0 (Pin 12) -> CKB (Pin 1), Clock CKA',
       };
     case '74192':
       return {
@@ -444,16 +445,16 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
           { pin: 4, name: 'DOWN↑', role: 'CLK' },
           { pin: 14, name: 'CLR', role: 'RST' },
           { pin: 11, name: '~LOAD', role: 'CTL' },
-          { pin: 15, name: 'A', role: 'IN' },
-          { pin: 1, name: 'B', role: 'IN' },
-          { pin: 10, name: 'C', role: 'IN' },
-          { pin: 9, name: 'D', role: 'IN' },
+          { pin: 15, name: 'P0', role: 'IN' },
+          { pin: 1, name: 'P1', role: 'IN' },
+          { pin: 10, name: 'P2', role: 'IN' },
+          { pin: 9, name: 'P3', role: 'IN' },
         ],
         rightPins: [
-          { pin: 3, name: 'QA', role: 'OUT' },
-          { pin: 2, name: 'QB', role: 'OUT' },
-          { pin: 6, name: 'QC', role: 'OUT' },
-          { pin: 7, name: 'QD', role: 'OUT' },
+          { pin: 3, name: 'Q0', role: 'OUT' },
+          { pin: 2, name: 'Q1', role: 'OUT' },
+          { pin: 6, name: 'Q2', role: 'OUT' },
+          { pin: 7, name: 'Q3', role: 'OUT' },
           { pin: 12, name: '~CO', role: 'OUT' },
           { pin: 13, name: '~BO', role: 'OUT' },
         ],
@@ -465,24 +466,24 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
         title: 'SN74LS95B 4-BIT SHIFT REGISTER',
         subtitle: 'Serial Shift-Right & Synchronous Parallel Load',
         stages: [
-          { heading: 'MODE & CLOCK SELECT', subline: 'MODE=0: ~CLK1↓(9) · MODE=1: ~CLK2↓(8)' },
-          { heading: '4× RS FLIP-FLOP CHAIN', subline: 'SER(1)->QA->QB->QC->QD or Parallel A..D' },
+          { heading: 'MODE & CLOCK SELECT', subline: 'M=0: ~CLK1↓(9) · M=1: ~CLK2↓(8)' },
+          { heading: '4× FLIP-FLOP CHAIN', subline: 'DS(1)->Q3->Q2->Q1->Q0 or Parallel D3..D0' },
         ],
         leftPins: [
-          { pin: 6, name: 'MODE', role: 'CTL' },
+          { pin: 6, name: 'M', role: 'CTL' },
           { pin: 9, name: '~CLK1↓', role: 'CLK' },
           { pin: 8, name: '~CLK2↓', role: 'CLK' },
-          { pin: 1, name: 'SER', role: 'IN' },
-          { pin: 2, name: 'A', role: 'IN' },
-          { pin: 3, name: 'B', role: 'IN' },
-          { pin: 4, name: 'C', role: 'IN' },
-          { pin: 5, name: 'D', role: 'IN' },
+          { pin: 1, name: 'DS', role: 'IN' },
+          { pin: 2, name: 'D3', role: 'IN' },
+          { pin: 3, name: 'D2', role: 'IN' },
+          { pin: 4, name: 'D1', role: 'IN' },
+          { pin: 5, name: 'D0', role: 'IN' },
         ],
         rightPins: [
-          { pin: 13, name: 'QA', role: 'OUT' },
-          { pin: 12, name: 'QB', role: 'OUT' },
-          { pin: 11, name: 'QC', role: 'OUT' },
-          { pin: 10, name: 'QD', role: 'OUT' },
+          { pin: 13, name: 'Q3', role: 'OUT' },
+          { pin: 12, name: 'Q2', role: 'OUT' },
+          { pin: 11, name: 'Q1', role: 'OUT' },
+          { pin: 10, name: 'Q0', role: 'OUT' },
         ],
         powerLine: 'Supply: VCC = Pin 14 (+5V) · GND = Pin 7 (0V)',
         operationLine: 'Negative-Edge Triggered (1->0) on ~CLK1 (Shift) or ~CLK2 (Load)',
@@ -491,15 +492,15 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
       // 6116 2K x 8 Static RAM
       return {
         title: 'HM6116P-3 2K × 8 CMOS STATIC RAM',
-        subtitle: '11-Bit Address Bus + 2048×8 Matrix + Tri-State I/O',
+        subtitle: '11-Bit Address Bus + 2048×8 Matrix + Bidirectional Data Bus',
         stages: [
           { heading: 'ROW / COL DECODERS', subline: 'Address A0..A10 selects 1 of 2048 Bytes' },
           { heading: '16K-BIT CMOS MATRIX', subline: '128 × 128 Static Storage Cells (2K × 8)' },
-          { heading: 'BUS CONTROL LOGIC', subline: '~CS (Pin 18), ~RE (Pin 20), ~WR (Pin 21)' },
+          { heading: 'BUS CONTROL LOGIC', subline: '~CE (Pin 18), ~RD (Pin 20), ~WR (Pin 21)' },
         ],
         leftPins: [
-          { pin: 18, name: '~CS', role: 'CTL' },
-          { pin: 20, name: '~RE', role: 'CTL' },
+          { pin: 18, name: '~CE', role: 'CTL' },
+          { pin: 20, name: '~RD', role: 'CTL' },
           { pin: 21, name: '~WR', role: 'CTL' },
           { pin: 8, name: 'A0', role: 'ADR' },
           { pin: 7, name: 'A1', role: 'ADR' },
@@ -508,17 +509,17 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
           { pin: 4, name: 'A4..10', role: 'ADR' },
         ],
         rightPins: [
-          { pin: 9, name: 'I/O0', role: 'I/O' },
-          { pin: 10, name: 'I/O1', role: 'I/O' },
-          { pin: 11, name: 'I/O2', role: 'I/O' },
-          { pin: 13, name: 'I/O3', role: 'I/O' },
-          { pin: 14, name: 'I/O4', role: 'I/O' },
-          { pin: 15, name: 'I/O5', role: 'I/O' },
-          { pin: 16, name: 'I/O6', role: 'I/O' },
-          { pin: 17, name: 'I/O7', role: 'I/O' },
+          { pin: 9, name: 'D0', role: 'I/O' },
+          { pin: 10, name: 'D1', role: 'I/O' },
+          { pin: 11, name: 'D2', role: 'I/O' },
+          { pin: 13, name: 'D3', role: 'I/O' },
+          { pin: 14, name: 'D4', role: 'I/O' },
+          { pin: 15, name: 'D5', role: 'I/O' },
+          { pin: 16, name: 'D6', role: 'I/O' },
+          { pin: 17, name: 'D7', role: 'I/O' },
         ],
-        powerLine: 'Supply: VCC = Pin 24 (+5V) · VSS = Pin 12 (GND)',
-        operationLine: 'Write: ~CS=0, ~WR=0 · Read: ~CS=0, ~RE=0, ~WR=1 · Standby: ~CS=1',
+        powerLine: 'Supply: VCC = Pin 24 (+5V) · GND = Pin 12 (0V)',
+        operationLine: 'Write: ~CE=0, ~WR=0 · Read: ~CE=0, ~RD=0, ~WR=1 · Standby: ~CE=1',
       };
   }
 }
@@ -941,16 +942,16 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                     >
                       Pin {g.output.pin} ({g.output.name} OUT){pinStateBadgeText(pinStates, g.output.pin)}
                     </text>
-                    <text
+                    <SvgLogicText
                       x={298}
                       y={gateY + 25}
+                      text={g.equation}
                       textAnchor="start"
                       fill="#747C82"
                       fontSize={8}
+                      fontWeight={600}
                       fontFamily="IBM Plex Mono, monospace"
-                    >
-                      {g.equation}
-                    </text>
+                    />
                   </g>
                 );
               })}
@@ -986,15 +987,15 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
               >
                 {spec.title}
               </text>
-              <text
+              <SvgLogicText
                 x={14}
-                y={34}
+                y={35.5}
+                text={spec.subtitle}
                 fill="#555C62"
-                fontSize={8.5}
-                fontFamily="IBM Plex Sans, sans-serif"
-              >
-                {spec.subtitle}
-              </text>
+                fontSize={7.8}
+                fontWeight={600}
+                fontFamily="IBM Plex Mono, monospace"
+              />
 
               {/* Central Core Architecture Block (strictly bounded x=132..328, width=196) */}
               <rect
@@ -1014,6 +1015,8 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                 const sy = 51 + idx * stH;
                 const boxH = stH - 6;
                 const midY = sy + boxH / 2;
+                const sublineLen = stripTildeText(st.subline).length;
+                const sublineFontSize = sublineLen > 34 ? 6.4 : sublineLen > 28 ? 6.9 : 7.3;
                 return (
                   <g key={idx}>
                     <rect
@@ -1026,28 +1029,26 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       stroke="#B8B8B1"
                       strokeWidth={1}
                     />
-                    <text
+                    <SvgLogicText
                       x={230}
                       y={midY - 3}
+                      text={st.heading}
                       textAnchor="middle"
                       fill="#20252B"
                       fontSize={8.2}
                       fontWeight={700}
                       fontFamily="IBM Plex Mono, monospace"
-                    >
-                      {st.heading}
-                    </text>
-                    <text
+                    />
+                    <SvgLogicText
                       x={230}
                       y={midY + 8}
+                      text={st.subline}
                       textAnchor="middle"
                       fill="#456A83"
-                      fontSize={7.3}
+                      fontSize={sublineFontSize}
                       fontWeight={600}
                       fontFamily="IBM Plex Mono, monospace"
-                    >
-                      {st.subline}
-                    </text>
+                    />
                   </g>
                 );
               })}
@@ -1068,18 +1069,16 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       strokeWidth={1.4}
                     />
                     <circle cx={108} cy={py} r={2.3} fill="#456A83" />
-                    <text
+                    <SvgLogicText
                       x={103}
                       y={py + 3}
+                      text={`${lp.pin}:${lp.name}${stateStr}`}
                       textAnchor="end"
                       fill="#20252B"
                       fontSize={8.4}
                       fontWeight={600}
                       fontFamily="IBM Plex Mono, monospace"
-                    >
-                      {lp.pin}:{lp.name}
-                      {stateStr}
-                    </text>
+                    />
                   </g>
                 );
               })}
@@ -1100,18 +1099,16 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       strokeWidth={1.5}
                     />
                     <circle cx={352} cy={py} r={2.4} fill="#587965" />
-                    <text
+                    <SvgLogicText
                       x={357}
                       y={py + 3}
+                      text={`${rp.pin}:${rp.name}${stateStr}`}
                       textAnchor="start"
                       fill="#3B5746"
                       fontSize={8.5}
                       fontWeight={700}
                       fontFamily="IBM Plex Mono, monospace"
-                    >
-                      {rp.pin}:{rp.name}
-                      {stateStr}
-                    </text>
+                    />
                   </g>
                 );
               })}
@@ -1138,17 +1135,16 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
               >
                 {spec.powerLine}
               </text>
-              <text
+              <SvgLogicText
                 x={230}
                 y={svgH - 14}
+                text={spec.operationLine}
                 textAnchor="middle"
                 fill="#456A83"
                 fontSize={7.8}
                 fontWeight={600}
                 fontFamily="IBM Plex Mono, monospace"
-              >
-                {spec.operationLine}
-              </text>
+              />
             </svg>
           );
         })()

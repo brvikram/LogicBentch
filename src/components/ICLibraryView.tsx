@@ -9,23 +9,71 @@ import {
 import { useLabStore } from '../store/useLabStore';
 import { ICCategory, ICDefinition } from '../types/circuit';
 import { ICInternalDiagram } from './ICInternalDiagram';
+import { LogicText, SvgLogicText } from './LogicLabel';
 
 /**
- * Draws a small IEEE/ANSI logic gate symbol centered at (cx, cy) inside the DIP package body.
- * dir = 'left' means inputs enter from the right and output exits toward the left;
- * dir = 'right' means inputs enter from the left and output exits toward the right;
- * dir = 'down' means inputs enter from top/sides and output exits at the bottom.
+ * Computes exact world-space input and output attachment coordinates for renderMiniGateInPackage
+ * at any scale factor so every wire terminates flush on the gate boundary without gaps or overlaps.
+ */
+function getMiniGatePorts(
+  gateType: 'NAND' | 'NOR' | 'NOT' | 'AND' | 'OR' | 'XOR' | 'XNOR',
+  cx: number,
+  cy: number,
+  pointing: 'left' | 'right',
+  scale = 1
+) {
+  const s = pointing === 'right' ? 1 : -1;
+  const hasBubble =
+    gateType === 'NAND' || gateType === 'NOR' || gateType === 'NOT' || gateType === 'XNOR';
+  const isOrFamily =
+    gateType === 'OR' || gateType === 'NOR' || gateType === 'XOR' || gateType === 'XNOR';
+  const isXorFamily = gateType === 'XOR' || gateType === 'XNOR';
+
+  const inXAt = (localY: number): number => {
+    if (gateType === 'NOT') {
+      return cx - s * 11 * scale;
+    }
+    if (!isOrFamily) {
+      return cx - s * 13 * scale;
+    }
+    // Quadratic back curve from (-13*s, ±11) with control (-7.5*s, 0) -> x(y) = -s * (10.25 + 2.75*(y/11)^2)
+    const ratio = Math.min(1, Math.abs(localY) / 11);
+    const baseBack = 10.25 + 2.75 * ratio * ratio;
+    const xorOffset = isXorFamily ? 4.2 : 0;
+    return cx - s * (baseBack + xorOffset) * scale;
+  };
+
+  let localOut = 11;
+  if (gateType === 'NOT') {
+    localOut = 15.4;
+  } else if (!isOrFamily) {
+    localOut = hasBubble ? 16.1 : 11;
+  } else {
+    localOut = hasBubble ? 17.5 : 12.2;
+  }
+
+  return {
+    inXAt,
+    outX: cx + s * localOut * scale,
+    yAt: (localY: number) => cy + localY * scale,
+  };
+}
+
+/**
+ * Draws a crisp IEEE/ANSI logic gate symbol centered at (cx, cy) inside the DIP package body.
+ * Supports arbitrary scale factor while keeping stroke weight balanced and bubble tangent.
  */
 function renderMiniGateInPackage(
   gateType: 'NAND' | 'NOR' | 'NOT' | 'AND' | 'OR' | 'XOR' | 'XNOR',
   cx: number,
   cy: number,
-  pointing: 'left' | 'right'
+  pointing: 'left' | 'right',
+  scale = 1
 ): React.ReactNode {
   const s = pointing === 'right' ? 1 : -1;
   const stroke = '#20252B';
   const fill = '#FFFFFF';
-  const sw = 1.65;
+  const sw = 1.65 / Math.pow(scale, 0.45);
   const hasBubble =
     gateType === 'NAND' || gateType === 'NOR' || gateType === 'NOT' || gateType === 'XNOR';
   const isOrFamily =
@@ -33,33 +81,32 @@ function renderMiniGateInPackage(
   const isXorFamily = gateType === 'XOR' || gateType === 'XNOR';
 
   if (gateType === 'NOT') {
-    const xBack = cx - s * 11;
-    const xTip = cx + s * 9;
-    const xBub = cx + s * 12.5;
+    const xBack = -s * 11;
+    const xTip = s * 9.8;
+    const xBub = s * 12.6;
     return (
-      <g>
+      <g transform={`translate(${cx}, ${cy}) scale(${scale})`}>
         <path
-          d={`M ${xBack} ${cy - 9} L ${xTip} ${cy} L ${xBack} ${cy + 9} Z`}
+          d={`M ${xBack} -9 L ${xTip} 0 L ${xBack} 9 Z`}
           fill={fill}
           stroke={stroke}
           strokeWidth={sw}
           strokeLinejoin="round"
         />
-        <circle cx={xBub} cy={cy} r={3.2} fill={fill} stroke={stroke} strokeWidth={sw} />
+        <circle cx={xBub} cy={0} r={2.8} fill={fill} stroke={stroke} strokeWidth={sw} />
       </g>
     );
   }
 
   if (!isOrFamily) {
-    // AND / NAND
-    const xBack = cx - s * 13;
-    const xMid = cx - s * 1;
-    const xTip = cx + s * 11;
+    // AND / NAND: flat back at -13*s, semicircle centered at (0,0) with r=11 -> front tip at +11*s
+    const xBack = -s * 13;
+    const xMid = 0;
     const sweep = pointing === 'right' ? 1 : 0;
     return (
-      <g>
+      <g transform={`translate(${cx}, ${cy}) scale(${scale})`}>
         <path
-          d={`M ${xBack} ${cy - 11} L ${xMid} ${cy - 11} A 11 11 0 0 ${sweep} ${xMid} ${cy + 11} L ${xBack} ${cy + 11} Z`}
+          d={`M ${xBack} -11 L ${xMid} -11 A 11 11 0 0 ${sweep} ${xMid} 11 L ${xBack} 11 Z`}
           fill={fill}
           stroke={stroke}
           strokeWidth={sw}
@@ -67,9 +114,9 @@ function renderMiniGateInPackage(
         />
         {hasBubble && (
           <circle
-            cx={xTip + s * 3.4}
-            cy={cy}
-            r={3.2}
+            cx={s * 13.6}
+            cy={0}
+            r={2.6}
             fill={fill}
             stroke={stroke}
             strokeWidth={sw}
@@ -80,13 +127,13 @@ function renderMiniGateInPackage(
   }
 
   // OR / NOR / XOR / XNOR
-  const xBack = cx - s * 13;
-  const xTip = cx + s * 12;
+  const xBack = -s * 13;
+  const xTip = s * 12.2;
   return (
-    <g>
+    <g transform={`translate(${cx}, ${cy}) scale(${scale})`}>
       {isXorFamily && (
         <path
-          d={`M ${xBack - s * 4.5} ${cy - 11} Q ${xBack + s * 2} ${cy} ${xBack - s * 4.5} ${cy + 11}`}
+          d={`M ${xBack - s * 4.2} -11 Q ${xBack + s * 1.3} 0 ${xBack - s * 4.2} 11`}
           fill="none"
           stroke={stroke}
           strokeWidth={sw}
@@ -94,7 +141,7 @@ function renderMiniGateInPackage(
         />
       )}
       <path
-        d={`M ${xBack} ${cy - 11} L ${cx - s * 3} ${cy - 11} Q ${cx + s * 7} ${cy - 10} ${xTip} ${cy} Q ${cx + s * 7} ${cy + 10} ${cx - s * 3} ${cy + 11} L ${xBack} ${cy + 11} Q ${xBack + s * 5.5} ${cy} ${xBack} ${cy - 11} Z`}
+        d={`M ${xBack} -11 L ${-s * 3} -11 Q ${s * 7} -10 ${xTip} 0 Q ${s * 7} 10 ${-s * 3} 11 L ${xBack} 11 Q ${xBack + s * 5.5} 0 ${xBack} -11 Z`}
         fill={fill}
         stroke={stroke}
         strokeWidth={sw}
@@ -102,9 +149,9 @@ function renderMiniGateInPackage(
       />
       {hasBubble && (
         <circle
-          cx={xTip + s * 3.4}
-          cy={cy}
-          r={3.2}
+          cx={s * 14.85}
+          cy={0}
+          r={2.65}
           fill={fill}
           stroke={stroke}
           strokeWidth={sw}
@@ -160,33 +207,31 @@ function renderFlipFlopSymbol(
       {showTop && (
         <g>
           <circle cx={cx - 14} cy={y - 3} r={2.8} fill="#FFFFFF" stroke="#20252B" strokeWidth={1.3} />
-          <text
+          <SvgLogicText
             x={cx - 14}
-            y={y + 10.5}
+            y={y + 11}
+            text={topLabel}
             textAnchor="middle"
             fill="#7A4848"
             fontSize={6.5}
             fontWeight={700}
             fontFamily="IBM Plex Mono, monospace"
-          >
-            {topLabel}
-          </text>
+          />
         </g>
       )}
       {showBot && (
         <g>
           <circle cx={cx + 14} cy={y + h + 3} r={2.8} fill="#FFFFFF" stroke="#20252B" strokeWidth={1.3} />
-          <text
+          <SvgLogicText
             x={cx + 14}
             y={y + h - 4}
+            text={botLabel}
             textAnchor="middle"
             fill="#7A4848"
             fontSize={6.5}
             fontWeight={700}
             fontFamily="IBM Plex Mono, monospace"
-          >
-            {botLabel}
-          </text>
+          />
         </g>
       )}
       {/* Clock Triangle on Input Edge */}
@@ -275,17 +320,16 @@ function renderFlipFlopSymbol(
         stroke="#20252B"
         strokeWidth={1.3}
       />
-      <text
+      <SvgLogicText
         x={mirrored ? x + 5 : x + w - 5}
         y={y + h - 9}
+        text="~Q"
         textAnchor={mirrored ? 'start' : 'end'}
         fill="#3B5746"
         fontSize={7.2}
         fontWeight={700}
         fontFamily="IBM Plex Mono, monospace"
-      >
-        Q̄
-      </text>
+      />
     </g>
   );
 }
@@ -493,40 +537,37 @@ function renderArchStagePackage(
             stroke="#C9C9C3"
             strokeWidth={1}
           />
-          <text
+          <SvgLogicText
             x={cx}
-            y={st.y + 13.5}
+            y={st.y + 13.8}
+            text={st.heading}
             textAnchor="middle"
             fill="#20252B"
             fontSize={7.6}
             fontWeight={700}
             fontFamily="IBM Plex Mono, monospace"
-          >
-            {st.heading}
-          </text>
-          <text
+          />
+          <SvgLogicText
             x={cx}
             y={st.footer ? st.y + 21 + (st.h - 21) * 0.42 : st.y + 21 + (st.h - 21) * 0.56}
+            text={st.subline}
             textAnchor="middle"
             fill="#303840"
             fontSize={6.8}
             fontWeight={600}
             fontFamily="IBM Plex Mono, monospace"
-          >
-            {st.subline}
-          </text>
+          />
           {st.footer && (
-            <text
+            <SvgLogicText
               x={cx}
               y={st.y + 21 + (st.h - 21) * 0.74}
+              text={st.footer}
               textAnchor="middle"
               fill="#456A83"
               fontSize={6.6}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
-            >
-              {st.footer}
-            </text>
+            />
           )}
         </g>
       ))}
@@ -580,15 +621,14 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
     if (p === '7400' || p === '7408' || p === '7432' || p === '7486') {
       const gType =
         p === '7400' ? 'NAND' : p === '7408' ? 'AND' : p === '7432' ? 'OR' : 'XOR';
-      const hasBub = p === '7400';
-      const inBackOff = p === '7486' ? 15 : 13;
+      const gateScale = 1.6;
       const leftPairs = [
-        { inA: 1, inB: 2, outY: 3, gx: bodyX + 80, gy: (pinY(1) + pinY(2)) / 2 + 8 },
-        { inA: 4, inB: 5, outY: 6, gx: bodyX + 80, gy: (pinY(4) + pinY(5)) / 2 + 8 },
+        { inA: 1, inB: 2, outY: 3, gx: bodyX + 102, gy: (pinY(1) + pinY(2)) / 2 + 8 },
+        { inA: 4, inB: 5, outY: 6, gx: bodyX + 102, gy: (pinY(4) + pinY(5)) / 2 + 8 },
       ];
       const rightPairs = [
-        { inA: 13, inB: 12, outY: 11, gx: bodyRight - 80, gy: (pinY(13) + pinY(12)) / 2 + 8 },
-        { inA: 10, inB: 9, outY: 8, gx: bodyRight - 80, gy: (pinY(10) + pinY(9)) / 2 + 8 },
+        { inA: 13, inB: 12, outY: 11, gx: bodyRight - 102, gy: (pinY(13) + pinY(12)) / 2 + 8 },
+        { inA: 10, inB: 9, outY: 8, gx: bodyRight - 102, gy: (pinY(10) + pinY(9)) / 2 + 8 },
       ];
 
       return (
@@ -597,29 +637,32 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
             const yA = pinY(g.inA);
             const yB = pinY(g.inB);
             const yOut = pinY(g.outY);
-            const inX = g.gx - inBackOff;
-            const outX = g.gx + (hasBub ? 16 : 12);
+            const ports = getMiniGatePorts(gType, g.gx, g.gy, 'right', gateScale);
+            const inTopY = ports.yAt(-5);
+            const inBotY = ports.yAt(5);
+            const inX = ports.inXAt(5);
+            const outTurnX = g.gx + 46;
             return (
               <g key={`lg-${idx}`}>
                 <path
-                  d={`M ${bodyX} ${yA} L ${bodyX + 32} ${yA} L ${bodyX + 32} ${g.gy - 5} L ${inX} ${g.gy - 5}`}
+                  d={`M ${bodyX} ${yA} L ${bodyX + 42} ${yA} L ${bodyX + 42} ${inTopY} L ${inX} ${inTopY}`}
                   fill="none"
                   stroke={wireIn}
-                  strokeWidth={1.6}
+                  strokeWidth={1.7}
                 />
                 <path
-                  d={`M ${bodyX} ${yB} L ${bodyX + 20} ${yB} L ${bodyX + 20} ${g.gy + 5} L ${inX} ${g.gy + 5}`}
+                  d={`M ${bodyX} ${yB} L ${bodyX + 24} ${yB} L ${bodyX + 24} ${inBotY} L ${inX} ${inBotY}`}
                   fill="none"
                   stroke={wireIn}
-                  strokeWidth={1.6}
+                  strokeWidth={1.7}
                 />
                 <path
-                  d={`M ${outX} ${g.gy} L ${g.gx + 34} ${g.gy} L ${g.gx + 34} ${yOut} L ${bodyX} ${yOut}`}
+                  d={`M ${ports.outX} ${g.gy} L ${outTurnX} ${g.gy} L ${outTurnX} ${yOut} L ${bodyX} ${yOut}`}
                   fill="none"
                   stroke={wireOut}
-                  strokeWidth={1.75}
+                  strokeWidth={1.85}
                 />
-                {renderMiniGateInPackage(gType, g.gx, g.gy, 'right')}
+                {renderMiniGateInPackage(gType, g.gx, g.gy, 'right', gateScale)}
               </g>
             );
           })}
@@ -628,29 +671,32 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
             const yA = pinY(g.inA);
             const yB = pinY(g.inB);
             const yOut = pinY(g.outY);
-            const inX = g.gx + inBackOff;
-            const outX = g.gx - (hasBub ? 16 : 12);
+            const ports = getMiniGatePorts(gType, g.gx, g.gy, 'left', gateScale);
+            const inTopY = ports.yAt(-5);
+            const inBotY = ports.yAt(5);
+            const inX = ports.inXAt(5);
+            const outTurnX = g.gx - 46;
             return (
               <g key={`rg-${idx}`}>
                 <path
-                  d={`M ${bodyRight} ${yA} L ${bodyRight - 32} ${yA} L ${bodyRight - 32} ${g.gy - 5} L ${inX} ${g.gy - 5}`}
+                  d={`M ${bodyRight} ${yA} L ${bodyRight - 42} ${yA} L ${bodyRight - 42} ${inTopY} L ${inX} ${inTopY}`}
                   fill="none"
                   stroke={wireIn}
-                  strokeWidth={1.6}
+                  strokeWidth={1.7}
                 />
                 <path
-                  d={`M ${bodyRight} ${yB} L ${bodyRight - 20} ${yB} L ${bodyRight - 20} ${g.gy + 5} L ${inX} ${g.gy + 5}`}
+                  d={`M ${bodyRight} ${yB} L ${bodyRight - 24} ${yB} L ${bodyRight - 24} ${inBotY} L ${inX} ${inBotY}`}
                   fill="none"
                   stroke={wireIn}
-                  strokeWidth={1.6}
+                  strokeWidth={1.7}
                 />
                 <path
-                  d={`M ${outX} ${g.gy} L ${g.gx - 34} ${g.gy} L ${g.gx - 34} ${yOut} L ${bodyRight} ${yOut}`}
+                  d={`M ${ports.outX} ${g.gy} L ${outTurnX} ${g.gy} L ${outTurnX} ${yOut} L ${bodyRight} ${yOut}`}
                   fill="none"
                   stroke={wireOut}
-                  strokeWidth={1.75}
+                  strokeWidth={1.85}
                 />
-                {renderMiniGateInPackage(gType, g.gx, g.gy, 'left')}
+                {renderMiniGateInPackage(gType, g.gx, g.gy, 'left', gateScale)}
               </g>
             );
           })}
@@ -660,13 +706,14 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
 
     // 2. 7402 Quad 2-Input NOR (Reversed pinout: 2,3->1; 5,6->4; 12,11->13; 9,8->10)
     if (p === '7402') {
+      const gateScale = 1.6;
       const leftPairs = [
-        { inA: 2, inB: 3, outY: 1, gx: bodyX + 80, gy: (pinY(2) + pinY(3)) / 2 - 8 },
-        { inA: 5, inB: 6, outY: 4, gx: bodyX + 80, gy: (pinY(5) + pinY(6)) / 2 - 8 },
+        { inA: 2, inB: 3, outY: 1, gx: bodyX + 102, gy: (pinY(2) + pinY(3)) / 2 - 8 },
+        { inA: 5, inB: 6, outY: 4, gx: bodyX + 102, gy: (pinY(5) + pinY(6)) / 2 - 8 },
       ];
       const rightPairs = [
-        { inA: 12, inB: 11, outY: 13, gx: bodyRight - 80, gy: (pinY(12) + pinY(11)) / 2 - 8 },
-        { inA: 9, inB: 8, outY: 10, gx: bodyRight - 80, gy: (pinY(9) + pinY(8)) / 2 - 8 },
+        { inA: 12, inB: 11, outY: 13, gx: bodyRight - 102, gy: (pinY(12) + pinY(11)) / 2 - 8 },
+        { inA: 9, inB: 8, outY: 10, gx: bodyRight - 102, gy: (pinY(9) + pinY(8)) / 2 - 8 },
       ];
       return (
         <g>
@@ -674,29 +721,32 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
             const yA = pinY(g.inA);
             const yB = pinY(g.inB);
             const yOut = pinY(g.outY);
-            const inX = g.gx - 12;
-            const outX = g.gx + 16;
+            const ports = getMiniGatePorts('NOR', g.gx, g.gy, 'right', gateScale);
+            const inTopY = ports.yAt(-5);
+            const inBotY = ports.yAt(5);
+            const inX = ports.inXAt(5);
+            const outTurnX = g.gx + 46;
             return (
               <g key={`nor-l-${idx}`}>
                 <path
-                  d={`M ${bodyX} ${yA} L ${bodyX + 20} ${yA} L ${bodyX + 20} ${g.gy - 5} L ${inX} ${g.gy - 5}`}
+                  d={`M ${bodyX} ${yA} L ${bodyX + 24} ${yA} L ${bodyX + 24} ${inTopY} L ${inX} ${inTopY}`}
                   fill="none"
                   stroke={wireIn}
-                  strokeWidth={1.6}
+                  strokeWidth={1.7}
                 />
                 <path
-                  d={`M ${bodyX} ${yB} L ${bodyX + 32} ${yB} L ${bodyX + 32} ${g.gy + 5} L ${inX} ${g.gy + 5}`}
+                  d={`M ${bodyX} ${yB} L ${bodyX + 42} ${yB} L ${bodyX + 42} ${inBotY} L ${inX} ${inBotY}`}
                   fill="none"
                   stroke={wireIn}
-                  strokeWidth={1.6}
+                  strokeWidth={1.7}
                 />
                 <path
-                  d={`M ${outX} ${g.gy} L ${g.gx + 34} ${g.gy} L ${g.gx + 34} ${yOut} L ${bodyX} ${yOut}`}
+                  d={`M ${ports.outX} ${g.gy} L ${outTurnX} ${g.gy} L ${outTurnX} ${yOut} L ${bodyX} ${yOut}`}
                   fill="none"
                   stroke={wireOut}
-                  strokeWidth={1.75}
+                  strokeWidth={1.85}
                 />
-                {renderMiniGateInPackage('NOR', g.gx, g.gy, 'right')}
+                {renderMiniGateInPackage('NOR', g.gx, g.gy, 'right', gateScale)}
               </g>
             );
           })}
@@ -704,29 +754,32 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
             const yA = pinY(g.inA);
             const yB = pinY(g.inB);
             const yOut = pinY(g.outY);
-            const inX = g.gx + 12;
-            const outX = g.gx - 16;
+            const ports = getMiniGatePorts('NOR', g.gx, g.gy, 'left', gateScale);
+            const inTopY = ports.yAt(-5);
+            const inBotY = ports.yAt(5);
+            const inX = ports.inXAt(5);
+            const outTurnX = g.gx - 46;
             return (
               <g key={`nor-r-${idx}`}>
                 <path
-                  d={`M ${bodyRight} ${yA} L ${bodyRight - 20} ${yA} L ${bodyRight - 20} ${g.gy - 5} L ${inX} ${g.gy - 5}`}
+                  d={`M ${bodyRight} ${yA} L ${bodyRight - 24} ${yA} L ${bodyRight - 24} ${inTopY} L ${inX} ${inTopY}`}
                   fill="none"
                   stroke={wireIn}
-                  strokeWidth={1.6}
+                  strokeWidth={1.7}
                 />
                 <path
-                  d={`M ${bodyRight} ${yB} L ${bodyRight - 32} ${yB} L ${bodyRight - 32} ${g.gy + 5} L ${inX} ${g.gy + 5}`}
+                  d={`M ${bodyRight} ${yB} L ${bodyRight - 42} ${yB} L ${bodyRight - 42} ${inBotY} L ${inX} ${inBotY}`}
                   fill="none"
                   stroke={wireIn}
-                  strokeWidth={1.6}
+                  strokeWidth={1.7}
                 />
                 <path
-                  d={`M ${outX} ${g.gy} L ${g.gx - 34} ${g.gy} L ${g.gx - 34} ${yOut} L ${bodyRight} ${yOut}`}
+                  d={`M ${ports.outX} ${g.gy} L ${outTurnX} ${g.gy} L ${outTurnX} ${yOut} L ${bodyRight} ${yOut}`}
                   fill="none"
                   stroke={wireOut}
-                  strokeWidth={1.75}
+                  strokeWidth={1.85}
                 />
-                {renderMiniGateInPackage('NOR', g.gx, g.gy, 'left')}
+                {renderMiniGateInPackage('NOR', g.gx, g.gy, 'left', gateScale)}
               </g>
             );
           })}
@@ -736,68 +789,84 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
 
     // 3. 4077 Quad CMOS XNOR (G1: 1,2->3; G2: 5,6->4; G3: 8,9->10; G4: 12,13->11)
     if (p === '4077') {
+      const gateScale = 1.6;
       const leftGates = [
-        { inA: 1, inB: 2, outY: 3, gx: bodyX + 80, gy: (pinY(1) + pinY(2)) / 2 + 8 },
-        { inA: 5, inB: 6, outY: 4, gx: bodyX + 80, gy: (pinY(5) + pinY(6)) / 2 - 8 },
+        { inA: 1, inB: 2, outY: 3, gx: bodyX + 102, gy: (pinY(1) + pinY(2)) / 2 + 8 },
+        { inA: 5, inB: 6, outY: 4, gx: bodyX + 102, gy: (pinY(5) + pinY(6)) / 2 - 8 },
       ];
       const rightGates = [
-        { inA: 13, inB: 12, outY: 11, gx: bodyRight - 80, gy: (pinY(13) + pinY(12)) / 2 + 8 },
-        { inA: 9, inB: 8, outY: 10, gx: bodyRight - 80, gy: (pinY(9) + pinY(8)) / 2 - 8 },
+        { inA: 13, inB: 12, outY: 11, gx: bodyRight - 102, gy: (pinY(13) + pinY(12)) / 2 + 8 },
+        { inA: 9, inB: 8, outY: 10, gx: bodyRight - 102, gy: (pinY(9) + pinY(8)) / 2 - 8 },
       ];
       return (
         <g>
-          {leftGates.map((g, idx) => (
-            <g key={`xnor-l-${idx}`}>
-              <path
-                d={`M ${bodyX} ${pinY(g.inA)} L ${bodyX + 22} ${pinY(g.inA)} L ${bodyX + 22} ${g.gy - 5} L ${g.gx - 15} ${g.gy - 5}`}
-                fill="none"
-                stroke={wireIn}
-                strokeWidth={1.6}
-              />
-              <path
-                d={`M ${bodyX} ${pinY(g.inB)} L ${bodyX + 34} ${pinY(g.inB)} L ${bodyX + 34} ${g.gy + 5} L ${g.gx - 15} ${g.gy + 5}`}
-                fill="none"
-                stroke={wireIn}
-                strokeWidth={1.6}
-              />
-              <path
-                d={`M ${g.gx + 16} ${g.gy} L ${g.gx + 34} ${g.gy} L ${g.gx + 34} ${pinY(g.outY)} L ${bodyX} ${pinY(g.outY)}`}
-                fill="none"
-                stroke={wireOut}
-                strokeWidth={1.75}
-              />
-              {renderMiniGateInPackage('XNOR', g.gx, g.gy, 'right')}
-            </g>
-          ))}
-          {rightGates.map((g, idx) => (
-            <g key={`xnor-r-${idx}`}>
-              <path
-                d={`M ${bodyRight} ${pinY(g.inA)} L ${bodyRight - 22} ${pinY(g.inA)} L ${bodyRight - 22} ${g.gy - 5} L ${g.gx + 15} ${g.gy - 5}`}
-                fill="none"
-                stroke={wireIn}
-                strokeWidth={1.6}
-              />
-              <path
-                d={`M ${bodyRight} ${pinY(g.inB)} L ${bodyRight - 34} ${pinY(g.inB)} L ${bodyRight - 34} ${g.gy + 5} L ${g.gx + 15} ${g.gy + 5}`}
-                fill="none"
-                stroke={wireIn}
-                strokeWidth={1.6}
-              />
-              <path
-                d={`M ${g.gx - 16} ${g.gy} L ${g.gx - 34} ${g.gy} L ${g.gx - 34} ${pinY(g.outY)} L ${bodyRight} ${pinY(g.outY)}`}
-                fill="none"
-                stroke={wireOut}
-                strokeWidth={1.75}
-              />
-              {renderMiniGateInPackage('XNOR', g.gx, g.gy, 'left')}
-            </g>
-          ))}
+          {leftGates.map((g, idx) => {
+            const ports = getMiniGatePorts('XNOR', g.gx, g.gy, 'right', gateScale);
+            const inTopY = ports.yAt(-5);
+            const inBotY = ports.yAt(5);
+            const inX = ports.inXAt(5);
+            const outTurnX = g.gx + 46;
+            return (
+              <g key={`xnor-l-${idx}`}>
+                <path
+                  d={`M ${bodyX} ${pinY(g.inA)} L ${bodyX + 26} ${pinY(g.inA)} L ${bodyX + 26} ${inTopY} L ${inX} ${inTopY}`}
+                  fill="none"
+                  stroke={wireIn}
+                  strokeWidth={1.7}
+                />
+                <path
+                  d={`M ${bodyX} ${pinY(g.inB)} L ${bodyX + 42} ${pinY(g.inB)} L ${bodyX + 42} ${inBotY} L ${inX} ${inBotY}`}
+                  fill="none"
+                  stroke={wireIn}
+                  strokeWidth={1.7}
+                />
+                <path
+                  d={`M ${ports.outX} ${g.gy} L ${outTurnX} ${g.gy} L ${outTurnX} ${pinY(g.outY)} L ${bodyX} ${pinY(g.outY)}`}
+                  fill="none"
+                  stroke={wireOut}
+                  strokeWidth={1.85}
+                />
+                {renderMiniGateInPackage('XNOR', g.gx, g.gy, 'right', gateScale)}
+              </g>
+            );
+          })}
+          {rightGates.map((g, idx) => {
+            const ports = getMiniGatePorts('XNOR', g.gx, g.gy, 'left', gateScale);
+            const inTopY = ports.yAt(-5);
+            const inBotY = ports.yAt(5);
+            const inX = ports.inXAt(5);
+            const outTurnX = g.gx - 46;
+            return (
+              <g key={`xnor-r-${idx}`}>
+                <path
+                  d={`M ${bodyRight} ${pinY(g.inA)} L ${bodyRight - 26} ${pinY(g.inA)} L ${bodyRight - 26} ${inTopY} L ${inX} ${inTopY}`}
+                  fill="none"
+                  stroke={wireIn}
+                  strokeWidth={1.7}
+                />
+                <path
+                  d={`M ${bodyRight} ${pinY(g.inB)} L ${bodyRight - 42} ${pinY(g.inB)} L ${bodyRight - 42} ${inBotY} L ${inX} ${inBotY}`}
+                  fill="none"
+                  stroke={wireIn}
+                  strokeWidth={1.7}
+                />
+                <path
+                  d={`M ${ports.outX} ${g.gy} L ${outTurnX} ${g.gy} L ${outTurnX} ${pinY(g.outY)} L ${bodyRight} ${pinY(g.outY)}`}
+                  fill="none"
+                  stroke={wireOut}
+                  strokeWidth={1.85}
+                />
+                {renderMiniGateInPackage('XNOR', g.gx, g.gy, 'left', gateScale)}
+              </g>
+            );
+          })}
         </g>
       );
     }
 
     // 4. 7404 Hex Inverter (6 NOT gates)
     if (p === '7404') {
+      const gateScale = 1.55;
       const leftNot = [
         { inP: 1, outP: 2 },
         { inP: 3, outP: 4 },
@@ -808,28 +877,31 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
         { inP: 11, outP: 10 },
         { inP: 9, outP: 8 },
       ];
+      const gxL = bodyX + 102;
+      const gxR = bodyRight - 102;
       return (
         <g>
           {leftNot.map((g, idx) => {
             const yIn = pinY(g.inP);
             const yOut = pinY(g.outP);
             const gy = (yIn + yOut) / 2;
-            const gx = bodyX + 78;
+            const gx = gxL;
+            const ports = getMiniGatePorts('NOT', gx, gy, 'right', gateScale);
             return (
               <g key={`not-l-${idx}`}>
                 <path
-                  d={`M ${bodyX} ${yIn} L ${gx - 28} ${yIn} L ${gx - 28} ${gy} L ${gx - 11} ${gy}`}
+                  d={`M ${bodyX} ${yIn} L ${gx - 38} ${yIn} L ${gx - 38} ${gy} L ${ports.inXAt(0)} ${gy}`}
                   fill="none"
                   stroke={wireIn}
-                  strokeWidth={1.6}
+                  strokeWidth={1.7}
                 />
                 <path
-                  d={`M ${gx + 16} ${gy} L ${gx + 34} ${gy} L ${gx + 34} ${yOut} L ${bodyX} ${yOut}`}
+                  d={`M ${ports.outX} ${gy} L ${gx + 44} ${gy} L ${gx + 44} ${yOut} L ${bodyX} ${yOut}`}
                   fill="none"
                   stroke={wireOut}
-                  strokeWidth={1.75}
+                  strokeWidth={1.85}
                 />
-                {renderMiniGateInPackage('NOT', gx, gy, 'right')}
+                {renderMiniGateInPackage('NOT', gx, gy, 'right', gateScale)}
               </g>
             );
           })}
@@ -837,22 +909,23 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
             const yIn = pinY(g.inP);
             const yOut = pinY(g.outP);
             const gy = (yIn + yOut) / 2;
-            const gx = bodyRight - 78;
+            const gx = gxR;
+            const ports = getMiniGatePorts('NOT', gx, gy, 'left', gateScale);
             return (
               <g key={`not-r-${idx}`}>
                 <path
-                  d={`M ${bodyRight} ${yIn} L ${gx + 28} ${yIn} L ${gx + 28} ${gy} L ${gx + 11} ${gy}`}
+                  d={`M ${bodyRight} ${yIn} L ${gx + 38} ${yIn} L ${gx + 38} ${gy} L ${ports.inXAt(0)} ${gy}`}
                   fill="none"
                   stroke={wireIn}
-                  strokeWidth={1.6}
+                  strokeWidth={1.7}
                 />
                 <path
-                  d={`M ${gx - 16} ${gy} L ${gx - 34} ${gy} L ${gx - 34} ${yOut} L ${bodyRight} ${yOut}`}
+                  d={`M ${ports.outX} ${gy} L ${gx - 44} ${gy} L ${gx - 44} ${yOut} L ${bodyRight} ${yOut}`}
                   fill="none"
                   stroke={wireOut}
-                  strokeWidth={1.75}
+                  strokeWidth={1.85}
                 />
-                {renderMiniGateInPackage('NOT', gx, gy, 'left')}
+                {renderMiniGateInPackage('NOT', gx, gy, 'left', gateScale)}
               </g>
             );
           })}
@@ -860,151 +933,162 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
       );
     }
 
-    // 5. 7410 (Triple 3-Input NAND) & 7427 (Triple 3-Input NOR)
+    // 5. 7410 (Triple 3-Input NAND), 7411 (Triple 3-Input AND) & 7427 (Triple 3-Input NOR)
     // G1 placed at y=(pinY(1)+pinY(2))/2 so Pin 13 routes cleanly below G1 without colliding with G1->12 output trace
-    if (p === '7410' || p === '7427') {
-      const gType = p === '7410' ? 'NAND' : 'NOR';
+    if (p === '7410' || p === '7411' || p === '7427') {
+      const gType = p === '7410' ? 'NAND' : p === '7411' ? 'AND' : 'NOR';
+      const gateScale = 1.55;
       const g1x = cx;
       const g1y = (pinY(1) + pinY(2)) / 2; // 93 (strictly above Pin 13 at 122)
-      const g2x = bodyX + 80;
+      const g2x = bodyX + 102;
       const g2y = pinY(4);
-      const g3x = bodyRight - 80;
+      const g3x = bodyRight - 102;
       const g3y = pinY(10);
+
+      const p1 = getMiniGatePorts(gType, g1x, g1y, 'right', gateScale);
+      const p2 = getMiniGatePorts(gType, g2x, g2y, 'right', gateScale);
+      const p3 = getMiniGatePorts(gType, g3x, g3y, 'left', gateScale);
+
       return (
         <g>
           {/* Gate 1: Pins 1, 2 (left) + Pin 13 (right) -> Pin 12 (right) */}
           <path
-            d={`M ${bodyX} ${pinY(1)} L ${g1x - 32} ${pinY(1)} L ${g1x - 32} ${g1y - 6} L ${g1x - 13} ${g1y - 6}`}
+            d={`M ${bodyX} ${pinY(1)} L ${g1x - 42} ${pinY(1)} L ${g1x - 42} ${p1.yAt(-6)} L ${p1.inXAt(-6)} ${p1.yAt(-6)}`}
             fill="none"
             stroke={wireIn}
-            strokeWidth={1.6}
+            strokeWidth={1.7}
           />
           <path
-            d={`M ${bodyX} ${pinY(2)} L ${g1x - 32} ${pinY(2)} L ${g1x - 32} ${g1y} L ${g1x - 13} ${g1y}`}
+            d={`M ${bodyX} ${pinY(2)} L ${g1x - 42} ${pinY(2)} L ${g1x - 42} ${p1.yAt(0)} L ${p1.inXAt(0)} ${p1.yAt(0)}`}
             fill="none"
             stroke={wireIn}
-            strokeWidth={1.6}
+            strokeWidth={1.7}
           />
           <path
-            d={`M ${bodyRight} ${pinY(13)} L ${g1x - 24} ${pinY(13)} L ${g1x - 24} ${g1y + 6} L ${g1x - 13} ${g1y + 6}`}
+            d={`M ${bodyRight} ${pinY(13)} L ${g1x - 32} ${pinY(13)} L ${g1x - 32} ${p1.yAt(6)} L ${p1.inXAt(6)} ${p1.yAt(6)}`}
             fill="none"
             stroke={wireIn}
-            strokeWidth={1.6}
+            strokeWidth={1.7}
           />
           <path
-            d={`M ${g1x + 16} ${g1y} L ${g1x + 48} ${g1y} L ${g1x + 48} ${pinY(12)} L ${bodyRight} ${pinY(12)}`}
+            d={`M ${p1.outX} ${g1y} L ${g1x + 56} ${g1y} L ${g1x + 56} ${pinY(12)} L ${bodyRight} ${pinY(12)}`}
             fill="none"
             stroke={wireOut}
-            strokeWidth={1.75}
+            strokeWidth={1.85}
           />
-          {renderMiniGateInPackage(gType, g1x, g1y, 'right')}
+          {renderMiniGateInPackage(gType, g1x, g1y, 'right', gateScale)}
 
           {/* Gate 2: Pins 3, 4, 5 (left) -> Pin 6 (left) */}
           <path
-            d={`M ${bodyX} ${pinY(3)} L ${bodyX + 28} ${pinY(3)} L ${bodyX + 28} ${g2y - 6} L ${g2x - 13} ${g2y - 6}`}
+            d={`M ${bodyX} ${pinY(3)} L ${bodyX + 34} ${pinY(3)} L ${bodyX + 34} ${p2.yAt(-6)} L ${p2.inXAt(-6)} ${p2.yAt(-6)}`}
             fill="none"
             stroke={wireIn}
-            strokeWidth={1.6}
+            strokeWidth={1.7}
           />
           <path
-            d={`M ${bodyX} ${pinY(4)} L ${g2x - 13} ${pinY(4)}`}
+            d={`M ${bodyX} ${pinY(4)} L ${p2.inXAt(0)} ${pinY(4)}`}
             fill="none"
             stroke={wireIn}
-            strokeWidth={1.6}
+            strokeWidth={1.7}
           />
           <path
-            d={`M ${bodyX} ${pinY(5)} L ${bodyX + 28} ${pinY(5)} L ${bodyX + 28} ${g2y + 6} L ${g2x - 13} ${g2y + 6}`}
+            d={`M ${bodyX} ${pinY(5)} L ${bodyX + 34} ${pinY(5)} L ${bodyX + 34} ${p2.yAt(6)} L ${p2.inXAt(6)} ${p2.yAt(6)}`}
             fill="none"
             stroke={wireIn}
-            strokeWidth={1.6}
+            strokeWidth={1.7}
           />
           <path
-            d={`M ${g2x + 16} ${g2y} L ${g2x + 34} ${g2y} L ${g2x + 34} ${pinY(6)} L ${bodyX} ${pinY(6)}`}
+            d={`M ${p2.outX} ${g2y} L ${g2x + 46} ${g2y} L ${g2x + 46} ${pinY(6)} L ${bodyX} ${pinY(6)}`}
             fill="none"
             stroke={wireOut}
-            strokeWidth={1.75}
+            strokeWidth={1.85}
           />
-          {renderMiniGateInPackage(gType, g2x, g2y, 'right')}
+          {renderMiniGateInPackage(gType, g2x, g2y, 'right', gateScale)}
 
           {/* Gate 3: Pins 11, 10, 9 (right) -> Pin 8 (right) */}
           <path
-            d={`M ${bodyRight} ${pinY(11)} L ${bodyRight - 28} ${pinY(11)} L ${bodyRight - 28} ${g3y - 6} L ${g3x + 13} ${g3y - 6}`}
+            d={`M ${bodyRight} ${pinY(11)} L ${bodyRight - 34} ${pinY(11)} L ${bodyRight - 34} ${p3.yAt(-6)} L ${p3.inXAt(-6)} ${p3.yAt(-6)}`}
             fill="none"
             stroke={wireIn}
-            strokeWidth={1.6}
+            strokeWidth={1.7}
           />
           <path
-            d={`M ${bodyRight} ${pinY(10)} L ${g3x + 13} ${pinY(10)}`}
+            d={`M ${bodyRight} ${pinY(10)} L ${p3.inXAt(0)} ${pinY(10)}`}
             fill="none"
             stroke={wireIn}
-            strokeWidth={1.6}
+            strokeWidth={1.7}
           />
           <path
-            d={`M ${bodyRight} ${pinY(9)} L ${bodyRight - 28} ${pinY(9)} L ${bodyRight - 28} ${g3y + 6} L ${g3x + 13} ${g3y + 6}`}
+            d={`M ${bodyRight} ${pinY(9)} L ${bodyRight - 34} ${pinY(9)} L ${bodyRight - 34} ${p3.yAt(6)} L ${p3.inXAt(6)} ${p3.yAt(6)}`}
             fill="none"
             stroke={wireIn}
-            strokeWidth={1.6}
+            strokeWidth={1.7}
           />
           <path
-            d={`M ${g3x - 16} ${g3y} L ${g3x - 34} ${g3y} L ${g3x - 34} ${pinY(8)} L ${bodyRight} ${pinY(8)}`}
+            d={`M ${p3.outX} ${g3y} L ${g3x - 46} ${g3y} L ${g3x - 46} ${pinY(8)} L ${bodyRight} ${pinY(8)}`}
             fill="none"
             stroke={wireOut}
-            strokeWidth={1.75}
+            strokeWidth={1.85}
           />
-          {renderMiniGateInPackage(gType, g3x, g3y, 'left')}
+          {renderMiniGateInPackage(gType, g3x, g3y, 'left', gateScale)}
         </g>
       );
     }
 
     // 6. 7420 Dual 4-Input NAND
     if (p === '7420') {
-      const g1x = bodyX + 82;
+      const gateScale = 1.7;
+      const g1x = bodyX + 104;
       const g1y = pinY(3);
-      const g2x = bodyRight - 82;
+      const g2x = bodyRight - 104;
       const g2y = pinY(11);
+      const p1 = getMiniGatePorts('NAND', g1x, g1y, 'right', gateScale);
+      const p2 = getMiniGatePorts('NAND', g2x, g2y, 'left', gateScale);
       return (
         <g>
           {[1, 2, 4, 5].map((pin, idx) => {
             const offsets = [-7.5, -2.5, 2.5, 7.5];
-            const xTurn = bodyX + 18 + idx * 7;
+            const localY = offsets[idx];
+            const xTurn = bodyX + 20 + idx * 9;
             return (
               <path
                 key={pin}
-                d={`M ${bodyX} ${pinY(pin)} L ${xTurn} ${pinY(pin)} L ${xTurn} ${g1y + offsets[idx]} L ${g1x - 13} ${g1y + offsets[idx]}`}
+                d={`M ${bodyX} ${pinY(pin)} L ${xTurn} ${pinY(pin)} L ${xTurn} ${p1.yAt(localY)} L ${p1.inXAt(localY)} ${p1.yAt(localY)}`}
                 fill="none"
                 stroke={wireIn}
-                strokeWidth={1.5}
+                strokeWidth={1.65}
               />
             );
           })}
           <path
-            d={`M ${g1x + 16} ${g1y} L ${g1x + 34} ${g1y} L ${g1x + 34} ${pinY(6)} L ${bodyX} ${pinY(6)}`}
+            d={`M ${p1.outX} ${g1y} L ${g1x + 48} ${g1y} L ${g1x + 48} ${pinY(6)} L ${bodyX} ${pinY(6)}`}
             fill="none"
             stroke={wireOut}
-            strokeWidth={1.75}
+            strokeWidth={1.85}
           />
-          {renderMiniGateInPackage('NAND', g1x, g1y, 'right')}
+          {renderMiniGateInPackage('NAND', g1x, g1y, 'right', gateScale)}
 
           {[13, 12, 10, 9].map((pin, idx) => {
             const offsets = [-7.5, -2.5, 2.5, 7.5];
-            const xTurn = bodyRight - 18 - idx * 7;
+            const localY = offsets[idx];
+            const xTurn = bodyRight - 20 - idx * 9;
             return (
               <path
                 key={pin}
-                d={`M ${bodyRight} ${pinY(pin)} L ${xTurn} ${pinY(pin)} L ${xTurn} ${g2y + offsets[idx]} L ${g2x + 13} ${g2y + offsets[idx]}`}
+                d={`M ${bodyRight} ${pinY(pin)} L ${xTurn} ${pinY(pin)} L ${xTurn} ${p2.yAt(localY)} L ${p2.inXAt(localY)} ${p2.yAt(localY)}`}
                 fill="none"
                 stroke={wireIn}
-                strokeWidth={1.5}
+                strokeWidth={1.65}
               />
             );
           })}
           <path
-            d={`M ${g2x - 16} ${g2y} L ${g2x - 34} ${g2y} L ${g2x - 34} ${pinY(8)} L ${bodyRight} ${pinY(8)}`}
+            d={`M ${p2.outX} ${g2y} L ${g2x - 48} ${g2y} L ${g2x - 48} ${pinY(8)} L ${bodyRight} ${pinY(8)}`}
             fill="none"
             stroke={wireOut}
-            strokeWidth={1.75}
+            strokeWidth={1.85}
           />
-          {renderMiniGateInPackage('NAND', g2x, g2y, 'left')}
+          {renderMiniGateInPackage('NAND', g2x, g2y, 'left', gateScale)}
         </g>
       );
     }
@@ -1704,9 +1788,9 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
 
           {/* Clean Rail Identifiers below Select Bus */}
           <text x={xB} y={railEndY + 14} textAnchor="middle" fill={wireIn} fontSize={7} fontWeight={700} fontFamily="IBM Plex Mono, monospace">B</text>
-          <text x={xBn} y={railEndY + 14} textAnchor="middle" fill={wireInternal} fontSize={7} fontWeight={700} fontFamily="IBM Plex Mono, monospace">B̄</text>
+          <SvgLogicText x={xBn} y={railEndY + 14} text="~B" textAnchor="middle" fill={wireInternal} fontSize={7} fontWeight={700} fontFamily="IBM Plex Mono, monospace" />
           <text x={xA} y={railEndY + 14} textAnchor="middle" fill={wireIn} fontSize={7} fontWeight={700} fontFamily="IBM Plex Mono, monospace">A</text>
-          <text x={xAn} y={railEndY + 14} textAnchor="middle" fill={wireInternal} fontSize={7} fontWeight={700} fontFamily="IBM Plex Mono, monospace">Ā</text>
+          <SvgLogicText x={xAn} y={railEndY + 14} text="~A" textAnchor="middle" fill={wireInternal} fontSize={7} fontWeight={700} fontFamily="IBM Plex Mono, monospace" />
 
           {/* Strobe Rails ~1G(1) & ~2G(15) terminating cleanly at bottom gate tap */}
           <path d={`M ${bodyX} ${pinY(1)} L ${xG1} ${pinY(1)} L ${xG1} ${pinY(6) - 2}`} fill="none" stroke={wireIn} strokeWidth={1.4} />
@@ -1765,14 +1849,14 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
         [
           {
             heading: 'FA4 & FA3 ADDERS',
-            subline: 'FA4(A4,B4,C3)->Σ4,C4 · FA3->Σ3',
+            subline: 'FA4(A4,B4,C3)->S4,Cout · FA3->S3',
             footer: 'XOR Half-Sum + Carry Propagate',
             y: topPad + 16,
             h: 196,
           },
           {
             heading: 'FAST LOOKAHEAD CARRY',
-            subline: 'C0(13) -> Internal C1..C4',
+            subline: 'Cin(13) -> Internal C1..Cout',
             y: topPad + 224,
             h: 62,
           },
@@ -1814,8 +1898,8 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
       return renderArchStagePackage(
         [
           {
-            heading: 'LOWER STAGES (FF-A, FF-B)',
-            subline: 'A(15)->QA(3) · B(1)->QB(2)',
+            heading: 'LOWER STAGES (Q0, Q1)',
+            subline: 'P0(15)->Q0(3) · P1(1)->Q1(2)',
             footer: 'Sync Load + Async CLR(14)',
             y: topPad + 16,
             h: 144,
@@ -1828,8 +1912,8 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
             h: 108,
           },
           {
-            heading: 'UPPER BCD (FF-C, FF-D)',
-            subline: 'C(10)->QC(6) · D(9)->QD(7)',
+            heading: 'UPPER BCD (Q2, Q3)',
+            subline: 'P2(10)->Q2(6) · P3(9)->Q3(7)',
             footer: 'Mod-10 BCD (0..9) · ~LOAD(11)',
             y: topPad + 300,
             h: 156,
@@ -1872,8 +1956,8 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
           },
           {
             heading: 'PRIORITY & CASCADE LOGIC',
-            subline: 'IA<B(2), IA=B(3), IA>B(4)->OA..',
-            footer: 'Combinational A>B / A=B / A<B',
+            subline: 'IA<B(2), IA=B(3), IA>B(4)',
+            footer: 'Outputs A>B(5), A=B(6), A<B(7)',
             y: topPad + 154,
             h: 162,
           },
@@ -1966,8 +2050,8 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
           },
           {
             heading: 'SELECT DECODE & OUTPUT',
-            subline: 'Sel A(11), B(10), C(9) · ~G(7)',
-            footer: 'OR -> Y(5) & Inverted ~W(6)',
+            subline: 'Sel S0(11), S1(10), S2(9) · ~EN(7)',
+            footer: 'OR -> Y(5) & Inverted ~Y(6)',
             y: topPad + 230,
             h: 224,
           },
@@ -2061,8 +2145,8 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
           },
           {
             heading: 'BUS CONTROL & TRI-STATE',
-            subline: '~CS(18), ~RE(20), ~WR(21)',
-            footer: 'Bidirectional I/O0..I/O7',
+            subline: '~CE(18), ~RD(20), ~WR(21)',
+            footer: 'Bidirectional Data Bus D0..D7',
             y: topPad + 362,
             h: 288,
           },
@@ -2105,7 +2189,8 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
 
   return (
     <svg
-      viewBox={`0 0 ${svgW} ${svgH}`}
+      viewBox={`34 2 480 ${svgH - 4}`}
+      preserveAspectRatio="none"
       data-testid="package-pinout-svg"
       className="w-full h-full block"
     >
@@ -2128,7 +2213,7 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
         y={topPad}
         width={bodyW}
         height={bodyH}
-        rx={5}
+        rx={7}
         fill="#F4F3EE"
         stroke="#20252B"
         strokeWidth={2.2}
@@ -2140,7 +2225,7 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
         y={topPad + 6}
         width={bodyW - 12}
         height={bodyH - 12}
-        rx={3}
+        rx={4.5}
         fill="none"
         stroke="#C9C9C3"
         strokeWidth={1}
@@ -2159,7 +2244,7 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
       {/* Internal Gate / Flip-Flop / Architectural Stage Wiring */}
       {renderInternalGateWiring()}
 
-      {/* Left & Right Numbered DIP Pin Boxes and Signal Labels */}
+      {/* Left & Right Squarish-Rounded DIP Pin Boxes and Signal Labels */}
       {Array.from({ length: half }).map((_, idx) => {
         const leftPin = ic.pins.find((p) => p.pin === idx + 1)!;
         const rightPin = ic.pins.find((p) => p.pin === ic.pinCount - idx)!;
@@ -2172,13 +2257,13 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
           <g key={idx}>
             <rect
               x={bodyX - 24}
-              y={py - 10}
+              y={py - 10.5}
               width={24}
-              height={20}
-              rx={2}
+              height={21}
+              rx={4}
               fill="#E5E5E1"
               stroke="#20252B"
-              strokeWidth={1.4}
+              strokeWidth={1.45}
             />
             <text
               x={bodyX - 12}
@@ -2201,27 +2286,26 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
                 strokeWidth={1.3}
               />
             )}
-            <text
+            <SvgLogicText
               x={bodyX - 30}
-              y={py + 3.8}
+              y={py + 4.0}
+              text={leftPin.name}
               textAnchor="end"
               fill={pinColor(leftPin.direction)}
               fontSize={10.5}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
-            >
-              {leftPin.name}
-            </text>
+            />
 
             <rect
               x={bodyRight}
-              y={py - 10}
+              y={py - 10.5}
               width={24}
-              height={20}
-              rx={2}
+              height={21}
+              rx={4}
               fill="#E5E5E1"
               stroke="#20252B"
-              strokeWidth={1.4}
+              strokeWidth={1.45}
             />
             <text
               x={bodyRight + 12}
@@ -2244,17 +2328,16 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
                 strokeWidth={1.3}
               />
             )}
-            <text
+            <SvgLogicText
               x={bodyRight + 30}
-              y={py + 3.8}
+              y={py + 4.0}
+              text={rightPin.name}
               textAnchor="start"
               fill={pinColor(rightPin.direction)}
               fontSize={10.5}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
-            >
-              {rightPin.name}
-            </text>
+            />
           </g>
         );
       })}
@@ -2283,12 +2366,19 @@ export const ICLibraryView: React.FC = () => {
   const insertIC = useLabStore((s) => s.insertIC);
   const setPendingInsertIC = useLabStore((s) => s.setPendingInsertIC);
   const setActiveView = useLabStore((s) => s.setActiveView);
+  const targetInsertSocketId = useLabStore((s) => s.targetInsertSocketId);
+  const clearTargetInsertSocket = useLabStore((s) => s.clearTargetInsertSocket);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const filtered = useMemo(() => filterICDefinitions(query, category), [query, category]);
   const selectedIC = getICDefinition(selectedPart) ?? filtered[0] ?? getICDefinition('7400')!;
   const zifCompat16 = canInsertIntoZif(selectedIC.partNumber, 'ZIF1');
   const zifCompat24 = canInsertIntoZif(selectedIC.partNumber, 'ZIF5');
+  const targetCompat = targetInsertSocketId
+    ? canInsertIntoZif(selectedIC.partNumber, targetInsertSocketId)
+    : null;
+  const formatSocketName = (s: 'ZIF1' | 'ZIF2' | 'ZIF3' | 'ZIF4' | 'ZIF5') =>
+    s.replace('ZIF', 'ZIF-');
 
   const categories: Array<{ id: ICCategory | 'all'; label: string }> = [
     { id: 'all', label: 'All (25)' },
@@ -2302,6 +2392,7 @@ export const ICLibraryView: React.FC = () => {
     const res = insertIC(selectedIC.partNumber, { kind: 'zif', socketId });
     if (res.ok) {
       setPendingInsertIC(null);
+      clearTargetInsertSocket();
       setFeedback(null);
       setActiveView('workspace');
     } else {
@@ -2314,13 +2405,40 @@ export const ICLibraryView: React.FC = () => {
       {/* Left Catalog List */}
       <section className="w-full lg:w-88 border-b lg:border-b-0 lg:border-r border-[#C9C9C3] bg-[#E5E5E1] flex flex-col h-72 lg:h-full shrink-0">
         <div className="p-4 border-b border-[#C9C9C3] space-y-3">
+          {targetInsertSocketId && (
+            <div
+              data-testid="target-socket-sidebar-banner"
+              className="px-3 py-2 rounded bg-[#232A31] text-[#F1F0EB] border border-[#456A83] flex items-center justify-between gap-2 text-xs"
+            >
+              <span className="font-mono">
+                Target: <strong className="text-[#8CE0AC]">{formatSocketName(targetInsertSocketId)}</strong>
+                {targetInsertSocketId === 'ZIF5' ? ' (14–24P)' : ' (14/16P)'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearTargetInsertSocket();
+                  setActiveView('workspace');
+                }}
+                className="text-[11px] font-medium text-[#9CD0F5] hover:text-white underline cursor-pointer"
+              >
+                Back
+              </button>
+            </div>
+          )}
+
           <div className="relative">
             <Search className="w-4 h-4 text-[#747C82] absolute left-3 top-2.5" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search 7400, 7447, 4077, 6116..."
+              onFocus={() => {
+                if (query.trim().length > 0) {
+                  setQuery('');
+                }
+              }}
+              placeholder="Search 7400, 2 pin and, jk ff, mux, ram..."
               aria-label="Search IC library"
               className="w-full pl-9 pr-3 py-1.5 text-sm bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] focus:outline-none focus:border-[#456A83]"
             />
@@ -2346,16 +2464,27 @@ export const ICLibraryView: React.FC = () => {
         <div className="flex-1 overflow-y-auto divide-y divide-[#C9C9C3]">
           {filtered.map((ic) => {
             const active = ic.partNumber === selectedIC.partNumber;
+            const fitsTarget = targetInsertSocketId
+              ? canInsertIntoZif(ic.partNumber, targetInsertSocketId).ok
+              : true;
             return (
               <button
                 key={ic.partNumber}
                 type="button"
+                data-testid={`library-ic-${ic.partNumber}`}
                 onClick={() => {
                   setSelectedPart(ic.partNumber);
                   setFeedback(null);
+                  if (query.trim().length > 0) {
+                    setQuery('');
+                  }
                 }}
                 className={`w-full text-left px-4 py-3 transition-colors cursor-pointer ${
-                  active ? 'bg-[#303840] text-[#F1F0EB]' : 'hover:bg-[#DAD9D3] text-[#20252B]'
+                  active
+                    ? 'bg-[#303840] text-[#F1F0EB]'
+                    : fitsTarget
+                    ? 'hover:bg-[#DAD9D3] text-[#20252B]'
+                    : 'hover:bg-[#DAD9D3] text-[#747C82] opacity-65'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -2389,6 +2518,46 @@ export const ICLibraryView: React.FC = () => {
       {/* Right Datasheet & Pinout Detail */}
       <section className="flex-1 overflow-y-auto p-6 lg:p-8">
         <div className="max-w-6xl mx-auto space-y-6">
+          {/* Active Click-to-Insert Target Socket Context Bar */}
+          {targetInsertSocketId && (
+            <div
+              data-testid="target-socket-action-bar"
+              className="bg-[#232A31] text-[#F1F0EB] border border-[#456A83] rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="space-y-0.5">
+                <div className="text-xs font-mono text-[#9CD0F5]">
+                  SOCKET INSERTION MODE · {formatSocketName(targetInsertSocketId)}
+                </div>
+                <div className="text-sm font-medium">
+                  {targetCompat?.ok
+                    ? `Ready to insert IC ${selectedIC.partNumber} (${selectedIC.packageType}) into ${formatSocketName(targetInsertSocketId)}.`
+                    : `${selectedIC.partNumber} (${selectedIC.packageType}) requires ZIF-5 (24-Pin Socket). Select a 14/16-pin IC for ${formatSocketName(targetInsertSocketId)} or insert into ZIF-5.`}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearTargetInsertSocket();
+                    setActiveView('workspace');
+                  }}
+                  className="px-3 py-2 text-xs font-medium bg-[#303840] text-[#D6D5CE] border border-[#4A545E] rounded hover:bg-[#3B454F] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  data-testid="insert-target-socket-btn"
+                  disabled={!targetCompat?.ok}
+                  onClick={() => handleDirectInsert(targetInsertSocketId)}
+                  className="px-4 py-2 text-xs font-semibold bg-[#587965] text-white rounded hover:bg-[#668B75] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Insert {selectedIC.partNumber} into {formatSocketName(targetInsertSocketId)}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#C9C9C3] pb-5">
             <div>
               <div className="text-xs font-mono text-[#747C82]">
@@ -2397,28 +2566,41 @@ export const ICLibraryView: React.FC = () => {
               <h1 className="text-2xl font-semibold text-[#20252B] mt-1">
                 {selectedIC.partNumber} — {selectedIC.name}
               </h1>
-              <p className="text-sm text-[#555C62] mt-1.5 max-w-2xl">{selectedIC.description}</p>
+              <p className="text-sm text-[#555C62] mt-1.5 max-w-2xl">
+                <LogicText text={selectedIC.description} />
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {(['ZIF1', 'ZIF2', 'ZIF3', 'ZIF4'] as const).map((sockId, idx) => (
-                <button
-                  key={sockId}
-                  type="button"
-                  disabled={!zifCompat16.ok}
-                  onClick={() => handleDirectInsert(sockId)}
-                  className="px-3 py-2 text-xs font-medium bg-[#303840] text-[#F1F0EB] rounded hover:bg-[#414B56] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  Insert in ZIF-{idx + 1}
-                </button>
-              ))}
+              {(['ZIF1', 'ZIF2', 'ZIF3', 'ZIF4'] as const).map((sockId, idx) => {
+                const isTarget = targetInsertSocketId === sockId;
+                return (
+                  <button
+                    key={sockId}
+                    type="button"
+                    disabled={!zifCompat16.ok}
+                    onClick={() => handleDirectInsert(sockId)}
+                    className={`px-3 py-2 text-xs font-medium rounded disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors ${
+                      isTarget
+                        ? 'bg-[#587965] text-white hover:bg-[#668B75] ring-2 ring-[#587965]/40'
+                        : 'bg-[#303840] text-[#F1F0EB] hover:bg-[#414B56]'
+                    }`}
+                  >
+                    Insert in ZIF-{idx + 1}
+                  </button>
+                );
+              })}
               <button
                 type="button"
                 disabled={!zifCompat24.ok}
                 onClick={() => handleDirectInsert('ZIF5')}
-                className="px-3.5 py-2 text-xs font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className={`px-3.5 py-2 text-xs font-medium rounded disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors ${
+                  targetInsertSocketId === 'ZIF5'
+                    ? 'bg-[#587965] text-white hover:bg-[#668B75] ring-2 ring-[#587965]/40'
+                    : 'bg-[#456A83] text-[#F1F0EB] hover:bg-[#527B96]'
+                }`}
               >
-                Insert in ZIF-5 (24-Pin RAM)
+                Insert in ZIF-5 (24P)
               </button>
             </div>
           </div>
@@ -2446,7 +2628,7 @@ export const ICLibraryView: React.FC = () => {
             <div className="bg-[#E5E5E1] border border-[#C9C9C3] rounded p-3">
               <div className="text-xs text-[#747C82]">Socket Fit</div>
               <div className="text-sm font-mono font-semibold mt-0.5">
-                {zifCompat16.ok ? 'ZIF-1 .. ZIF-4 (16p)' : 'ZIF-5 (24-Pin RAM)'}
+                {zifCompat16.ok ? 'ZIF-1 .. ZIF-5 (14–24p)' : 'ZIF-5 (24-Pin)'}
               </div>
             </div>
           </div>
@@ -2454,7 +2636,9 @@ export const ICLibraryView: React.FC = () => {
           {/* Datasheet Summary */}
           <div className="bg-white border border-[#C9C9C3] rounded p-4 text-xs text-[#303840] space-y-1">
             <div className="font-semibold text-[#20252B]">Datasheet Reference</div>
-            <div>{selectedIC.datasheetSummary}</div>
+            <div>
+              <LogicText text={selectedIC.datasheetSummary} />
+            </div>
           </div>
 
           {/* Internal Gate-Level / Functional Block Structure Diagram (Preserved as requested) */}
@@ -2474,9 +2658,9 @@ export const ICLibraryView: React.FC = () => {
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
             <div
               data-testid="package-pinout-card"
-              className="xl:col-span-6 bg-white border border-[#C9C9C3] rounded p-4 flex flex-col"
+              className="xl:col-span-6 bg-white border border-[#C9C9C3] rounded p-3.5 flex flex-col"
             >
-              <div className="flex items-center justify-between border-b border-[#E5E5E1] pb-2.5 mb-3 shrink-0">
+              <div className="flex items-center justify-between border-b border-[#E5E5E1] pb-2 mb-2 shrink-0">
                 <h2 className="text-sm font-semibold text-[#20252B]">
                   Package Pinout &amp; Internal Pin Wiring
                 </h2>
@@ -2484,7 +2668,7 @@ export const ICLibraryView: React.FC = () => {
                   {selectedIC.partNumber} ({selectedIC.packageType})
                 </span>
               </div>
-              <div className="flex-1 flex items-center justify-center">
+              <div className="flex-1 flex items-stretch justify-stretch min-h-0">
                 <DIPPinoutDiagram ic={selectedIC} />
               </div>
             </div>
@@ -2507,10 +2691,12 @@ export const ICLibraryView: React.FC = () => {
                     <tr key={pin.pin}>
                       <td className="py-2 px-3 font-mono font-semibold">{pin.pin}</td>
                       <td className="py-2 px-3 font-mono font-semibold text-[#456A83]">
-                        {pin.name}
+                        <LogicText text={pin.name} />
                       </td>
                       <td className="py-2 px-3 font-mono text-[#747C82]">{pin.direction}</td>
-                      <td className="py-2 px-3 text-[#303840]">{pin.description}</td>
+                      <td className="py-2 px-3 text-[#303840]">
+                        <LogicText text={pin.description} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -2534,14 +2720,18 @@ export const ICLibraryView: React.FC = () => {
                     {selectedIC.truthTablePreview.map((row, idx) => (
                       <tr key={idx}>
                         <td className="py-1.5 pr-4 text-[#20252B]">
-                          {Object.entries(row.inputs)
-                            .map(([k, v]) => `${k}=${v}`)
-                            .join('  ')}
+                          <LogicText
+                            text={Object.entries(row.inputs)
+                              .map(([k, v]) => `${k}=${v}`)
+                              .join('  ')}
+                          />
                         </td>
                         <td className="py-1.5 text-[#587965] font-semibold">
-                          {Object.entries(row.outputs)
-                            .map(([k, v]) => `${k}=${v}`)
-                            .join('  ')}
+                          <LogicText
+                            text={Object.entries(row.outputs)
+                              .map(([k, v]) => `${k}=${v}`)
+                              .join('  ')}
+                          />
                         </td>
                       </tr>
                     ))}

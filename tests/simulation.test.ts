@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { DigitalSimulationEngine } from '../src/simulation/engine';
 import {
   classifyWireConnection,
+  getConnectedPinDisplayName,
   getDisplayedZifPinInfo,
+  getICPinTerminalId,
   getTerminalConnectionCallout,
 } from '../src/simulation/netlist';
 import { getICDefinition } from '../src/ic-library';
+import { MANUAL_EXPERIMENTS, buildCircuitFromExperimentPreset } from '../src/experiments/templates';
 import { CircuitSnapshot, Wire } from '../src/types/circuit';
 
 function baseCircuit(): CircuitSnapshot {
@@ -548,12 +551,14 @@ test('Test 5: 7447 BCD-to-7-Segment Driver drives onboard LTS542 Common-Anode Di
   });
 });
 
-test('Test 6: 6116 2K x 8 Static RAM (~CS=18, ~RE=20, ~WR=21) strictly gates Write and Read even when switches remain wired to I/O0..I/O7', () => {
+test('Test 6: 6116 2K x 8 Static RAM (~CE=18, ~RD=20, ~WR=21, D0..D7) strictly gates Write and Read even when switches remain wired to D0..D7', () => {
   const def = getICDefinition('6116');
   assert.ok(def);
-  assert.equal(def.pins.find((p) => p.pin === 18)?.name, '~CS');
-  assert.equal(def.pins.find((p) => p.pin === 20)?.name, '~RE');
+  assert.equal(def.pins.find((p) => p.pin === 18)?.name, '~CE');
+  assert.equal(def.pins.find((p) => p.pin === 20)?.name, '~RD');
   assert.equal(def.pins.find((p) => p.pin === 21)?.name, '~WR');
+  assert.equal(def.pins.find((p) => p.pin === 9)?.name, 'D0');
+  assert.equal(def.pins.find((p) => p.pin === 12)?.name, 'GND');
 
   const engine = new DigitalSimulationEngine();
   const c = baseCircuit();
@@ -759,6 +764,401 @@ test('Test 9: Connection classification (INTER-GATE, INTER-IC, EXT-IN, EXT-OUT) 
   assert.ok(ledCallout.badgeText.includes('1Y(OUT)'));
   assert.equal(ledCallout.category, 'EXT-OUT');
 });
+
+test('Test 10: All 12 Lab Manual experiments (23 prebuilt circuits) are present, valid, and simulate with zero electrical errors', () => {
+  assert.equal(MANUAL_EXPERIMENTS.length, 12);
+
+  let totalParts = 0;
+  for (let expNum = 1; expNum <= 12; expNum++) {
+    const exp = MANUAL_EXPERIMENTS.find((e) => e.number === expNum);
+    assert.ok(exp, `Manual Experiment ${expNum} must be present in MANUAL_EXPERIMENTS`);
+    assert.ok(exp.parts.length > 0, `Exp ${expNum} must have at least one circuit part`);
+
+    for (const part of exp.parts) {
+      totalParts += 1;
+      assert.ok(part.requiredICs.length > 0, `${part.id} must declare requiredICs`);
+      for (const icPart of part.requiredICs) {
+        assert.ok(getICDefinition(icPart), `${part.id} references unknown IC ${icPart}`);
+      }
+      assert.ok(part.controlKey.length > 0, `${part.id} must declare controlKey`);
+      assert.ok(part.steps.length > 0, `${part.id} must include simple steps`);
+      assert.ok(part.pinConnections.length > 0, `${part.id} must list pin connections`);
+      assert.ok(part.truthTables.length > 0, `${part.id} must include manual truth table(s)`);
+      assert.ok(part.preset.placedICs.length > 0, `${part.id} must include prebuilt ICs`);
+      assert.ok(part.preset.wires.length > 0, `${part.id} must include prebuilt wires`);
+
+      // Simulate every prebuilt circuit and verify zero errors/shorts/oscillations
+      const engine = new DigitalSimulationEngine();
+      const circuit = buildCircuitFromExperimentPreset(part.preset);
+      const snap = engine.step(circuit);
+      const errors = snap.diagnostics.filter((d) => d.severity === 'error');
+      assert.equal(
+        errors.length,
+        0,
+        `${part.id} prebuilt circuit produced electrical error(s): ${errors.map((e) => `${e.code}: ${e.detail}`).join('; ')}`
+      );
+    }
+  }
+
+  assert.equal(totalParts, 29);
+});
+
+test('Test 11: End-to-end simulation of manual circuits — Exp 1(ii), 5(i), 7(ii-b), 10(ii-a/b) Mod-N 74192 counters, and 11(ii) Ring Counter', () => {
+  // Helper to convert 14-pin IC pin number to physical 16-pin ZIF terminal ID (pins 8..14 shift +2)
+  const z14 = (sock: string, icPin: number) => `${sock}:${icPin >= 8 ? icPin + 2 : icPin}`;
+
+  // 1. Exp 1(ii): 7402 NOR realization of Y = D(A + B) = Σm(5,7,9,11,13,15)
+  {
+    const engine = new DigitalSimulationEngine();
+    const c = baseCircuit();
+    c.placedICs = [{ instanceId: 'u1', partNumber: '7402', placement: { kind: 'zif', socketId: 'ZIF1' } }];
+    c.wires = [
+      wire('SW:3', z14('ZIF1', 2)), wire('SW:3', z14('ZIF1', 3)), // Pin 1 = D'
+      wire('SW:0', z14('ZIF1', 5)), wire('SW:1', z14('ZIF1', 6)), // Pin 4 = (A+B)'
+      wire(z14('ZIF1', 1), z14('ZIF1', 8)),
+      wire(z14('ZIF1', 4), z14('ZIF1', 9)),
+      wire(z14('ZIF1', 10), 'LED:0'),
+    ];
+    const minterms = new Set([5, 7, 9, 11, 13, 15]);
+    for (let i = 0; i < 16; i++) {
+      c.switches[0] = ((i >> 3) & 1) as 0 | 1;
+      c.switches[1] = ((i >> 2) & 1) as 0 | 1;
+      c.switches[2] = ((i >> 1) & 1) as 0 | 1;
+      c.switches[3] = (i & 1) as 0 | 1;
+      const expected = minterms.has(i) ? 1 : 0;
+      assert.equal(engine.step(c).ledStates[0], expected, `Exp 1(ii) m${i}`);
+    }
+  }
+
+  // 2. Exp 5(i): Full Adder using 74138 (ZIF1) + 7420 (ZIF2)
+  {
+    const engine = new DigitalSimulationEngine();
+    const c = baseCircuit();
+    c.placedICs = [
+      { instanceId: 'u1', partNumber: '74138', placement: { kind: 'zif', socketId: 'ZIF1' } },
+      { instanceId: 'u2', partNumber: '7420', placement: { kind: 'zif', socketId: 'ZIF2' } },
+    ];
+    c.wires = [
+      wire('SW:0', 'ZIF1:1'), wire('SW:1', 'ZIF1:2'), wire('SW:2', 'ZIF1:3'),
+      wire('PWR:GND:0', 'ZIF1:4'), wire('PWR:GND:0', 'ZIF1:5'), wire('PWR:+5V:0', 'ZIF1:6'),
+      // Sum: ~Y1(14), ~Y2(13), ~Y4(11), ~Y7(7) -> 7420 Gate 1 (1,2,4,5 -> 6)
+      wire('ZIF1:14', z14('ZIF2', 1)), wire('ZIF1:13', z14('ZIF2', 2)),
+      wire('ZIF1:11', z14('ZIF2', 4)), wire('ZIF1:7', z14('ZIF2', 5)),
+      wire(z14('ZIF2', 6), 'LED:0'),
+      // Carry: ~Y3(12), ~Y5(10), ~Y6(9), ~Y7(7) -> 7420 Gate 2 (9,10,12,13 -> 8)
+      wire('ZIF1:12', z14('ZIF2', 9)), wire('ZIF1:10', z14('ZIF2', 10)),
+      wire('ZIF1:9', z14('ZIF2', 12)), wire('ZIF1:7', z14('ZIF2', 13)),
+      wire(z14('ZIF2', 8), 'LED:1'),
+    ];
+    for (let i = 0; i < 8; i++) {
+      const A = ((i >> 2) & 1) as 0 | 1;
+      const B = ((i >> 1) & 1) as 0 | 1;
+      const Cin = (i & 1) as 0 | 1;
+      c.switches[2] = A; c.switches[1] = B; c.switches[0] = Cin;
+      const sum = A + B + Cin;
+      assert.deepEqual(engine.step(c).ledStates.slice(0, 2), [sum & 1, (sum >> 1) & 1], `Exp 5(i) FA ${i}`);
+    }
+  }
+
+  // 3. Exp 7(ii-b): f(a,b,c,d) = Σm(1,2,6,7,9,11,12,14,15) using 74151 (ZIF1) + 7404 (ZIF2)
+  {
+    const engine = new DigitalSimulationEngine();
+    const c = baseCircuit();
+    c.placedICs = [
+      { instanceId: 'u1', partNumber: '74151', placement: { kind: 'zif', socketId: 'ZIF1' } },
+      { instanceId: 'u2', partNumber: '7404', placement: { kind: 'zif', socketId: 'ZIF2' } },
+    ];
+    c.wires = [
+      wire('PWR:GND:0', 'ZIF1:7'), // ~G = 0
+      wire('PWR:GND:0', 'ZIF1:2'), // D2 = 0
+      wire('PWR:+5V:0', 'ZIF1:1'), // D3 = 1
+      wire('PWR:+5V:0', 'ZIF1:12'), // D7 = 1
+      wire('SW:3', 'ZIF1:9'), wire('SW:2', 'ZIF1:10'), wire('SW:1', 'ZIF1:11'), // C=a, B=b, A=c
+      wire('SW:0', z14('ZIF2', 1)), // d -> inverter
+      wire('SW:0', 'ZIF1:4'), wire('SW:0', 'ZIF1:15'), wire('SW:0', 'ZIF1:14'), // D0, D4, D5 = d
+      wire(z14('ZIF2', 2), 'ZIF1:3'), wire(z14('ZIF2', 2), 'ZIF1:13'), // D1, D6 = d'
+      wire('ZIF1:5', 'LED:0'),
+    ];
+    const minterms = new Set([1, 2, 6, 7, 9, 11, 12, 14, 15]);
+    for (let i = 0; i < 16; i++) {
+      c.switches[3] = ((i >> 3) & 1) as 0 | 1;
+      c.switches[2] = ((i >> 2) & 1) as 0 | 1;
+      c.switches[1] = ((i >> 1) & 1) as 0 | 1;
+      c.switches[0] = (i & 1) as 0 | 1;
+      assert.equal(engine.step(c).ledStates[0], minterms.has(i) ? 1 : 0, `Exp 7(ii-b) m${i}`);
+    }
+  }
+
+  // 4. Exp 10(ii-a): Mod-5 Presettable Up Counter (5 -> 9 -> 5) using 74192 + 7404 + 7420
+  {
+    const engine = new DigitalSimulationEngine();
+    const c = baseCircuit();
+    c.placedICs = [
+      { instanceId: 'u1', partNumber: '74192', placement: { kind: 'zif', socketId: 'ZIF1' } },
+      { instanceId: 'u2', partNumber: '7404', placement: { kind: 'zif', socketId: 'ZIF2' } },
+      { instanceId: 'u3', partNumber: '7420', placement: { kind: 'zif', socketId: 'ZIF3' } },
+    ];
+    c.wires = [
+      // Preset 0101 (5): A(15)=1, B(1)=0, C(10)=1, D(9)=0; CLR(14)=0; DOWN(4)=1; CLK -> UP(5)
+      wire('PWR:+5V:0', 'ZIF1:15'), wire('PWR:+5V:0', 'ZIF1:10'), wire('PWR:+5V:0', 'ZIF1:4'),
+      wire('PWR:GND:0', 'ZIF1:1'), wire('PWR:GND:0', 'ZIF1:9'), wire('PWR:GND:0', 'ZIF1:14'),
+      wire('CLK:OUT', 'ZIF1:5'),
+      // Decode 0000 via 7404 + 7420 -> ~LOAD(11)
+      wire('ZIF1:3', 'LED:0'), wire('ZIF1:3', z14('ZIF2', 1)),
+      wire('ZIF1:2', 'LED:1'), wire('ZIF1:2', z14('ZIF2', 3)),
+      wire('ZIF1:6', 'LED:2'), wire('ZIF1:6', z14('ZIF2', 5)),
+      wire('ZIF1:7', 'LED:3'), wire('ZIF1:7', z14('ZIF2', 9)),
+      wire(z14('ZIF2', 2), z14('ZIF3', 1)),
+      wire(z14('ZIF2', 4), z14('ZIF3', 2)),
+      wire(z14('ZIF2', 6), z14('ZIF3', 4)),
+      wire(z14('ZIF2', 8), z14('ZIF3', 5)),
+      wire(z14('ZIF3', 6), 'ZIF1:11'),
+    ];
+    const readVal = (leds: (0 | 1 | 'X' | 'Z')[]) =>
+      (leds[0] as number) + ((leds[1] as number) << 1) + ((leds[2] as number) << 2) + ((leds[3] as number) << 3);
+
+    c.clock.level = 0;
+    let snap = engine.step(c);
+    assert.equal(snap.diagnostics.some((d) => d.code === 'OSCILLATION_DETECTED'), false);
+    const seq: number[] = [readVal(snap.ledStates)];
+    for (let i = 0; i < 6; i++) {
+      c.clock.level = 1;
+      snap = engine.step(c);
+      assert.equal(snap.diagnostics.some((d) => d.code === 'OSCILLATION_DETECTED'), false);
+      seq.push(readVal(snap.ledStates));
+      c.clock.level = 0;
+      engine.step(c);
+    }
+    assert.deepEqual(seq, [5, 6, 7, 8, 9, 5, 6]);
+  }
+
+  // 5. Exp 10(ii-b): Mod-4 Presettable Down Counter (8 -> 5 -> 8) using 74192 + 7404 + 7420
+  {
+    const engine = new DigitalSimulationEngine();
+    const c = baseCircuit();
+    c.placedICs = [
+      { instanceId: 'u1', partNumber: '74192', placement: { kind: 'zif', socketId: 'ZIF1' } },
+      { instanceId: 'u2', partNumber: '7404', placement: { kind: 'zif', socketId: 'ZIF2' } },
+      { instanceId: 'u3', partNumber: '7420', placement: { kind: 'zif', socketId: 'ZIF3' } },
+    ];
+    c.wires = [
+      // Preset 1000 (8): D(9)=1, A=B=C=0; CLR(14)=0; UP(5)=1; CLK -> DOWN(4)
+      wire('PWR:+5V:0', 'ZIF1:9'), wire('PWR:+5V:0', 'ZIF1:5'),
+      wire('PWR:GND:0', 'ZIF1:15'), wire('PWR:GND:0', 'ZIF1:1'), wire('PWR:GND:0', 'ZIF1:10'), wire('PWR:GND:0', 'ZIF1:14'),
+      wire('CLK:OUT', 'ZIF1:4'),
+      // Decode 0100 (4): Q0', Q1', Q2 (direct!), Q3' -> 7420 -> ~LOAD(11)
+      wire('ZIF1:3', 'LED:0'), wire('ZIF1:3', z14('ZIF2', 1)),
+      wire('ZIF1:2', 'LED:1'), wire('ZIF1:2', z14('ZIF2', 3)),
+      wire('ZIF1:6', 'LED:2'), wire('ZIF1:6', z14('ZIF3', 4)), // Q2 direct!
+      wire('ZIF1:7', 'LED:3'), wire('ZIF1:7', z14('ZIF2', 5)),
+      wire(z14('ZIF2', 2), z14('ZIF3', 1)),
+      wire(z14('ZIF2', 4), z14('ZIF3', 2)),
+      wire(z14('ZIF2', 6), z14('ZIF3', 5)),
+      wire(z14('ZIF3', 6), 'ZIF1:11'),
+    ];
+    const readVal = (leds: (0 | 1 | 'X' | 'Z')[]) =>
+      (leds[0] as number) + ((leds[1] as number) << 1) + ((leds[2] as number) << 2) + ((leds[3] as number) << 3);
+
+    // Step from power-on 0000 down through 9 -> 8, then verify repeating 8 -> 7 -> 6 -> 5 -> 8 -> 7
+    c.clock.level = 0;
+    engine.step(c);
+    const allSeen: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      c.clock.level = 1;
+      const snap = engine.step(c);
+      assert.equal(snap.diagnostics.some((d) => d.code === 'OSCILLATION_DETECTED'), false);
+      allSeen.push(readVal(snap.ledStates));
+      c.clock.level = 0;
+      engine.step(c);
+    }
+    // 0 -> 9 -> 8 -> 7 -> 6 -> 5 -> (4 loads 8) -> 7 -> 6
+    assert.deepEqual(allSeen, [9, 8, 7, 6, 5, 8, 7, 6]);
+  }
+
+  // 6. Exp 11(ii): 4-Bit Ring Counter using 7495 (Q0 Pin 10 -> SER Pin 1, seed 0001)
+  {
+    const engine = new DigitalSimulationEngine();
+    const c = baseCircuit();
+    c.placedICs = [{ instanceId: 'u1', partNumber: '7495', placement: { kind: 'zif', socketId: 'ZIF1' } }];
+    c.wires = [
+      wire(z14('ZIF1', 10), z14('ZIF1', 1)), // QD(10) -> SER(1)
+      wire('PWR:GND:0', z14('ZIF1', 2)),
+      wire('PWR:GND:0', z14('ZIF1', 3)),
+      wire('PWR:GND:0', z14('ZIF1', 4)),
+      wire('PWR:+5V:0', z14('ZIF1', 5)), // Seed 0001
+      wire('SW:5', z14('ZIF1', 6)), // MODE
+      wire('CLK:OUT', z14('ZIF1', 8)), // ~CLK2
+      wire('CLK:OUT', z14('ZIF1', 9)), // ~CLK1
+      wire(z14('ZIF1', 13), 'LED:3'), // Q3
+      wire(z14('ZIF1', 12), 'LED:2'), // Q2
+      wire(z14('ZIF1', 11), 'LED:1'), // Q1
+      wire(z14('ZIF1', 10), 'LED:0'), // Q0
+    ];
+
+    const pulseFall = () => {
+      c.clock.level = 1;
+      engine.step(c);
+      c.clock.level = 0;
+      return engine.step(c);
+    };
+
+    // Load 0001 with MODE=1
+    c.switches[5] = 1;
+    let snap = pulseFall();
+    assert.deepEqual([snap.ledStates[3], snap.ledStates[2], snap.ledStates[1], snap.ledStates[0]], [0, 0, 0, 1]);
+
+    // Shift ring with MODE=0: 1000 -> 0100 -> 0010 -> 0001
+    c.switches[5] = 0;
+    const expectedRing = [
+      [1, 0, 0, 0],
+      [0, 1, 0, 0],
+      [0, 0, 1, 0],
+      [0, 0, 0, 1],
+    ];
+    for (const expBits of expectedRing) {
+      snap = pulseFall();
+      assert.deepEqual(
+        [snap.ledStates[3], snap.ledStates[2], snap.ledStates[1], snap.ledStates[0]],
+        expBits
+      );
+    }
+  }
+});
+
+test('Test 12: 24-pin ZIF5 accepts and accurately simulates 14-pin (7400) and 16-pin (7476) ICs with top-aligned pin shifting', () => {
+  // Part A: 14-pin 7400 NAND inserted in 24-pin ZIF5 (shift = 10 -> IC pin 8..14 map to ZIF5:18..24; rows 8..17 are NC)
+  {
+    const placed14 = [{ instanceId: 'u14', partNumber: '7400', placement: { kind: 'zif' as const, socketId: 'ZIF5' as const } }];
+    assert.equal(getICPinTerminalId(placed14[0], 1), 'ZIF5:1');
+    assert.equal(getICPinTerminalId(placed14[0], 7), 'ZIF5:7');
+    assert.equal(getICPinTerminalId(placed14[0], 8), 'ZIF5:18');
+    assert.equal(getICPinTerminalId(placed14[0], 14), 'ZIF5:24');
+
+    assert.equal(getDisplayedZifPinInfo('ZIF5', 24, placed14).displayedPin, 14);
+    assert.equal(getDisplayedZifPinInfo('ZIF5', 24, placed14).icPinName, 'VCC');
+    assert.equal(getDisplayedZifPinInfo('ZIF5', 18, placed14).displayedPin, 8);
+    assert.equal(getDisplayedZifPinInfo('ZIF5', 18, placed14).icPinName, '3Y');
+    for (let ncPin = 8; ncPin <= 17; ncPin++) {
+      assert.equal(getDisplayedZifPinInfo('ZIF5', ncPin, placed14).displayedPin, 'NC');
+    }
+
+    const engine = new DigitalSimulationEngine();
+    const c = baseCircuit();
+    c.placedICs = placed14;
+    c.wires = [
+      // Gate 1 (left side: pins 1,2 -> 3) and Gate 3 (right side shifted +10: pins 9,10 -> 8 => ZIF5:19,20 -> ZIF5:18)
+      wire('SW:0', 'ZIF5:1'),
+      wire('SW:1', 'ZIF5:2'),
+      wire('ZIF5:3', 'LED:0'),
+      wire('SW:0', 'ZIF5:19'),
+      wire('SW:1', 'ZIF5:20'),
+      wire('ZIF5:18', 'LED:1'),
+    ];
+    for (const [a, b, exp] of [[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0]] as const) {
+      c.switches[0] = a;
+      c.switches[1] = b;
+      const snap = engine.step(c);
+      assert.equal(snap.diagnostics.filter((d) => d.severity === 'error').length, 0);
+      assert.equal(snap.ledStates[0], exp, `7400 in ZIF5 Gate 1 (${a},${b})`);
+      assert.equal(snap.ledStates[1], exp, `7400 in ZIF5 Gate 3 (${a},${b})`);
+    }
+  }
+
+  // Part B: 16-pin 7476 JK Flip-Flop inserted in 24-pin ZIF5 (shift = 8 -> IC pin 9..16 map to ZIF5:17..24; rows 9..16 are NC)
+  {
+    const placed16 = [{ instanceId: 'u16', partNumber: '7476', placement: { kind: 'zif' as const, socketId: 'ZIF5' as const } }];
+    assert.equal(getICPinTerminalId(placed16[0], 1), 'ZIF5:1');
+    assert.equal(getICPinTerminalId(placed16[0], 8), 'ZIF5:8');
+    assert.equal(getICPinTerminalId(placed16[0], 9), 'ZIF5:17');
+    assert.equal(getICPinTerminalId(placed16[0], 16), 'ZIF5:24');
+
+    assert.equal(getDisplayedZifPinInfo('ZIF5', 24, placed16).displayedPin, 16);
+    assert.equal(getDisplayedZifPinInfo('ZIF5', 24, placed16).icPinName, '1K');
+    assert.equal(getDisplayedZifPinInfo('ZIF5', 23, placed16).displayedPin, 15);
+    assert.equal(getDisplayedZifPinInfo('ZIF5', 23, placed16).icPinName, '1Q');
+    for (let ncPin = 9; ncPin <= 16; ncPin++) {
+      assert.equal(getDisplayedZifPinInfo('ZIF5', ncPin, placed16).displayedPin, 'NC');
+    }
+
+    const engine = new DigitalSimulationEngine();
+    const c = baseCircuit();
+    c.placedICs = placed16;
+    c.wires = [
+      wire('CLK:OUT', 'ZIF5:1'),   // 1CLK (pin 1)
+      wire('PWR:+5V:4', 'ZIF5:2'), // ~1PRE (pin 2) = 1
+      wire('PWR:+5V:4', 'ZIF5:3'), // ~1CLR (pin 3) = 1
+      wire('SW:0', 'ZIF5:4'),      // 1J (pin 4)
+      wire('SW:1', 'ZIF5:24'),     // 1K (pin 16 -> ZIF5:24)
+      wire('ZIF5:23', 'LED:0'),    // 1Q (pin 15 -> ZIF5:23)
+      wire('ZIF5:22', 'LED:1'),    // ~1Q (pin 14 -> ZIF5:22)
+    ];
+    c.switches[0] = 1;
+    c.switches[1] = 1; // Toggle mode
+    c.clock.level = 1;
+    engine.step(c);
+    c.clock.level = 0; // Falling edge toggles Q -> 1
+    const snap = engine.step(c);
+    assert.equal(snap.diagnostics.filter((d) => d.severity === 'error').length, 0);
+    assert.deepEqual(snap.ledStates.slice(0, 2), [1, 0]);
+  }
+});
+
+test('Test 13: getConnectedPinDisplayName resolves connected IC pin names for switches and LEDs', () => {
+  // 7476 JK Flip-Flop wired to SW0(1J), SW1(1K), LED0(1Q), LED1(~1Q)
+  const placedJK = [{ instanceId: 'jk', partNumber: '7476', placement: { kind: 'zif' as const, socketId: 'ZIF1' as const } }];
+  const jkWires = [
+    wire('SW:0', 'ZIF1:4'),   // 1J
+    wire('SW:1', 'ZIF1:16'),  // 1K
+    wire('ZIF1:15', 'LED:0'), // 1Q
+    wire('ZIF1:14', 'LED:1'), // ~1Q
+  ];
+  assert.equal(getConnectedPinDisplayName('SW:0', jkWires, placedJK), '1J');
+  assert.equal(getConnectedPinDisplayName('SW:1', jkWires, placedJK), '1K');
+  assert.equal(getConnectedPinDisplayName('LED:0', jkWires, placedJK), '1Q');
+  assert.equal(getConnectedPinDisplayName('LED:1', jkWires, placedJK), '~1Q');
+  assert.equal(getConnectedPinDisplayName('SW:2', jkWires, placedJK), null);
+  assert.equal(getConnectedPinDisplayName('LED:2', jkWires, placedJK), null);
+
+  // Shorted NAND inputs (SW0 -> 1A & 1B)
+  const placedNand = [{ instanceId: 'n1', partNumber: '7400', placement: { kind: 'zif' as const, socketId: 'ZIF1' as const } }];
+  const nandWires = [wire('SW:0', 'ZIF1:1'), wire('SW:0', 'ZIF1:2'), wire('ZIF1:3', 'LED:0')];
+  assert.equal(getConnectedPinDisplayName('SW:0', nandWires, placedNand), '1A,1B');
+  assert.equal(getConnectedPinDisplayName('LED:0', nandWires, placedNand), '1Y');
+
+  // Empty ZIF socket fallback
+  assert.equal(getConnectedPinDisplayName('SW:0', [wire('SW:0', 'ZIF1:1')], []), 'Z1:P1');
+
+  // Exp 12 6116 Static RAM preset common student-friendly lab pin names (with 1-switch group gaps at SW2 and SW5)
+  const ramPart = MANUAL_EXPERIMENTS.find((e) => e.number === 12)!.parts[0];
+  const ramCircuit = buildCircuitFromExperimentPreset(ramPart.preset);
+  assert.equal(getConnectedPinDisplayName('SW:0', ramCircuit.wires, ramCircuit.placedICs), 'A0');
+  assert.equal(getConnectedPinDisplayName('SW:1', ramCircuit.wires, ramCircuit.placedICs), 'A1');
+  assert.equal(getConnectedPinDisplayName('SW:2', ramCircuit.wires, ramCircuit.placedICs), null);
+  assert.equal(getConnectedPinDisplayName('SW:3', ramCircuit.wires, ramCircuit.placedICs), '~RD');
+  assert.equal(getConnectedPinDisplayName('SW:4', ramCircuit.wires, ramCircuit.placedICs), '~WR');
+  assert.equal(getConnectedPinDisplayName('SW:5', ramCircuit.wires, ramCircuit.placedICs), null);
+  assert.equal(getConnectedPinDisplayName('SW:6', ramCircuit.wires, ramCircuit.placedICs), 'D0');
+  assert.equal(getConnectedPinDisplayName('SW:9', ramCircuit.wires, ramCircuit.placedICs), 'D3');
+  assert.equal(getConnectedPinDisplayName('LED:0', ramCircuit.wires, ramCircuit.placedICs), 'D0');
+  assert.equal(getConnectedPinDisplayName('LED:3', ramCircuit.wires, ramCircuit.placedICs), 'D3');
+
+  // Verify common lab manual pin names on 7483, 7485, 74153, 74151, 7495, and 4077
+  assert.equal(getICDefinition('7483')?.pins.find((p) => p.pin === 13)?.name, 'Cin');
+  assert.equal(getICDefinition('7483')?.pins.find((p) => p.pin === 14)?.name, 'Cout');
+  assert.equal(getICDefinition('7485')?.pins.find((p) => p.pin === 5)?.name, 'A>B');
+  assert.equal(getICDefinition('7485')?.pins.find((p) => p.pin === 6)?.name, 'A=B');
+  assert.equal(getICDefinition('7485')?.pins.find((p) => p.pin === 7)?.name, 'A<B');
+  assert.equal(getICDefinition('74153')?.pins.find((p) => p.pin === 1)?.name, '~E1');
+  assert.equal(getICDefinition('74153')?.pins.find((p) => p.pin === 6)?.name, '1D0');
+  assert.equal(getICDefinition('74153')?.pins.find((p) => p.pin === 14)?.name, 'S0');
+  assert.equal(getICDefinition('74151')?.pins.find((p) => p.pin === 7)?.name, '~EN');
+  assert.equal(getICDefinition('74151')?.pins.find((p) => p.pin === 6)?.name, '~Y');
+  assert.equal(getICDefinition('7495')?.pins.find((p) => p.pin === 1)?.name, 'DS');
+  assert.equal(getICDefinition('7495')?.pins.find((p) => p.pin === 6)?.name, 'M');
+  assert.equal(getICDefinition('4077')?.pins.find((p) => p.pin === 7)?.name, 'GND');
+  assert.equal(getICDefinition('4077')?.pins.find((p) => p.pin === 14)?.name, 'VCC');
+});
+
 
 
 

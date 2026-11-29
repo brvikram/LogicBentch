@@ -5,7 +5,16 @@ import {
   getICDefinition,
   canInsertIntoZif,
   canPlaceOnBreadboard,
+  filterICDefinitions,
 } from '../src/ic-library';
+import {
+  buildTerminalRegistry,
+  computeMouseGuidanceOffset,
+  computeWirePath,
+  getTerminalGeometry,
+  getZifLayout,
+} from '../src/trainer/boardLayout';
+import { parseOverlineSegments, stripTildeText } from '../src/components/LogicLabel';
 
 test('IC library contains exactly all 25 required IC models with verified pin counts', () => {
   const all = getAllICDefinitions();
@@ -38,15 +47,148 @@ test('Non-standard power pins and CMOS vs TTL families are accurately defined', 
   assert.equal(getICDefinition('7490')?.pins.find((p) => p.direction === 'power-gnd')?.pin, 10);
 });
 
-test('Socket compatibility validates 14/16-pin ICs in ZIF1..ZIF4 and 24-pin 6116 RAM in ZIF5', () => {
+test('Socket compatibility validates 14/16-pin ICs in ZIF1..ZIF5 and 24-pin 6116 RAM only in ZIF5', () => {
   assert.equal(canInsertIntoZif('7400', 'ZIF1').ok, true);
   assert.equal(canInsertIntoZif('7447', 'ZIF4').ok, true);
   assert.equal(canInsertIntoZif('6116', 'ZIF1').ok, false);
   assert.equal(canInsertIntoZif('6116', 'ZIF5').ok, true);
-  assert.equal(canInsertIntoZif('7400', 'ZIF5').ok, false);
+  assert.equal(canInsertIntoZif('7400', 'ZIF5').ok, true);
+  assert.equal(canInsertIntoZif('7476', 'ZIF5').ok, true);
 
   assert.equal(canPlaceOnBreadboard('6116', 1, []).ok, true);
   assert.equal(canPlaceOnBreadboard('6116', 29, []).ok, true);
   assert.equal(canPlaceOnBreadboard('6116', 30, []).ok, false);
 });
+
+test('General and natural-language IC search queries return accurate top IC matches', () => {
+  const and2 = filterICDefinitions('2 pin and', 'all');
+  assert.ok(and2.length > 0);
+  assert.equal(and2[0].partNumber, '7408');
+
+  const jkff = filterICDefinitions('jk ff', 'all');
+  assert.ok(jkff.length > 0);
+  assert.equal(jkff[0].partNumber, '7476');
+
+  const dff = filterICDefinitions('d ff', 'all');
+  assert.ok(dff.length > 0);
+  assert.equal(dff[0].partNumber, '7474');
+
+  const nand3 = filterICDefinitions('3 pin nand', 'all');
+  assert.ok(nand3.length > 0);
+  assert.equal(nand3[0].partNumber, '7410');
+
+  const nand4 = filterICDefinitions('4 pin nand', 'all');
+  assert.ok(nand4.length > 0);
+  assert.equal(nand4[0].partNumber, '7420');
+
+  const seg7 = filterICDefinitions('7 seg', 'all');
+  assert.ok(seg7.some((ic) => ic.partNumber === '7447' || ic.partNumber === '7446'));
+
+  const shift = filterICDefinitions('shift', 'all');
+  assert.ok(shift.length > 0);
+  assert.equal(shift[0].partNumber, '7495');
+
+  const ram = filterICDefinitions('ram', 'all');
+  assert.ok(ram.length > 0);
+  assert.equal(ram[0].partNumber, '6116');
+});
+
+test('computeWirePath routes same-column ZIF connections outward into the inter-socket gutter away from pin labels', () => {
+  const p1 = getTerminalGeometry('ZIF1:1')!;
+  const p4 = getTerminalGeometry('ZIF1:4')!;
+  const path = computeWirePath(p1, p4, 'patch-cord', 0);
+  // Midpoint X must be to the left of leftTermX (outer gutter), never to the right over pin numbers
+  assert.ok(path.midX < p1.x, `Expected midX (${path.midX}) < p1.x (${p1.x})`);
+});
+
+test('computeWirePath automatically avoids overlapping pre-existing patch cords in the same corridor', () => {
+  const sw0 = getTerminalGeometry('SW:0')!;
+  const z1p1 = getTerminalGeometry('ZIF1:1')!;
+  const sw1 = getTerminalGeometry('SW:1')!;
+  const z1p2 = getTerminalGeometry('ZIF1:2')!;
+
+  const w1 = computeWirePath(sw0, z1p1, 'patch-cord', 0, undefined, []);
+  const w2WithoutAvoidance = computeWirePath(sw0, z1p1, 'patch-cord', 0, undefined, []);
+  const w2WithAvoidance = computeWirePath(sw0, z1p1, 'patch-cord', 0, undefined, [
+    { from: sw0, to: z1p1, midX: w1.midX, midY: w1.midY },
+  ]);
+
+  assert.equal(w1.midX, w2WithoutAvoidance.midX);
+  assert.equal(w1.midY, w2WithoutAvoidance.midY);
+
+  const dist = Math.hypot(w2WithAvoidance.midX - w1.midX, w2WithAvoidance.midY - w1.midY);
+  assert.ok(dist >= 10, `Expected obstacle-avoiding wire midpoint separation >= 10px, got ${dist}`);
+
+  // Also test adjacent parallel wires sharing the same corridor
+  const wAdj = computeWirePath(sw1, z1p2, 'patch-cord', 0, undefined, [
+    { from: sw0, to: z1p1, midX: w1.midX, midY: w1.midY },
+  ]);
+  assert.ok(Number.isFinite(wAdj.midX) && Number.isFinite(wAdj.midY));
+});
+
+test('computeMouseGuidanceOffset gently follows mouse path direction while clamping extreme excursions', () => {
+  const sw0 = getTerminalGeometry('SW:0')!;
+  const z1p1 = getTerminalGeometry('ZIF1:1')!;
+  const midX = (sw0.x + z1p1.x) / 2;
+  const midY = (sw0.y + z1p1.y) / 2;
+
+  const trailLeft = [
+    { x: midX - 70, y: midY + 15 },
+    { x: midX - 90, y: midY },
+    { x: midX - 85, y: midY - 20 },
+  ];
+  const trailRight = [
+    { x: midX + 70, y: midY + 15 },
+    { x: midX + 90, y: midY },
+    { x: midX + 85, y: midY - 20 },
+  ];
+
+  const offLeft = computeMouseGuidanceOffset(sw0, z1p1, trailLeft);
+  const offRight = computeMouseGuidanceOffset(sw0, z1p1, trailRight);
+
+  assert.ok(offLeft && offRight);
+  assert.notEqual(Math.sign(offLeft.dx), Math.sign(offRight.dx));
+  assert.ok(Math.abs(offLeft.dx) <= 42 && Math.abs(offLeft.dy) <= 42);
+  assert.ok(Math.abs(offRight.dx) <= 42 && Math.abs(offRight.dy) <= 42);
+});
+
+test('Adaptive DKT boardWidth widens ZIF IC socket cleanly while keeping pin label plates compact', () => {
+  const z1Open = getZifLayout('ZIF1', 1440);
+  const z1Min = getZifLayout('ZIF1', 1820);
+  const z5Open = getZifLayout('ZIF5', 1440);
+  const z5Min = getZifLayout('ZIF5', 1820);
+
+  // ZIF bodyW is wider than legacy 68px and stays cleanly bounded (88..126px)
+  assert.ok(z1Open.bodyW >= 88 && z1Open.bodyW <= 126, `Unexpected open bodyW ${z1Open.bodyW}`);
+  assert.ok(z1Min.bodyW >= z1Open.bodyW && z1Min.bodyW <= 126, `Unexpected wide bodyW ${z1Min.bodyW}`);
+  // Pin label plate width stays compact without wasted empty void
+  const openPlateW = z1Open.bodyX - z1Open.leftTermX - 11;
+  assert.ok(openPlateW >= 48 && openPlateW <= 60, `Unexpected open plateW ${openPlateW}`);
+  assert.ok(z5Min.baseX > z5Open.baseX);
+
+  const regWide = buildTerminalRegistry(1820);
+  const regOpen = buildTerminalRegistry(1440);
+  assert.ok(regWide['SW:15'].x > regOpen['SW:15'].x);
+});
+
+test('parseOverlineSegments converts all tilde and grouped active-low notations into overline segments without visible tildes', () => {
+  assert.deepEqual(parseOverlineSegments('~RD'), [{ text: 'RD', overline: true }]);
+  assert.deepEqual(parseOverlineSegments('~1PRE'), [{ text: '1PRE', overline: true }]);
+  assert.deepEqual(parseOverlineSegments('~BI/~RBO'), [
+    { text: 'BI', overline: true },
+    { text: '/', overline: false },
+    { text: 'RBO', overline: true },
+  ]);
+  assert.deepEqual(parseOverlineSegments('1Y = ~(1A · 1B)'), [
+    { text: '1Y = ', overline: false },
+    { text: '1A · 1B', overline: true },
+  ]);
+  assert.deepEqual(parseOverlineSegments('~CLK1↓'), [
+    { text: 'CLK1', overline: true },
+    { text: '↓', overline: false },
+  ]);
+  assert.equal(stripTildeText('Write: ~CE=0, ~WR=0'), 'Write: CE=0, WR=0');
+  assert.equal(stripTildeText('~1PRE').includes('~'), false);
+});
+
 

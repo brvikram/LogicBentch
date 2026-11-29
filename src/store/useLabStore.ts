@@ -13,8 +13,10 @@ import {
   loadProjectById,
   saveProjectToStorage,
 } from '../storage/projectStorage';
+import { buildCircuitFromExperimentPreset } from '../experiments/templates';
 import {
   CircuitSnapshot,
+  ExperimentPresetCircuit,
   ICPlacementTarget,
   PlacedIC,
   ProjectDocument,
@@ -41,13 +43,17 @@ interface LabState {
   selectedWireId: string | null;
   selectedWireIds: string[];
   pendingInsertIC: string | null; // Part number chosen from IC library ready to insert
+  targetInsertSocketId: ZIFSocketId | null; // Empty socket clicked on trainer board to pick an IC for
   selectedICInstanceId: string | null;
   placementError: string | null;
   activeExperimentId: string;
+  activeExperimentPartId: string | null;
   advisorOpen: boolean;
 
   // Actions
   setActiveView: (view: AppView) => void;
+  openLibraryForSocket: (socketId: ZIFSocketId) => void;
+  clearTargetInsertSocket: () => void;
   setAdvisorOpen: (open: boolean) => void;
   setSelectedWireColor: (color: WireColor) => void;
   setPendingInsertIC: (partNumber: string | null) => void;
@@ -100,7 +106,16 @@ interface LabState {
   importProjectDocument: (doc: ProjectDocument) => Promise<void>;
   deleteStoredProject: (id: string) => Promise<void>;
   setActiveExperimentId: (id: string) => void;
+  setActiveExperimentPartId: (partId: string | null) => void;
   updateExperimentNotes: (expId: string, observedNotes: string, finalResult: string) => void;
+  loadPrebuiltCircuit: (
+    name: string,
+    description: string,
+    preset: ExperimentPresetCircuit,
+    experimentId?: string,
+    partId?: string,
+    options?: { stayInView?: boolean }
+  ) => Promise<void>;
 }
 
 const simRunner = new SimulationRunner();
@@ -200,12 +215,26 @@ export const useLabStore = create<LabState>((set, get) => {
     selectedWireId: null,
     selectedWireIds: [],
     pendingInsertIC: null,
+    targetInsertSocketId: null,
     selectedICInstanceId: null,
     placementError: null,
-    activeExperimentId: 'exp-example-7400-nand',
+    activeExperimentId: 'exp-01',
+    activeExperimentPartId: null,
     advisorOpen: false,
 
-    setActiveView: (view) => set({ activeView: view }),
+    setActiveView: (view) =>
+      set((state) => ({
+        activeView: view,
+        targetInsertSocketId: view === 'workspace' ? state.targetInsertSocketId : null,
+      })),
+    openLibraryForSocket: (socketId) =>
+      set({
+        targetInsertSocketId: socketId,
+        pendingInsertIC: null,
+        placementError: null,
+        wiringFrom: null,
+      }),
+    clearTargetInsertSocket: () => set({ targetInsertSocketId: null }),
     setAdvisorOpen: (open) => set({ advisorOpen: open }),
     setSelectedWireColor: (color) => set({ selectedWireColor: color }),
     setPendingInsertIC: (partNumber) => set({ pendingInsertIC: partNumber, placementError: null }),
@@ -395,6 +424,7 @@ export const useLabStore = create<LabState>((set, get) => {
       });
       set({
         pendingInsertIC: null,
+        targetInsertSocketId: null,
         selectedICInstanceId: instanceId,
         placementError: null,
       });
@@ -575,6 +605,7 @@ export const useLabStore = create<LabState>((set, get) => {
         selectedWireIds: [],
         selectedICInstanceId: null,
         pendingInsertIC: null,
+        targetInsertSocketId: null,
         placementError: null,
       });
     },
@@ -591,6 +622,7 @@ export const useLabStore = create<LabState>((set, get) => {
         selectedWireIds: [],
         selectedICInstanceId: null,
         pendingInsertIC: null,
+        targetInsertSocketId: null,
         placementError: null,
         activeView: 'workspace',
       });
@@ -653,7 +685,8 @@ export const useLabStore = create<LabState>((set, get) => {
       await get().refreshRecentProjects();
     },
 
-    setActiveExperimentId: (id) => set({ activeExperimentId: id }),
+    setActiveExperimentId: (id) => set({ activeExperimentId: id, activeExperimentPartId: null }),
+    setActiveExperimentPartId: (partId) => set({ activeExperimentPartId: partId }),
 
     updateExperimentNotes: (expId, observedNotes, finalResult) => {
       const st = get();
@@ -666,6 +699,38 @@ export const useLabStore = create<LabState>((set, get) => {
         },
       };
       set({ project: updated });
+      scheduleAutoSave(get);
+    },
+
+    loadPrebuiltCircuit: async (name, description, preset, experimentId, partId, options) => {
+      const st = get();
+      await simRunner.reset();
+      const prevCircuit = cloneCircuit(st.project.circuit);
+      const nextCircuit = buildCircuitFromExperimentPreset(preset);
+      const nextProject: ProjectDocument = {
+        ...st.project,
+        name,
+        description,
+        updatedAt: new Date().toISOString(),
+        activeExperimentId: experimentId ?? st.activeExperimentId,
+        circuit: nextCircuit,
+      };
+      set({
+        project: nextProject,
+        activeExperimentId: experimentId ?? st.activeExperimentId,
+        activeExperimentPartId: partId ?? st.activeExperimentPartId,
+        undoStack: [...st.undoStack.slice(-39), prevCircuit],
+        redoStack: [],
+        wiringFrom: null,
+        selectedWireId: null,
+        selectedWireIds: [],
+        selectedICInstanceId: nextCircuit.placedICs[0]?.instanceId ?? null,
+        pendingInsertIC: null,
+        targetInsertSocketId: null,
+        placementError: null,
+        activeView: options?.stayInView ? st.activeView : 'workspace',
+      });
+      await runSimulationStep(get, set);
       scheduleAutoSave(get);
     },
   };

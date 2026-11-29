@@ -24,9 +24,10 @@ import {
 } from '../simulation/netlist';
 import { saveProjectFileToDisk } from '../storage/projectStorage';
 import { useLabStore } from '../store/useLabStore';
-import { WIRE_COLOR_HEX } from '../trainer/boardLayout';
+import { BOARD_HEIGHT, BOARD_WIDTH, WIRE_COLOR_HEX } from '../trainer/boardLayout';
 import { ICDefinition, PlacedIC, WireColor, ZIFSocketId } from '../types/circuit';
 import { ICInternalDiagram } from './ICInternalDiagram';
+import { LogicText } from './LogicLabel';
 import { TrainerBoardSVG } from './TrainerBoardSVG';
 
 /**
@@ -180,14 +181,15 @@ export const TrainerWorkspace: React.FC = () => {
   const selectedWireColor = useLabStore((s) => s.selectedWireColor);
   const selectedWireId = useLabStore((s) => s.selectedWireId);
   const selectedWireIds = useLabStore((s) => s.selectedWireIds);
-  const pendingInsertIC = useLabStore((s) => s.pendingInsertIC);
   const selectedICInstanceId = useLabStore((s) => s.selectedICInstanceId);
+  const targetInsertSocketId = useLabStore((s) => s.targetInsertSocketId);
   const placementError = useLabStore((s) => s.placementError);
 
   const setSelectedWireColor = useLabStore((s) => s.setSelectedWireColor);
   const setSelectedWireIds = useLabStore((s) => s.setSelectedWireIds);
   const toggleSelectedWireId = useLabStore((s) => s.toggleSelectedWireId);
   const setPendingInsertIC = useLabStore((s) => s.setPendingInsertIC);
+  const clearTargetInsertSocket = useLabStore((s) => s.clearTargetInsertSocket);
   const clearPlacementError = useLabStore((s) => s.clearPlacementError);
   const cancelWiring = useLabStore((s) => s.cancelWiring);
   const insertIC = useLabStore((s) => s.insertIC);
@@ -213,11 +215,74 @@ export const TrainerWorkspace: React.FC = () => {
   const icSearchContainerRef = useRef<HTMLDivElement>(null);
   const icSearchInputRef = useRef<HTMLInputElement>(null);
 
+  // In-Lab Socket IC Picker Modal state (triggered by clicking an empty ZIF socket)
+  const [socketPickerQuery, setSocketPickerQuery] = useState('');
+  const [socketPickerSelectedPart, setSocketPickerSelectedPart] = useState('7400');
+  const socketPickerInputRef = useRef<HTMLInputElement>(null);
+
   const [inspectorTab, setInspectorTab] = useState<'diagnostics' | 'ic' | 'wires' | 'clock'>(
     'diagnostics'
   );
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [stageBox, setStageBox] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+  const [isDesktopViewport, setIsDesktopViewport] = useState(
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+
+  // Measure board stage dynamically (handles window resize and inspector collapse/expand)
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const updateSize = () => {
+      setIsDesktopViewport(window.innerWidth >= 1024);
+      const rect = el.getBoundingClientRect();
+      setStageBox((prev) =>
+        Math.abs(prev.width - rect.width) < 1 && Math.abs(prev.height - rect.height) < 1
+          ? prev
+          : { width: rect.width, height: rect.height }
+      );
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    window.addEventListener('resize', updateSize);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateSize);
+    };
+  }, []);
+
+  // Adaptive proportional DT-1004 board width: fills horizontal stage with tight balanced side margins
+  // while keeping DIP IC bodies, switches, LEDs, and text at their true unstretched physical aspect ratio.
+  const { adaptiveBoardWidth, boardContainerStyle } = useMemo<{
+    adaptiveBoardWidth: number;
+    boardContainerStyle: React.CSSProperties | undefined;
+  }>(() => {
+    if (!isDesktopViewport || stageBox.width <= 0 || stageBox.height <= 0) {
+      return { adaptiveBoardWidth: BOARD_WIDTH, boardContainerStyle: undefined };
+    }
+    const stagePad = 8; // p-1 (4px each side)
+    const framePad = 14; // TrainerBoardSVG p-1.5 (6px*2) + 2px border
+    const availW = Math.max(320, stageBox.width - stagePad - framePad);
+    const availH = Math.max(200, stageBox.height - stagePad - framePad);
+    // Compute exact SVG viewBox width that matches stage height while staying within [1400..1760]
+    // so horizontal spacing expands proportionally without stretching any chip, switch, or glyph.
+    const desiredW = Math.floor(BOARD_HEIGHT * (availW / availH));
+    const width = Math.max(BOARD_WIDTH, Math.min(1760, desiredW));
+    const aspect = width / BOARD_HEIGHT;
+    const svgW = Math.floor(Math.min(availW, availH * aspect));
+    const svgH = Math.floor(svgW / aspect);
+    return {
+      adaptiveBoardWidth: width,
+      boardContainerStyle: {
+        width: `${svgW + framePad}px`,
+        height: `${svgH + framePad}px`,
+      },
+    };
+  }, [isDesktopViewport, stageBox.width, stageBox.height]);
 
   const allICs = getAllICDefinitions();
   const selectedQuickICDef = getICDefinition(quickICPart) ?? allICs[0];
@@ -238,11 +303,19 @@ export const TrainerWorkspace: React.FC = () => {
     return () => window.removeEventListener('mousedown', onPointerDown);
   }, [icSearchOpen]);
 
-  // Compute organized IC cards for the search picker:
-  // - When query is empty: show Default Basic Logic Gates on top + MSI/Sequential/Memory below
-  // - When searching: rank exact/keyword matches at the very top followed by related ICs in the same category
-  const searchResults = useMemo(() => {
-    const q = icSearchQuery.trim();
+  // Initialize Socket IC Picker Modal when user clicks an empty ZIF socket
+  useEffect(() => {
+    if (!targetInsertSocketId) return;
+    setSocketPickerQuery('');
+    const compat = canInsertIntoZif(quickICPart, targetInsertSocketId);
+    setSocketPickerSelectedPart(compat.ok ? quickICPart : '7400');
+    const timer = setTimeout(() => socketPickerInputRef.current?.focus(), 20);
+    return () => clearTimeout(timer);
+  }, [targetInsertSocketId, quickICPart]);
+
+  // Helper to compute default + ranked search results for any IC picker query
+  const computeICSearchResults = (queryText: string) => {
+    const q = queryText.trim();
     if (!q) {
       const basicGates = BASIC_GATE_PRIORITY.map((p) => allICs.find((ic) => ic.partNumber === p)).filter(
         (ic): ic is ICDefinition => Boolean(ic)
@@ -256,7 +329,6 @@ export const TrainerWorkspace: React.FC = () => {
       };
     }
 
-    // First pass: direct matches
     const directCategories = new Set<string>();
     const directScores = new Map<string, number>();
     for (const ic of allICs) {
@@ -267,7 +339,6 @@ export const TrainerWorkspace: React.FC = () => {
       }
     }
 
-    // Second pass: include related ICs from the matched categories below direct matches
     const scoredList: Array<{ ic: ICDefinition; score: number; isRelated: boolean }> = [];
     for (const ic of allICs) {
       const direct = directScores.get(ic.partNumber) ?? 0;
@@ -286,9 +357,21 @@ export const TrainerWorkspace: React.FC = () => {
       advancedICs: [] as ICDefinition[],
       ranked: scoredList.map((item) => ({ ic: item.ic, isRelated: item.isRelated })),
     };
-  }, [allICs, icSearchQuery]);
+  };
 
-  // Escape key cancels active patch cord routing, pending IC placement, IC search popover, or reset confirmation popup;
+  // Compute organized IC cards for the top-bar search picker
+  const searchResults = useMemo(
+    () => computeICSearchResults(icSearchQuery),
+    [allICs, icSearchQuery]
+  );
+
+  // Compute organized IC cards for the dedicated in-lab Socket IC Picker Modal
+  const socketPickerResults = useMemo(
+    () => computeICSearchResults(socketPickerQuery),
+    [allICs, socketPickerQuery]
+  );
+
+  // Escape key cancels active patch cord routing, pending IC placement, modals, or wire selection;
   // Delete / Backspace deletes all selected wires
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -303,6 +386,7 @@ export const TrainerWorkspace: React.FC = () => {
       if (e.key === 'Escape') {
         cancelWiring();
         setPendingInsertIC(null);
+        clearTargetInsertSocket();
         setShowResetConfirmModal(false);
         setIcSearchOpen(false);
         setSelectedWireIds([]);
@@ -324,6 +408,7 @@ export const TrainerWorkspace: React.FC = () => {
   }, [
     cancelWiring,
     setPendingInsertIC,
+    clearTargetInsertSocket,
     setSelectedWireIds,
     selectedWireIds,
     selectedWireId,
@@ -456,32 +541,91 @@ export const TrainerWorkspace: React.FC = () => {
     );
   };
 
+  const handleConfirmSocketInsert = (partToInsert?: string) => {
+    if (!targetInsertSocketId) return;
+    const chosenPart = partToInsert ?? socketPickerSelectedPart;
+    const compat = canInsertIntoZif(chosenPart, targetInsertSocketId);
+    if (!compat.ok) return;
+    insertIC(chosenPart, { kind: 'zif', socketId: targetInsertSocketId });
+    setQuickICPart(chosenPart);
+    clearTargetInsertSocket();
+  };
+
+  const renderSocketPickerCard = (ic: ICDefinition, isRelated = false) => {
+    const compat = targetInsertSocketId
+      ? canInsertIntoZif(ic.partNumber, targetInsertSocketId)
+      : { ok: true };
+    const isSelected = ic.partNumber === socketPickerSelectedPart && compat.ok;
+    return (
+      <button
+        key={ic.partNumber}
+        type="button"
+        disabled={!compat.ok}
+        data-testid={`socket-picker-card-${ic.partNumber}`}
+        onClick={() => setSocketPickerSelectedPart(ic.partNumber)}
+        onDoubleClick={() => handleConfirmSocketInsert(ic.partNumber)}
+        title={!compat.ok ? `${ic.partNumber} requires 24-pin ZIF-5 socket` : `${ic.partNumber} — ${ic.name}`}
+        className={`flex items-center gap-2.5 px-3 py-2 rounded-md border text-left transition-all ${
+          !compat.ok
+            ? 'bg-[#ECEBE6]/60 border-[#D8D7D1] opacity-45 cursor-not-allowed'
+            : isSelected
+            ? 'bg-[#E5EEF5] border-[#456A83] ring-1 ring-[#456A83] shadow-xs cursor-pointer'
+            : isRelated
+            ? 'bg-[#F4F3EE]/80 border-[#D4D3CD] hover:border-[#8A9199] hover:bg-white cursor-pointer'
+            : 'bg-[#F8F7F4] border-[#C9C9C3] hover:border-[#456A83] hover:bg-white cursor-pointer'
+        }`}
+      >
+        <MiniDipChipIcon pinCount={ic.pinCount} selected={isSelected} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-xs font-mono font-bold text-[#20252B] truncate">
+              {ic.partNumber}
+            </span>
+            <span
+              className={`text-[10px] font-mono px-1 py-0.2 rounded shrink-0 ${
+                !compat.ok
+                  ? 'bg-[#E2DFD7] text-[#7A5D3B]'
+                  : 'bg-[#E5E5E1] text-[#555C62]'
+              }`}
+            >
+              {!compat.ok ? 'ZIF-5 only' : `${ic.pinCount}P`}
+            </span>
+          </div>
+          <div className="text-[11px] text-[#555C62] truncate mt-0.5" title={ic.name}>
+            {ic.name}
+          </div>
+        </div>
+      </button>
+    );
+  };
+
   return (
-    <main className="flex-1 flex flex-col overflow-hidden bg-[#F1F0EB] text-[#20252B]">
-      {/* Instrument Bench Toolbar */}
-      <div className="bg-[#E5E5E1] border-b border-[#C9C9C3] px-3 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 shrink-0">
+    <main className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#F1F0EB] text-[#20252B]">
+      {/* Compact Single-Row Instrument Bench Toolbar */}
+      <div
+        data-testid="bench-toolbar"
+        className="bg-[#E5E5E1] border-b border-[#C9C9C3] px-3 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 shrink-0"
+      >
         {/* Project & IC Search + Insertion Controls */}
-        <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 min-w-0">
           <input
             type="text"
             aria-label="Current project name"
             value={project.name}
             onChange={(e) => renameProject(e.target.value)}
-            className="px-2 py-1 text-xs font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] w-28 2xl:w-36 focus:outline-none focus:border-[#456A83]"
+            className="px-2 py-1 text-xs font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] w-28 xl:w-36 shrink-0 focus:outline-none focus:border-[#456A83]"
           />
 
           <div className="h-4 w-px bg-[#C9C9C3] shrink-0" />
 
-          <span className="text-xs font-medium text-[#303840] shrink-0">IC:</span>
-
           {/* Interactive IC Search Bar + Visual DIP Card Popover */}
-          <div ref={icSearchContainerRef} className="relative" data-testid="ic-search-container">
+          <div ref={icSearchContainerRef} className="relative shrink-0" data-testid="ic-search-container">
             <div
               onClick={() => {
                 setIcSearchOpen(true);
                 setTimeout(() => icSearchInputRef.current?.focus(), 10);
               }}
-              className={`flex items-center gap-1.5 px-2 py-1 bg-[#F1F0EB] border rounded text-xs cursor-pointer transition-colors w-[195px] xl:w-[215px] 2xl:w-[260px] ${
+              className={`flex items-center gap-1.5 px-2 py-1 bg-[#F1F0EB] border rounded text-xs cursor-pointer transition-colors w-[180px] sm:w-[210px] xl:w-[235px] ${
                 icSearchOpen
                   ? 'border-[#456A83] ring-1 ring-[#456A83]'
                   : 'border-[#B8B8B1] hover:border-[#456A83]'
@@ -507,18 +651,17 @@ export const TrainerWorkspace: React.FC = () => {
                       }
                     }
                   }}
-                  placeholder="Search 7400, NAND, Adder, Counter, RAM..."
+                  placeholder="Search 7400, NAND, Adder, 6116..."
                   className="w-full bg-transparent text-xs font-mono text-[#20252B] focus:outline-none"
                 />
               ) : (
                 <button
                   type="button"
                   data-testid="ic-search-trigger"
-                  className="flex items-center justify-between gap-2 w-full text-left font-mono text-xs text-[#20252B] truncate cursor-pointer"
+                  className="flex items-center justify-between gap-1.5 w-full text-left font-mono text-xs text-[#20252B] truncate cursor-pointer"
                 >
                   <span className="truncate">
-                    <strong>{selectedQuickICDef.partNumber}</strong> — {selectedQuickICDef.name} (
-                    {selectedQuickICDef.pinCount}p)
+                    <strong>{selectedQuickICDef.partNumber}</strong> — {selectedQuickICDef.name}
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 text-[#555C62] shrink-0" />
                 </button>
@@ -552,7 +695,7 @@ export const TrainerWorkspace: React.FC = () => {
                           Essential Basic Logic Gates (Default)
                         </span>
                         <span className="text-[10px] font-mono text-[#555C62]">
-                          Click any IC card to select, then click + ZIF socket
+                          Click any IC card to select, then click +Z1..Z5
                         </span>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
@@ -605,27 +748,31 @@ export const TrainerWorkspace: React.FC = () => {
               key={sockId}
               type="button"
               disabled={!quickCompat16.ok}
+              title={`Insert IC ${quickICPart} into ZIF-${idx + 1}`}
+              aria-label={`Insert ${quickICPart} into ZIF-${idx + 1}`}
               onClick={() => insertIC(quickICPart, { kind: 'zif', socketId: sockId })}
-              className="px-1.5 2xl:px-2 py-1 text-[11px] 2xl:text-xs font-medium bg-[#303840] text-[#F1F0EB] rounded hover:bg-[#414B56] disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-2 py-1 text-[11px] font-medium bg-[#303840] text-[#F1F0EB] rounded hover:bg-[#414B56] disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
             >
-              + ZIF-{idx + 1}
+              +Z{idx + 1}
             </button>
           ))}
 
           <button
             type="button"
             disabled={!quickCompat24.ok}
+            title={`Insert IC ${quickICPart} into ZIF-5 (14/16/24-pin)`}
+            aria-label={`Insert ${quickICPart} into ZIF-5`}
             onClick={() => insertIC(quickICPart, { kind: 'zif', socketId: 'ZIF5' })}
-            className="px-2 2xl:px-2.5 py-1 text-[11px] 2xl:text-xs font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-2 py-1 text-[11px] font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
           >
-            + ZIF-5 (24P RAM)
+            +Z5
           </button>
         </div>
 
         {/* Patch Cord Color & Bench Actions */}
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
-          <div className="flex items-center gap-1 bg-[#F1F0EB] border border-[#C9C9C3] rounded px-1.5 2xl:px-2 py-0.5 2xl:py-1">
-            <span className="text-[11px] font-medium text-[#555C62] mr-0.5">Cord:</span>
+          <div className="flex items-center gap-1 bg-[#F1F0EB] border border-[#C9C9C3] rounded px-1.5 py-1">
+            <span className="text-[11px] font-medium text-[#555C62] mr-0.5 hidden xl:inline">Cord:</span>
             {wireColors.map((c) => {
               const active = selectedWireColor === c;
               return (
@@ -635,7 +782,7 @@ export const TrainerWorkspace: React.FC = () => {
                   title={WIRE_COLOR_HEX[c].label}
                   aria-label={`Select ${WIRE_COLOR_HEX[c].label} patch cord`}
                   onClick={() => setSelectedWireColor(c)}
-                  className={`w-3.5 h-3.5 2xl:w-4 2xl:h-4 rounded-full border transition-transform cursor-pointer ${
+                  className={`w-3.5 h-3.5 rounded-full border transition-transform cursor-pointer ${
                     active ? 'scale-115 ring-2 ring-[#456A83] border-white' : 'border-[#20252B]/40'
                   }`}
                   style={{ backgroundColor: WIRE_COLOR_HEX[c].stroke }}
@@ -650,7 +797,7 @@ export const TrainerWorkspace: React.FC = () => {
             disabled={undoStack.length === 0}
             aria-label="Undo circuit edit"
             title="Undo (Ctrl+Z)"
-            className="p-1 2xl:p-1.5 bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] disabled:opacity-40 cursor-pointer"
+            className="p-1.5 bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] disabled:opacity-40 cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -660,7 +807,7 @@ export const TrainerWorkspace: React.FC = () => {
             disabled={redoStack.length === 0}
             aria-label="Redo circuit edit"
             title="Redo (Ctrl+Shift+Z)"
-            className="p-1 2xl:p-1.5 bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] disabled:opacity-40 cursor-pointer"
+            className="p-1.5 bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] disabled:opacity-40 cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" />
           </button>
@@ -669,17 +816,17 @@ export const TrainerWorkspace: React.FC = () => {
             onClick={handleExportJson}
             aria-label="Export project JSON"
             title="Export Project JSON"
-            className="inline-flex items-center gap-1 px-2 2xl:px-2.5 py-1 text-[11px] 2xl:text-xs font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] whitespace-nowrap cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            Export
+            <span className="hidden xl:inline">Export</span>
           </button>
           <button
             type="button"
             onClick={() => setShowResetConfirmModal(true)}
             aria-label="Reset trainer circuit"
             title="Reset Trainer Circuit"
-            className="inline-flex items-center gap-1 px-2 2xl:px-2.5 py-1 text-[11px] 2xl:text-xs font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] whitespace-nowrap cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset
@@ -687,7 +834,7 @@ export const TrainerWorkspace: React.FC = () => {
           <button
             type="button"
             onClick={() => setAdvisorOpen(true)}
-            className="inline-flex items-center gap-1 px-2 2xl:px-2.5 py-1 text-[11px] 2xl:text-xs font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] whitespace-nowrap cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
             Advisor
@@ -695,40 +842,39 @@ export const TrainerWorkspace: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Split: Trainer Canvas + Horizontally Minimizable Right Engineering Inspector */}
+      {/* Main Split: Zero-Scroll Exact-Aspect Trainer Canvas + Minimizable Right Inspector */}
       <div className="flex-1 min-h-0 overflow-hidden flex flex-col lg:flex-row">
-        {/* DT-1004 Hardware Board Stage (fits full trainer kit inside viewport without scrolling) */}
+        {/* DT-1004 Hardware Board Stage — fits 100% inside viewport with tight side margins and zero stretching */}
         <div
+          ref={stageRef}
           data-testid="trainer-board-stage"
-          className="relative flex-1 min-w-0 min-h-0 overflow-hidden p-1.5 lg:p-2 flex items-center justify-center bg-[#DFDDD6] transition-all duration-200 ease-out"
+          className="relative flex-1 min-w-0 min-h-0 overflow-auto lg:overflow-hidden p-1 flex items-start lg:items-center justify-center bg-[#DFDDD6]"
         >
-          {(pendingInsertIC || placementError) && (
-            <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-30 bg-[#303840] text-[#F1F0EB] px-3 py-1 rounded text-xs flex items-center gap-3 border border-[#20252B] shadow-md font-mono">
-              {pendingInsertIC && (
-                <span>
-                  Placing <strong>{pendingInsertIC}</strong> — click a compatible ZIF socket.
-                </span>
-              )}
-              {placementError && <span className="text-[#E8A45C]">{placementError}</span>}
+          {/* Floating non-shifting placement error notice (never pushes board down) */}
+          {placementError && (
+            <div
+              role="alert"
+              className="absolute top-3 right-3 z-20 max-w-md bg-[#303840] text-[#E8A45C] border border-[#20252B] rounded px-3 py-1.5 text-xs font-mono shadow-lg flex items-center gap-2"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>{placementError}</span>
               <button
                 type="button"
-                onClick={() => {
-                  setPendingInsertIC(null);
-                  clearPlacementError();
-                }}
+                onClick={clearPlacementError}
+                aria-label="Dismiss error"
                 className="p-0.5 text-[#A5ACB2] hover:text-white cursor-pointer"
-                aria-label="Dismiss active tool message"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
+
           <div
             data-testid="trainer-board-container"
-            className="w-full h-full min-w-0 min-h-0 flex items-center justify-center transition-all duration-200 ease-out"
-            style={{ containerType: 'size' }}
+            style={boardContainerStyle}
+            className="w-full shrink-0"
           >
-            <TrainerBoardSVG />
+            <TrainerBoardSVG boardWidth={adaptiveBoardWidth} />
           </div>
         </div>
 
@@ -740,7 +886,7 @@ export const TrainerWorkspace: React.FC = () => {
           className={`shrink-0 border-t lg:border-t-0 lg:border-l border-[#C9C9C3] flex flex-col overflow-hidden transition-all duration-200 ease-out ${
             inspectorCollapsed
               ? 'w-full h-11 lg:w-11 lg:h-full bg-[#DAD9D3]'
-              : 'w-full h-72 lg:w-72 xl:w-[296px] lg:h-full bg-[#E5E5E1]'
+              : 'w-full h-72 lg:w-72 lg:h-full bg-[#E5E5E1]'
           }`}
         >
           {inspectorCollapsed ? (
@@ -804,7 +950,7 @@ export const TrainerWorkspace: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="w-full lg:w-72 xl:w-[296px] h-full flex flex-col">
+            <div className="w-full lg:w-72 h-full flex flex-col">
             {/* Inspector Tabs + Horizontal Collapse Button */}
             <div className="flex items-center border-b border-[#C9C9C3] bg-[#DAD9D3] text-xs font-medium shrink-0">
               <div className="grid grid-cols-4 flex-1">
@@ -907,8 +1053,12 @@ export const TrainerWorkspace: React.FC = () => {
                           <Info className="w-4 h-4 text-[#456A83] shrink-0 mt-0.5" />
                         )}
                         <div className="min-w-0">
-                          <div className="font-semibold text-[#20252B]">{d.title}</div>
-                          <div className="text-[#555C62] mt-0.5 leading-snug">{d.detail}</div>
+                          <div className="font-semibold text-[#20252B]">
+                            <LogicText text={d.title} />
+                          </div>
+                          <div className="text-[#555C62] mt-0.5 leading-snug">
+                            <LogicText text={d.detail} />
+                          </div>
                         </div>
                       </div>
                     ))
@@ -921,8 +1071,8 @@ export const TrainerWorkspace: React.FC = () => {
                 <div className="space-y-3">
                   {circuit.placedICs.length === 0 ? (
                     <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded p-4 text-center text-xs text-[#747C82]">
-                      No ICs installed. Select an IC in the toolbar above and insert it into ZIF-1..4
-                      (14/16-pin) or ZIF-5 (24-pin RAM).
+                      No ICs installed. Click any empty socket on the trainer board to pick an IC, or use
+                      the toolbar above (+Z1..+Z4 for 14/16-pin, +Z5 for 14/16/24-pin).
                     </div>
                   ) : (
                     <>
@@ -1003,7 +1153,7 @@ export const TrainerWorkspace: React.FC = () => {
                                     className="px-3 py-1 flex items-center justify-between text-[11px] font-mono"
                                   >
                                     <span>
-                                      {pin.pin}. {pin.name}{' '}
+                                      {pin.pin}. <LogicText text={pin.name} />{' '}
                                       <span className="text-[10px] text-[#747C82]">
                                         ({formatDirectionTag(pin.direction)})
                                       </span>
@@ -1138,7 +1288,7 @@ export const TrainerWorkspace: React.FC = () => {
                                 className="text-[11px] text-[#20252B] font-semibold truncate"
                                 title={`${fromLabel} → ${toLabel}`}
                               >
-                                {fromLabel} → {toLabel}
+                                <LogicText text={`${fromLabel} → ${toLabel}`} />
                               </span>
                             </label>
                             <button
@@ -1314,6 +1464,194 @@ export const TrainerWorkspace: React.FC = () => {
           </div>
         </div>
       )}
+      {/* In-Lab Socket IC Picker Modal (triggered by clicking an empty ZIF socket) */}
+      {targetInsertSocketId && (() => {
+        const socketNum = targetInsertSocketId.replace('ZIF', '');
+        const is24Pin = targetInsertSocketId === 'ZIF5';
+        const selectedDef = getICDefinition(socketPickerSelectedPart);
+        const selectedCompat = canInsertIntoZif(socketPickerSelectedPart, targetInsertSocketId);
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="socket-ic-picker-title"
+            data-testid="socket-ic-picker-modal"
+            className="fixed inset-0 z-50 bg-[#181C20]/60 flex items-center justify-center p-4"
+            onClick={() => clearTargetInsertSocket()}
+          >
+            <div
+              className="bg-[#EAE9E3] border-2 border-[#303840] rounded-md shadow-2xl w-full max-w-[820px] max-h-[86vh] flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="bg-[#303840] text-[#F1F0EB] px-4 py-3 flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Cpu className="w-4 h-4 text-[#86C49D] shrink-0" />
+                  <h2 id="socket-ic-picker-title" className="text-sm font-semibold font-mono truncate">
+                    INSERT IC INTO ZIF-{socketNum} ({is24Pin ? '14/16/24-PIN' : '14/16-PIN'})
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close IC picker modal"
+                  onClick={() => clearTargetInsertSocket()}
+                  className="text-[#A5ACB2] hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Search Bar */}
+              <div className="px-4 py-2.5 bg-[#E5E5E1] border-b border-[#C9C9C3] flex items-center gap-2 shrink-0">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-[#555C62] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    ref={socketPickerInputRef}
+                    type="text"
+                    data-testid="socket-picker-search"
+                    value={socketPickerQuery}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSocketPickerQuery(val);
+                      const nextResults = computeICSearchResults(val);
+                      if (nextResults.mode === 'search') {
+                        const firstCompat = nextResults.ranked.find(
+                          (item) => canInsertIntoZif(item.ic.partNumber, targetInsertSocketId).ok
+                        );
+                        if (firstCompat) setSocketPickerSelectedPart(firstCompat.ic.partNumber);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && selectedCompat.ok) {
+                        e.preventDefault();
+                        handleConfirmSocketInsert();
+                      }
+                    }}
+                    placeholder="Search IC by number or function (e.g. 7400, NAND, 7476, Adder, Counter, 6116)..."
+                    className="w-full pl-9 pr-8 py-1.5 text-xs font-mono bg-[#F8F7F4] border border-[#B8B8B1] rounded text-[#20252B] focus:outline-none focus:border-[#456A83] focus:ring-1 focus:ring-[#456A83]"
+                  />
+                  {socketPickerQuery && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => {
+                        setSocketPickerQuery('');
+                        socketPickerInputRef.current?.focus();
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#747C82] hover:text-[#20252B] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <span className="hidden sm:inline text-[11px] font-mono text-[#555C62] shrink-0">
+                  Click an IC, then press Insert
+                </span>
+              </div>
+
+              {/* Scrollable DIP IC Card Grid (exact visual layout as top-bar IC picker) */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+                {socketPickerResults.mode === 'default' ? (
+                  <>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between border-b border-[#C9C9C3] pb-1">
+                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#303840]">
+                          Essential Basic Logic Gates (Default)
+                        </span>
+                        <span className="text-[10px] font-mono text-[#555C62]">
+                          Click to select · Double-click to insert immediately
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                        {socketPickerResults.basicGates.map((ic) =>
+                          renderSocketPickerCard(ic, false)
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center justify-between border-b border-[#C9C9C3] pb-1">
+                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#303840]">
+                          Combinational, Sequential &amp; Static RAM ICs
+                        </span>
+                        <span className="text-[10px] font-mono text-[#555C62]">
+                          Adders · Decoders · MUX · Flip-Flops · Counters · 6116 RAM
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                        {socketPickerResults.advancedICs.map((ic) =>
+                          renderSocketPickerCard(ic, false)
+                        )}
+                      </div>
+                    </div>
+                  </>
+                ) : socketPickerResults.ranked.length === 0 ? (
+                  <div className="py-10 text-center text-xs font-mono text-[#555C62]">
+                    No matching IC found for &ldquo;{socketPickerQuery}&rdquo;. Try searching 7400,
+                    NAND, 7476, Adder, Counter, Decoder, MUX, or 6116.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between border-b border-[#C9C9C3] pb-1">
+                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#303840]">
+                        Top Search Matches &amp; Related ICs ({socketPickerResults.ranked.length})
+                      </span>
+                      <span className="text-[10px] font-mono text-[#555C62]">
+                        Press Enter or click Insert below
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                      {socketPickerResults.ranked.map(({ ic, isRelated }) =>
+                        renderSocketPickerCard(ic, isRelated)
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer with Selected IC Summary + Explicit Insert Action */}
+              <div className="bg-[#E5E5E1] border-t border-[#C9C9C3] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-2 min-w-0 text-xs">
+                  {selectedDef ? (
+                    <>
+                      <span className="font-mono font-bold text-[#20252B] px-1.5 py-0.5 rounded bg-[#F8F7F4] border border-[#C9C9C3]">
+                        {selectedDef.partNumber}
+                      </span>
+                      <span className="text-[#303840] truncate">{selectedDef.name}</span>
+                      <span className="text-[11px] font-mono text-[#555C62] shrink-0">
+                        · {selectedDef.packageType}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-[#555C62]">Select an IC card above</span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => clearTargetInsertSocket()}
+                    className="px-3 py-1.5 text-xs font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!selectedCompat.ok}
+                    data-testid="socket-picker-insert-btn"
+                    onClick={() => handleConfirmSocketInsert()}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <Cpu className="w-3.5 h-3.5" />
+                    Insert {socketPickerSelectedPart} into ZIF-{socketNum}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </main>
   );
 };

@@ -1,23 +1,26 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { canInsertIntoZif, getICDefinition } from '../ic-library';
 import {
   formatDirectionTag,
+  getConnectedPinDisplayName,
   getDisplayedZifPinInfo,
   getICPinTerminalId,
 } from '../simulation/netlist';
 import { useLabStore } from '../store/useLabStore';
 import {
-  ALL_TERMINAL_LIST,
   ALL_ZIF_SOCKETS,
   BOARD_HEIGHT,
   BOARD_WIDTH,
+  buildTerminalRegistry,
   computeWirePath,
-  DUSTBIN_LAYOUT,
-  getTerminalGeometry,
+  getSwitchX,
+  getTopRowLayout,
   getZifLayout,
+  TopRowLayout,
   WIRE_COLOR_HEX,
 } from '../trainer/boardLayout';
 import { LogicLevel, TerminalId, ZIFSocketId } from '../types/circuit';
+import { SvgLogicText, stripTildeText } from './LogicLabel';
 
 function levelBadgeColor(lvl: LogicLevel): string {
   if (lvl === 1) return '#587965';
@@ -57,7 +60,7 @@ const SevenSegDigitSVG: React.FC<SevenSegSVGProps> = ({ x, y, label, segments, p
   return (
     <g transform={`translate(${x}, ${y})`}>
       <rect x={0} y={0} width={64} height={86} rx={3} fill="#181314" stroke="#47505A" strokeWidth={1.2} />
-      <text x={6} y={12} fill="#A5ACB2" fontSize={9.5} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
+      <text x={6} y={13} fill="#C6CCD2" fontSize={11} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
         {label}
       </text>
       {/* Segment a (top) */}
@@ -85,6 +88,7 @@ interface DragICState {
   partNumber: string;
   silkscreen: string;
   pinCount: number;
+  pinStepY: number;
   originSocketId: ZIFSocketId;
   originX: number;
   originY: number;
@@ -95,19 +99,19 @@ interface DragICState {
   phase: 'dragging' | 'returning' | 'deleting-drop' | 'deleting-close';
 }
 
-function isPointOverDustbin(x: number, y: number): boolean {
+function isPointOverDustbin(x: number, y: number, dustbin: TopRowLayout['dustbin']): boolean {
   const inBox =
-    x >= DUSTBIN_LAYOUT.x - 18 &&
-    x <= DUSTBIN_LAYOUT.x + DUSTBIN_LAYOUT.width + 18 &&
-    y >= DUSTBIN_LAYOUT.y - 14 &&
-    y <= DUSTBIN_LAYOUT.y + DUSTBIN_LAYOUT.height + 18;
-  const dist = Math.hypot(x - DUSTBIN_LAYOUT.centerX, y - DUSTBIN_LAYOUT.centerY);
+    x >= dustbin.x - 18 &&
+    x <= dustbin.x + dustbin.width + 18 &&
+    y >= dustbin.y - 14 &&
+    y <= dustbin.y + dustbin.height + 18;
+  const dist = Math.hypot(x - dustbin.centerX, y - dustbin.centerY);
   return inBox || dist <= 82;
 }
 
-function findSocketAtPoint(x: number, y: number): ZIFSocketId | null {
+function findSocketAtPoint(x: number, y: number, boardWidth: number): ZIFSocketId | null {
   for (const sockId of ALL_ZIF_SOCKETS) {
-    const layout = getZifLayout(sockId);
+    const layout = getZifLayout(sockId, boardWidth);
     if (
       x >= layout.baseX &&
       x <= layout.baseX + layout.width &&
@@ -120,8 +124,18 @@ function findSocketAtPoint(x: number, y: number): ZIFSocketId | null {
   return null;
 }
 
-export const TrainerBoardSVG: React.FC = () => {
+export interface TrainerBoardSVGProps {
+  boardWidth?: number;
+}
+
+export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = BOARD_WIDTH }) => {
   const svgRef = useRef<SVGSVGElement>(null);
+  const topRow = useMemo(() => getTopRowLayout(boardWidth), [boardWidth]);
+  const terminalMap = useMemo(() => buildTerminalRegistry(boardWidth), [boardWidth]);
+  const terminalList = useMemo(() => Object.values(terminalMap), [terminalMap]);
+  const getTerm = (id: TerminalId) => terminalMap[id];
+  const terminalMapRef = useRef(terminalMap);
+  terminalMapRef.current = terminalMap;
 
   const project = useLabStore((s) => s.project);
   const simulation = useLabStore((s) => s.simulation);
@@ -142,6 +156,7 @@ export const TrainerBoardSVG: React.FC = () => {
   const insertIC = useLabStore((s) => s.insertIC);
   const moveICToSocket = useLabStore((s) => s.moveICToSocket);
   const removeIC = useLabStore((s) => s.removeIC);
+  const openLibraryForSocket = useLabStore((s) => s.openLibraryForSocket);
   const setSelectedICInstanceId = useLabStore((s) => s.setSelectedICInstanceId);
   const startOrCompleteWiring = useLabStore((s) => s.startOrCompleteWiring);
   const cancelWiring = useLabStore((s) => s.cancelWiring);
@@ -156,6 +171,7 @@ export const TrainerBoardSVG: React.FC = () => {
   const [hoverTerminal, setHoverTerminal] = useState<TerminalId | null>(null);
   const [hoverWireId, setHoverWireId] = useState<string | null>(null);
   const [hoverDustbin, setHoverDustbin] = useState(false);
+  const [hoverEmptySocket, setHoverEmptySocket] = useState<ZIFSocketId | null>(null);
   const [draggingWireMid, setDraggingWireMid] = useState<{
     wireId: string;
     startX: number;
@@ -189,21 +205,28 @@ export const TrainerBoardSVG: React.FC = () => {
   const toSvgCoords = (clientX: number, clientY: number): { x: number; y: number } | null => {
     const svg = svgRef.current;
     if (!svg) return null;
+    const ctm = svg.getScreenCTM();
+    if (ctm && typeof DOMPoint !== 'undefined') {
+      const pt = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
+      return { x: pt.x, y: pt.y };
+    }
     const rect = svg.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
     return {
-      x: ((clientX - rect.left) / rect.width) * BOARD_WIDTH,
+      x: ((clientX - rect.left) / rect.width) * boardWidth,
       y: ((clientY - rect.top) / rect.height) * BOARD_HEIGHT,
     };
   };
 
   // Trigger smooth multi-stage deletion animation into the Dustbin
   const triggerAnimatedBinDelete = (icState: DragICState) => {
+    const binCenterX = topRow.dustbin.centerX;
+    const binCenterY = topRow.dustbin.centerY;
     // Stage 1: Bin opens cap at an angle & zooms in; IC flies into bin mouth & zooms out small
     setDragIC({
       ...icState,
-      currentX: DUSTBIN_LAYOUT.centerX - 2,
-      currentY: DUSTBIN_LAYOUT.centerY - 4,
+      currentX: binCenterX - 2,
+      currentY: binCenterY - 4,
       phase: 'deleting-drop',
     });
 
@@ -213,8 +236,8 @@ export const TrainerBoardSVG: React.FC = () => {
         prev && prev.instanceId === icState.instanceId
           ? {
               ...prev,
-              currentX: DUSTBIN_LAYOUT.centerX,
-              currentY: DUSTBIN_LAYOUT.centerY + 12,
+              currentX: binCenterX,
+              currentY: binCenterY + 12,
               phase: 'deleting-close',
             }
           : prev
@@ -248,13 +271,13 @@ export const TrainerBoardSVG: React.FC = () => {
       const dropY = pt ? pt.y : dragIC.currentY;
 
       // 1. Check if dropped into the Dustbin
-      if (isPointOverDustbin(dropX, dropY)) {
+      if (isPointOverDustbin(dropX, dropY, topRow.dustbin)) {
         triggerAnimatedBinDelete(dragIC);
         return;
       }
 
       // 2. Check if dropped onto another empty compatible ZIF socket
-      const targetSocket = findSocketAtPoint(dropX, dropY);
+      const targetSocket = findSocketAtPoint(dropX, dropY, boardWidth);
       if (targetSocket && targetSocket !== dragIC.originSocketId) {
         const compat = canInsertIntoZif(dragIC.partNumber, targetSocket);
         const alreadyOccupied = circuit.placedICs.some(
@@ -339,8 +362,8 @@ export const TrainerBoardSVG: React.FC = () => {
 
       const matched: string[] = [];
       wiresRef.current.forEach((wire, idx) => {
-        const fromG = getTerminalGeometry(wire.from);
-        const toG = getTerminalGeometry(wire.to);
+        const fromG = terminalMapRef.current[wire.from];
+        const toG = terminalMapRef.current[wire.to];
         if (!fromG || !toG) return;
         const { midX, midY } = computeWirePath(
           fromG,
@@ -455,19 +478,20 @@ export const TrainerBoardSVG: React.FC = () => {
   };
 
   const renderZifSocket = (socketId: ZIFSocketId) => {
-    const layout = getZifLayout(socketId);
+    const layout = getZifLayout(socketId, boardWidth);
     const is24 = layout.maxPins === 24;
     const occupant = circuit.placedICs.find(
       (p) => p.placement.kind === 'zif' && p.placement.socketId === socketId
     );
     const occupantDef = occupant ? getICDefinition(occupant.partNumber) : undefined;
     const isBeingDragged = Boolean(occupant && dragIC && dragIC.instanceId === occupant.instanceId);
-    const is14PinShifted = Boolean(occupantDef && occupantDef.pinCount === 14 && !is24);
+    const isShifted = Boolean(occupantDef && occupantDef.pinCount < layout.maxPins);
+    const isEmptyHover = !occupant && !pendingInsertIC && !wiringFrom && hoverEmptySocket === socketId;
 
     // Highlight socket when dragging an IC over a compatible empty socket or when pendingInsertIC is set
     const draggedHoverSocket =
       dragIC && dragIC.phase === 'dragging'
-        ? findSocketAtPoint(dragIC.currentX, dragIC.currentY) === socketId
+        ? findSocketAtPoint(dragIC.currentX, dragIC.currentY, boardWidth) === socketId
         : false;
     const dragCompat =
       draggedHoverSocket && dragIC ? canInsertIntoZif(dragIC.partNumber, socketId) : null;
@@ -483,8 +507,13 @@ export const TrainerBoardSVG: React.FC = () => {
     );
 
     const titleText = is24
-      ? 'ZIF-5 (24-PIN RAM)'
-      : `ZIF-${layout.index + 1} (${is14PinShifted ? '14-PIN MODE' : '16-PIN'})`;
+      ? isShifted
+        ? `ZIF-5 (${occupantDef?.pinCount}P MODE)`
+        : 'ZIF-5 (24-PIN)'
+      : `ZIF-${layout.index + 1} (${isShifted ? '14P MODE' : '16-PIN'})`;
+
+    const cradleCenterX = layout.bodyX + layout.bodyW / 2;
+    const cradleCenterY = layout.cradleTopY + layout.cradleH / 2;
 
     return (
       <g key={socketId} data-socket-id={socketId}>
@@ -501,29 +530,31 @@ export const TrainerBoardSVG: React.FC = () => {
               ? '#587965'
               : isIncompatible
               ? '#BD8B43'
+              : isEmptyHover
+              ? '#7EB0D1'
               : '#4A545E'
           }
-          strokeWidth={canInsertHere || isIncompatible ? 2.2 : 1.2}
+          strokeWidth={canInsertHere || isIncompatible ? 2.2 : isEmptyHover ? 1.8 : 1.2}
         />
 
         {/* Module Header Label */}
         <text
-          x={layout.baseX + 10}
-          y={layout.topY + 17}
+          x={layout.baseX + 9}
+          y={layout.topY + 18}
           fill="#F1F0EB"
-          fontSize={11}
+          fontSize={12.2}
           fontWeight={700}
           fontFamily="IBM Plex Mono, monospace"
         >
           {titleText}
         </text>
         <text
-          x={layout.baseX + layout.width - 10}
-          y={layout.topY + 17}
+          x={layout.baseX + layout.width - 9}
+          y={layout.topY + 18}
           textAnchor="end"
-          fill={occupant ? '#8CE0AC' : '#8D959C'}
-          fontSize={10}
-          fontWeight={600}
+          fill={occupant ? '#8CE0AC' : isEmptyHover ? '#9CD0F5' : '#9AA3AB'}
+          fontSize={11.2}
+          fontWeight={700}
           fontFamily="IBM Plex Mono, monospace"
         >
           {occupant ? `${occupant.partNumber} (${occupantDef?.pinCount}P)` : 'EMPTY'}
@@ -532,40 +563,34 @@ export const TrainerBoardSVG: React.FC = () => {
         {/* Built-in Top +5V Label */}
         <text
           x={layout.vccX}
-          y={layout.vccY + 20}
+          y={layout.vccY + 21}
           textAnchor="middle"
           fill="#FF857A"
           stroke="#181C20"
           strokeWidth={2.5}
           paintOrder="stroke"
-          fontSize={10.5}
+          fontSize={12}
           fontWeight={700}
           fontFamily="IBM Plex Mono, monospace"
         >
           +5V
         </text>
 
-        {/* Clean DIP Socket Cradle (ZIF Locking Lever completely removed) */}
+        {/* Clean DIP Socket Cradle */}
         <rect
           x={layout.bodyX}
           y={layout.cradleTopY}
           width={layout.bodyW}
           height={layout.cradleH}
           rx={3.5}
-          fill="#375B73"
-          stroke="#181C20"
-          strokeWidth={1.4}
-          className={pendingInsertIC && !occupant ? 'cursor-pointer' : ''}
-          onClick={() => {
-            if (pendingInsertIC && !occupant) {
-              insertIC(pendingInsertIC, { kind: 'zif', socketId });
-            }
-          }}
+          fill={isEmptyHover ? '#3E6884' : '#375B73'}
+          stroke={isEmptyHover ? '#7EB0D1' : '#181C20'}
+          strokeWidth={isEmptyHover ? 1.6 : 1.4}
         />
 
         {/* Pin 1 Orientation Notch on Socket */}
         <path
-          d={`M ${layout.bodyX + 26} ${layout.cradleTopY} A 10 10 0 0 0 ${layout.bodyX + 46} ${layout.cradleTopY}`}
+          d={`M ${layout.bodyX + layout.bodyW / 2 - 11} ${layout.cradleTopY} A 11 11 0 0 0 ${layout.bodyX + layout.bodyW / 2 + 11} ${layout.cradleTopY}`}
           fill="#232A31"
         />
 
@@ -580,8 +605,17 @@ export const TrainerBoardSVG: React.FC = () => {
 
           const leftIsNC = leftInfo.displayedPin === 'NC';
           const rightIsNC = rightInfo.displayedPin === 'NC';
-          const numFontSize = is24 ? 10 : 11;
-          const nameFontSize = is24 ? 8.8 : 9.6;
+          const numFontSize = is24 ? 11.0 : 12.2;
+          const getPinNameSize = (name: string) => {
+            const visibleLen = stripTildeText(name).length;
+            if (visibleLen >= 5) return is24 ? 8.2 : 9.2;
+            if (visibleLen === 4) return is24 ? 9.2 : 10.4;
+            return is24 ? 10.2 : 11.4;
+          };
+          const plateHalfH = is24 ? 8.5 : 10;
+          const plateH = plateHalfH * 2;
+          const leftPlateW = layout.bodyX - layout.leftTermX - 11;
+          const rightPlateW = layout.rightTermX - (layout.bodyX + layout.bodyW) - 11;
 
           return (
             <g key={rowIdx}>
@@ -609,19 +643,19 @@ export const TrainerBoardSVG: React.FC = () => {
 
               {/* Left High-Contrast Label Plate */}
               <rect
-                x={layout.leftTermX + 10}
-                y={y - (is24 ? 7.5 : 8.5)}
-                width={layout.bodyX - layout.leftTermX - 13}
-                height={is24 ? 15 : 17}
+                x={layout.leftTermX + 9}
+                y={y - plateHalfH}
+                width={leftPlateW}
+                height={plateH}
                 rx={2.5}
                 fill="#171C21"
-                stroke={leftIsNC ? '#2D343B' : '#39434D'}
-                strokeWidth={0.8}
+                stroke={leftIsNC ? '#2D343B' : '#3E4954'}
+                strokeWidth={0.9}
               />
               {/* Left Pin Number */}
               <text
-                x={layout.leftTermX + 13}
-                y={y + 3.6}
+                x={layout.leftTermX + 12}
+                y={y + 4.1}
                 textAnchor="start"
                 fill={leftIsNC ? '#687078' : '#FFFFFF'}
                 fontSize={numFontSize}
@@ -632,50 +666,48 @@ export const TrainerBoardSVG: React.FC = () => {
               </text>
               {/* Left IC Pin Function Name */}
               {leftInfo.icPinName && !leftIsNC && (
-                <text
-                  x={layout.bodyX - 5}
-                  y={y + 3.4}
+                <SvgLogicText
+                  x={layout.bodyX - 4.5}
+                  y={y + 4.0}
+                  text={leftInfo.icPinName}
                   textAnchor="end"
                   fill={pinDirectionColor(leftInfo.icPinDirection)}
-                  fontSize={leftInfo.icPinName.length > 4 ? 7.8 : nameFontSize}
+                  fontSize={getPinNameSize(leftInfo.icPinName)}
                   fontWeight={700}
                   fontFamily="IBM Plex Mono, monospace"
-                >
-                  {leftInfo.icPinName}
-                </text>
+                />
               )}
 
               {/* Right High-Contrast Label Plate */}
               <rect
-                x={layout.bodyX + layout.bodyW + 3}
-                y={y - (is24 ? 7.5 : 8.5)}
-                width={layout.rightTermX - (layout.bodyX + layout.bodyW) - 13}
-                height={is24 ? 15 : 17}
+                x={layout.bodyX + layout.bodyW + 2}
+                y={y - plateHalfH}
+                width={rightPlateW}
+                height={plateH}
                 rx={2.5}
                 fill="#171C21"
-                stroke={rightIsNC ? '#2D343B' : '#39434D'}
-                strokeWidth={0.8}
+                stroke={rightIsNC ? '#2D343B' : '#3E4954'}
+                strokeWidth={0.9}
               />
               {/* Right IC Pin Function Name */}
               {rightInfo.icPinName && !rightIsNC && (
-                <text
+                <SvgLogicText
                   x={layout.bodyX + layout.bodyW + 5}
-                  y={y + 3.4}
+                  y={y + 4.0}
+                  text={rightInfo.icPinName}
                   textAnchor="start"
                   fill={pinDirectionColor(rightInfo.icPinDirection)}
-                  fontSize={rightInfo.icPinName.length > 4 ? 7.8 : nameFontSize}
+                  fontSize={getPinNameSize(rightInfo.icPinName)}
                   fontWeight={700}
                   fontFamily="IBM Plex Mono, monospace"
-                >
-                  {rightInfo.icPinName}
-                </text>
+                />
               )}
               {/* Right Shifted/Standard Pin Number */}
               <text
-                x={layout.rightTermX - 13}
-                y={y + 3.6}
+                x={layout.rightTermX - 12}
+                y={y + 4.1}
                 textAnchor="end"
-                fill={rightIsNC ? '#687078' : is14PinShifted ? '#FFD479' : '#FFFFFF'}
+                fill={rightIsNC ? '#687078' : isShifted ? '#FFD479' : '#FFFFFF'}
                 fontSize={numFontSize}
                 fontWeight={700}
                 fontFamily="IBM Plex Mono, monospace"
@@ -685,6 +717,140 @@ export const TrainerBoardSVG: React.FC = () => {
             </g>
           );
         })}
+
+        {/* Creative Click-to-Insert IC Affordance inside Empty Sockets */}
+        {!occupant && !pendingInsertIC && (
+          <g
+            role="button"
+            tabIndex={0}
+            aria-label={`Insert IC into ZIF-${layout.index + 1}`}
+            data-testid={`empty-socket-insert-${socketId}`}
+            className={wiringFrom ? '' : 'cursor-pointer'}
+            onMouseEnter={() => {
+              if (!wiringFrom && !isMarqueeDragging) setHoverEmptySocket(socketId);
+            }}
+            onMouseLeave={() => setHoverEmptySocket((prev) => (prev === socketId ? null : prev))}
+            onMouseDown={(e) => {
+              if (!wiringFrom) e.stopPropagation();
+            }}
+            onClick={(e) => {
+              if (wiringFrom) return;
+              e.stopPropagation();
+              openLibraryForSocket(socketId);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openLibraryForSocket(socketId);
+              }
+            }}
+          >
+            {/* Full-cradle transparent hit area */}
+            <rect
+              x={layout.bodyX}
+              y={layout.cradleTopY}
+              width={layout.bodyW}
+              height={layout.cradleH}
+              rx={3.5}
+              fill="transparent"
+            />
+            {/* Dashed internal DIP alignment frame */}
+            <rect
+              x={layout.bodyX + 14}
+              y={layout.cradleTopY + 18}
+              width={layout.bodyW - 28}
+              height={layout.cradleH - 34}
+              rx={3}
+              fill={isEmptyHover ? 'rgba(24, 34, 43, 0.42)' : 'rgba(20, 27, 34, 0.24)'}
+              stroke={isEmptyHover ? '#8CE0AC' : '#6A93AE'}
+              strokeWidth={1.1}
+              strokeDasharray="4 3"
+              pointerEvents="none"
+            />
+            {/* Tactile Centered Insert-IC Plate */}
+            <rect
+              x={layout.bodyX + 12}
+              y={cradleCenterY - 56}
+              width={layout.bodyW - 24}
+              height={112}
+              rx={4}
+              fill={isEmptyHover ? '#203240' : '#1B242D'}
+              stroke={isEmptyHover ? '#8CE0AC' : '#5D8AA8'}
+              strokeWidth={isEmptyHover ? 1.5 : 1.1}
+              pointerEvents="none"
+            />
+            {/* Miniature DIP Chip Symbol with Plus Sign */}
+            <g pointerEvents="none" transform={`translate(${cradleCenterX}, ${cradleCenterY - 26})`}>
+              {/* Left & right mini metallic DIP leads */}
+              {[-8, -2.5, 3, 8.5].map((ly, li) => (
+                <g key={li}>
+                  <rect x={-13} y={ly - 1} width={3.5} height={2} fill={isEmptyHover ? '#D9E4EC' : '#9EB3C2'} />
+                  <rect x={9.5} y={ly - 1} width={3.5} height={2} fill={isEmptyHover ? '#D9E4EC' : '#9EB3C2'} />
+                </g>
+              ))}
+              <rect
+                x={-9.5}
+                y={-13}
+                width={19}
+                height={26}
+                rx={2}
+                fill={isEmptyHover ? '#294254' : '#23313D'}
+                stroke={isEmptyHover ? '#8CE0AC' : '#7EB0D1'}
+                strokeWidth={1.1}
+              />
+              <path d="M -3 -13 A 3 3 0 0 0 3 -13" fill="#1B242D" />
+              {/* Crisp Plus Glyph inside Chip */}
+              <line x1={-4.5} y1={1} x2={4.5} y2={1} stroke={isEmptyHover ? '#8CE0AC' : '#F1F0EB'} strokeWidth={1.8} strokeLinecap="round" />
+              <line x1={0} y1={-3.5} x2={0} y2={5.5} stroke={isEmptyHover ? '#8CE0AC' : '#F1F0EB'} strokeWidth={1.8} strokeLinecap="round" />
+            </g>
+            {/* Action Label */}
+            <text
+              x={cradleCenterX}
+              y={cradleCenterY + 12}
+              textAnchor="middle"
+              fill={isEmptyHover ? '#FFFFFF' : '#E8EBF0'}
+              fontSize={10.2}
+              fontWeight={700}
+              fontFamily="IBM Plex Mono, monospace"
+              pointerEvents="none"
+            >
+              INSERT
+            </text>
+            <text
+              x={cradleCenterX}
+              y={cradleCenterY + 26}
+              textAnchor="middle"
+              fill={isEmptyHover ? '#8CE0AC' : '#9CD0F5'}
+              fontSize={11}
+              fontWeight={700}
+              fontFamily="IBM Plex Mono, monospace"
+              pointerEvents="none"
+            >
+              IC
+            </text>
+            <line
+              x1={layout.bodyX + 18}
+              y1={cradleCenterY + 34}
+              x2={layout.bodyX + layout.bodyW - 18}
+              y2={cradleCenterY + 34}
+              stroke={isEmptyHover ? '#4B748F' : '#354858'}
+              strokeWidth={1}
+              pointerEvents="none"
+            />
+            <text
+              x={cradleCenterX}
+              y={cradleCenterY + 47}
+              textAnchor="middle"
+              fill={isEmptyHover ? '#D6E8F5' : '#9BA9B5'}
+              fontSize={9}
+              fontWeight={600}
+              fontFamily="IBM Plex Mono, monospace"
+              pointerEvents="none"
+            >
+              {is24 ? '14–24P' : '14/16P'}
+            </text>
+          </g>
+        )}
 
         {/* Inserted DIP IC Package (Draggable to Dustbin or another compatible empty socket) */}
         {occupant && occupantDef && (
@@ -718,6 +884,7 @@ export const TrainerBoardSVG: React.FC = () => {
                 partNumber: occupant.partNumber,
                 silkscreen,
                 pinCount: occupantDef.pinCount,
+                pinStepY: layout.pinStepY,
                 originSocketId: socketId,
                 originX,
                 originY,
@@ -760,10 +927,10 @@ export const TrainerBoardSVG: React.FC = () => {
                   />
                   {/* Notch & Pin 1 Dot */}
                   <path
-                    d={`M ${layout.bodyX + 30} ${chipTop} A 6 6 0 0 0 ${layout.bodyX + 42} ${chipTop}`}
+                    d={`M ${layout.bodyX + layout.bodyW / 2 - 7} ${chipTop} A 7 7 0 0 0 ${layout.bodyX + layout.bodyW / 2 + 7} ${chipTop}`}
                     fill="#2D333B"
                   />
-                  <circle cx={layout.bodyX + 20} cy={chipTop + 10} r={2.4} fill="#C6C9CD" />
+                  <circle cx={layout.bodyX + 21} cy={chipTop + 10} r={2.6} fill="#C6C9CD" />
 
                   {/* Vertical IC Silkscreen Marking */}
                   <text
@@ -772,7 +939,7 @@ export const TrainerBoardSVG: React.FC = () => {
                     textAnchor="middle"
                     dominantBaseline="middle"
                     fill="#FFFFFF"
-                    fontSize={12.5}
+                    fontSize={13.5}
                     fontWeight={700}
                     fontFamily="IBM Plex Mono, monospace"
                     transform={`rotate(-90, ${layout.bodyX + layout.bodyW / 2}, ${chipTop + chipHeight / 2})`}
@@ -794,11 +961,11 @@ export const TrainerBoardSVG: React.FC = () => {
           x={layout.gndX}
           y={layout.gndY - 12}
           textAnchor="middle"
-          fill="#D6D5CE"
+          fill="#E4E3DC"
           stroke="#181C20"
           strokeWidth={2.5}
           paintOrder="stroke"
-          fontSize={10.5}
+          fontSize={12}
           fontWeight={700}
           fontFamily="IBM Plex Mono, monospace"
         >
@@ -811,6 +978,7 @@ export const TrainerBoardSVG: React.FC = () => {
             role="button"
             aria-label={`Insert ${pendingInsertIC} into ${socketId}`}
             className="cursor-pointer"
+            onMouseDown={(e) => e.stopPropagation()}
             onClick={() => insertIC(pendingInsertIC, { kind: 'zif', socketId })}
           >
             <rect
@@ -819,14 +987,14 @@ export const TrainerBoardSVG: React.FC = () => {
               width={layout.bodyW}
               height={layout.cradleH}
               rx={3.5}
-              fill={canInsertHere ? 'rgba(88,121,101,0.28)' : 'rgba(189,139,67,0.22)'}
+              fill={canInsertHere ? 'rgba(88,121,101,0.34)' : 'rgba(189,139,67,0.24)'}
             />
             <text
               x={layout.bodyX + layout.bodyW / 2}
               y={layout.cradleTopY + layout.cradleH / 2}
               textAnchor="middle"
               fill="#FFFFFF"
-              fontSize={10.5}
+              fontSize={11.5}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
             >
@@ -840,7 +1008,7 @@ export const TrainerBoardSVG: React.FC = () => {
 
   // Helper to get human-friendly pin label when hovering terminals
   const getTerminalTooltip = (termId: TerminalId): string => {
-    const geom = getTerminalGeometry(termId);
+    const geom = getTerm(termId);
     const base = geom?.label ?? termId;
     const lvl = simulation.terminalStates[termId] ?? 'Z';
 
@@ -848,10 +1016,17 @@ export const TrainerBoardSVG: React.FC = () => {
       const info = getDisplayedZifPinInfo(geom.socketId, geom.socketPin, circuit.placedICs);
       if (info.partNumber) {
         if (info.displayedPin === 'NC') {
-          return `${geom.socketId} · Unused Slot (NC on 14-pin ${info.partNumber})`;
+          return `${geom.socketId} · Unused Slot (NC on ${info.partNumber})`;
         }
         const dirTag = formatDirectionTag(info.icPinDirection);
         return `${geom.socketId} Pin ${info.displayedPin} · ${info.partNumber} (${info.icPinName} ${dirTag}) [${lvl}]`;
+      }
+    }
+
+    if (geom?.group === 'switch' || geom?.group === 'led') {
+      const connectedName = getConnectedPinDisplayName(termId, circuit.wires, circuit.placedICs);
+      if (connectedName) {
+        return `${base} → ${connectedName} [${lvl}]`;
       }
     }
 
@@ -869,7 +1044,7 @@ export const TrainerBoardSVG: React.FC = () => {
   };
 
   const renderTerminalSockets = () => {
-    return ALL_TERMINAL_LIST.map((term) => {
+    return terminalList.map((term) => {
       const isSource = wiringFrom === term.id;
       const isHovered = hoverTerminal === term.id;
       const isOccupied = occupiedSockets.has(term.id);
@@ -941,7 +1116,7 @@ export const TrainerBoardSVG: React.FC = () => {
 
   // Determine Dustbin visual state (open angled cap + zoom in when IC dragged near/over it or during deletion drop)
   const isDragOverBin =
-    Boolean(dragIC && dragIC.phase === 'dragging' && isPointOverDustbin(dragIC.currentX, dragIC.currentY));
+    Boolean(dragIC && dragIC.phase === 'dragging' && isPointOverDustbin(dragIC.currentX, dragIC.currentY, topRow.dustbin));
   const isBinOpen = Boolean(isDragOverBin || (dragIC && dragIC.phase === 'deleting-drop'));
   const isBinZoomed = Boolean(isBinOpen || hoverDustbin);
 
@@ -954,7 +1129,7 @@ export const TrainerBoardSVG: React.FC = () => {
     if (!targetIC || targetIC.placement.kind !== 'zif') return;
     const def = getICDefinition(targetIC.partNumber);
     if (!def) return;
-    const layout = getZifLayout(targetIC.placement.socketId);
+    const layout = getZifLayout(targetIC.placement.socketId, boardWidth);
     const half = def.pinCount / 2;
     const chipTop = layout.pinStartY - 11;
     const chipHeight = (half - 1) * layout.pinStepY + 22;
@@ -972,6 +1147,7 @@ export const TrainerBoardSVG: React.FC = () => {
       partNumber: targetIC.partNumber,
       silkscreen,
       pinCount: def.pinCount,
+      pinStepY: layout.pinStepY,
       originSocketId: targetIC.placement.socketId,
       originX,
       originY,
@@ -983,18 +1159,19 @@ export const TrainerBoardSVG: React.FC = () => {
     });
   };
 
+  const clkOx = topRow.clock.x - 238 + topRow.clock.offsetX;
+  const dispOx = topRow.display.x - 540 + topRow.display.offsetX;
+  const binOx = topRow.dustbin.centerX - 1310;
+
   return (
-    <div className="relative w-fit h-fit bg-[#20252B] rounded-md border border-[#303840] p-1.5 select-none">
+    <div className="relative w-full h-full bg-[#20252B] rounded-md border border-[#303840] p-1 select-none flex items-center justify-center">
       <svg
         ref={svgRef}
-        viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+        viewBox={`0 0 ${boardWidth} ${BOARD_HEIGHT}`}
+        preserveAspectRatio="xMidYMid meet"
         shapeRendering="geometricPrecision"
         textRendering="geometricPrecision"
-        className="block"
-        style={{
-          width: `min(calc(100cqw - 14px), calc((100cqh - 14px) * ${BOARD_WIDTH} / ${BOARD_HEIGHT}))`,
-          height: `min(calc(100cqh - 14px), calc((100cqw - 14px) * ${BOARD_HEIGHT} / ${BOARD_WIDTH}))`,
-        }}
+        className="w-full h-full block"
         onMouseDown={handleSvgMouseDown}
         onMouseMove={handleSvgMouseMove}
         onMouseUp={handleSvgMouseUp}
@@ -1002,21 +1179,22 @@ export const TrainerBoardSVG: React.FC = () => {
         data-testid="trainer-board-svg"
       >
         {/* Main DT-1004 Chassis */}
-        <rect x={4} y={4} width={BOARD_WIDTH - 8} height={BOARD_HEIGHT - 8} rx={8} fill="#20252B" stroke="#47505A" strokeWidth={1.5} />
-        <rect x={16} y={16} width={BOARD_WIDTH - 32} height={BOARD_HEIGHT - 32} rx={5} fill="#303840" stroke="#47505A" strokeWidth={1} />
+        <rect x={4} y={4} width={boardWidth - 8} height={BOARD_HEIGHT - 8} rx={8} fill="#20252B" stroke="#47505A" strokeWidth={1.5} />
+        <rect x={16} y={16} width={boardWidth - 32} height={BOARD_HEIGHT - 32} rx={5} fill="#303840" stroke="#47505A" strokeWidth={1} />
 
         {/* Model Plate */}
-        <text x={32} y={36} fill="#F1F0EB" fontSize={12.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+        <text x={32} y={37} fill="#F1F0EB" fontSize={14.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
           LOGICBENCH DT-1004 DIGITAL TRAINER
         </text>
-        <text x={BOARD_WIDTH - 32} y={36} textAnchor="end" fill="#A5ACB2" fontSize={10} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
-          DRAG ACROSS WIRES TO MULTI-SELECT &amp; DELETE · DRAG IC TO DUSTBIN · CTRL+Z UNDO
+        <text x={boardWidth - 32} y={37} textAnchor="end" fill="#B5BDC4" fontSize={11.2} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
+          CLICK EMPTY SOCKET TO INSERT IC · DRAG ACROSS WIRES TO SELECT · DRAG IC TO DUSTBIN
         </text>
 
-        {/* ================= A. MAIN POWER SECTION (x=32, w=194) ================= */}
+        {/* ================= A. MAIN POWER SECTION ================= */}
         <g>
-          <rect x={32} y={46} width={194} height={174} rx={4} fill="#252B32" stroke="#47505A" strokeWidth={1} />
-          <text x={44} y={65} fill="#F1F0EB" fontSize={11} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+          <rect x={topRow.power.x} y={topRow.power.y} width={topRow.power.width} height={topRow.power.height} rx={4} fill="#252B32" stroke="#47505A" strokeWidth={1} />
+          <g transform={`translate(${topRow.power.offsetX}, 0)`}>
+          <text x={44} y={66} fill="#F1F0EB" fontSize={12.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
             POWER SUPPLY
           </text>
 
@@ -1037,40 +1215,42 @@ export const TrainerBoardSVG: React.FC = () => {
               rx={2}
               fill={circuit.powerOn ? '#D13B31' : '#47505A'}
             />
-            <text x={76} y={134} textAnchor="middle" fill="#F1F0EB" fontSize={10.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+            <text x={76} y={136} textAnchor="middle" fill="#F1F0EB" fontSize={12} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
               {circuit.powerOn ? 'PWR: ON' : 'PWR: OFF'}
             </text>
           </g>
 
           {/* Pilot Power LED */}
           <circle
-            cx={136}
+            cx={134}
             cy={99}
             r={9}
             fill={circuit.powerOn ? '#66A37D' : '#22282E'}
             stroke={circuit.powerOn ? '#95CBA8' : '#47505A'}
             strokeWidth={1.5}
           />
-          <text x={152} y={103} fill="#F1F0EB" fontSize={10.5} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
+          <text x={148} y={104} fill="#F1F0EB" fontSize={12} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
             +5V DC
           </text>
 
           {/* Integrated Socket Power Reference Note */}
-          <rect x={42} y={148} width={174} height={58} rx={3} fill="#1B2026" stroke="#39434D" strokeWidth={1} />
-          <circle cx={54} cy={164} r={5} fill="#D13B31" stroke="#E5E5E1" strokeWidth={1} />
-          <text x={65} y={168} fill="#F1F0EB" fontSize={9.2} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
+          <rect x={40} y={148} width={178} height={58} rx={3} fill="#1B2026" stroke="#39434D" strokeWidth={1} />
+          <circle cx={52} cy={165} r={5} fill="#D13B31" stroke="#E5E5E1" strokeWidth={1} />
+          <text x={62} y={169} fill="#F1F0EB" fontSize={10.4} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
             +5V: Top of each ZIF
           </text>
-          <circle cx={54} cy={188} r={5} fill="#181C20" stroke="#E5E5E1" strokeWidth={1} />
-          <text x={65} y={192} fill="#D6D5CE" fontSize={9.2} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
-            GND: Bottom of each ZIF
+          <circle cx={52} cy={189} r={5} fill="#181C20" stroke="#E5E5E1" strokeWidth={1} />
+          <text x={62} y={193} fill="#D6D5CE" fontSize={10.4} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
+            GND: Bot of each ZIF
           </text>
+          </g>
         </g>
 
-        {/* ================= D & E. CLOCK & PULSE GENERATORS (x=238, w=290) ================= */}
+        {/* ================= D & E. CLOCK & PULSE GENERATORS ================= */}
         <g>
-          <rect x={238} y={46} width={290} height={174} rx={4} fill="#252B32" stroke="#47505A" strokeWidth={1} />
-          <text x={250} y={65} fill="#F1F0EB" fontSize={11} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+          <rect x={topRow.clock.x} y={topRow.clock.y} width={topRow.clock.width} height={topRow.clock.height} rx={4} fill="#252B32" stroke="#47505A" strokeWidth={1} />
+          <g transform={`translate(${clkOx}, 0)`}>
+          <text x={250} y={66} fill="#F1F0EB" fontSize={12.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
             CLOCK &amp; PULSE GENERATOR
           </text>
 
@@ -1089,7 +1269,7 @@ export const TrainerBoardSVG: React.FC = () => {
                   x={bx}
                   y={74}
                   width={58}
-                  height={20}
+                  height={21}
                   rx={2.5}
                   fill={active ? '#456A83' : '#1B2026'}
                   stroke={active ? '#7EB0D1' : '#47505A'}
@@ -1097,10 +1277,10 @@ export const TrainerBoardSVG: React.FC = () => {
                 />
                 <text
                   x={bx + 29}
-                  y={87}
+                  y={88}
                   textAnchor="middle"
                   fill="#F1F0EB"
-                  fontSize={9}
+                  fontSize={10.4}
                   fontWeight={700}
                   fontFamily="IBM Plex Mono, monospace"
                 >
@@ -1123,9 +1303,9 @@ export const TrainerBoardSVG: React.FC = () => {
                 if (circuit.clock.level === 1) triggerManualClockPress(false);
               }}
             >
-              <rect x={250} y={102} width={108} height={32} rx={3} fill="#36404A" stroke="#747C82" strokeWidth={1.2} />
-              <circle cx={267} cy={118} r={6.5} fill={circuit.clock.level === 1 && circuit.powerOn ? '#DF5D55' : '#7B2B26'} />
-              <text x={312} y={121} textAnchor="middle" fill="#F1F0EB" fontSize={9.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+              <rect x={250} y={102} width={110} height={32} rx={3} fill="#36404A" stroke="#747C82" strokeWidth={1.2} />
+              <circle cx={266} cy={118} r={6.5} fill={circuit.clock.level === 1 && circuit.powerOn ? '#DF5D55' : '#7B2B26'} />
+              <text x={315} y={122} textAnchor="middle" fill="#F1F0EB" fontSize={10.8} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
                 HOLD PULSE
               </text>
             </g>
@@ -1136,8 +1316,8 @@ export const TrainerBoardSVG: React.FC = () => {
               onMouseDown={(e) => e.stopPropagation()}
               onClick={triggerSingleStepClock}
             >
-              <rect x={250} y={102} width={108} height={32} rx={3} fill="#36404A" stroke="#747C82" strokeWidth={1.2} />
-              <text x={304} y={121} textAnchor="middle" fill="#F1F0EB" fontSize={9.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+              <rect x={250} y={102} width={110} height={32} rx={3} fill="#36404A" stroke="#747C82" strokeWidth={1.2} />
+              <text x={305} y={122} textAnchor="middle" fill="#F1F0EB" fontSize={11} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
                 STEP ({circuit.clock.level}→{circuit.clock.level === 1 ? 0 : 1})
               </text>
             </g>
@@ -1151,14 +1331,14 @@ export const TrainerBoardSVG: React.FC = () => {
               <rect
                 x={250}
                 y={102}
-                width={108}
+                width={110}
                 height={32}
                 rx={3}
                 fill={circuit.clock.autoRunning ? '#587965' : '#36404A'}
                 stroke="#747C82"
                 strokeWidth={1.2}
               />
-              <text x={304} y={121} textAnchor="middle" fill="#F1F0EB" fontSize={9.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+              <text x={305} y={122} textAnchor="middle" fill="#F1F0EB" fontSize={11} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
                 {circuit.clock.autoRunning ? 'STOP AUTO' : 'START AUTO'}
               </text>
             </g>
@@ -1166,28 +1346,28 @@ export const TrainerBoardSVG: React.FC = () => {
 
           {/* Clock LED + Telemetry */}
           <circle
-            cx={378}
+            cx={377}
             cy={118}
             r={6.5}
             fill={circuit.powerOn && circuit.clock.level === 1 ? '#66A37D' : '#1E2329'}
             stroke="#5A636D"
             strokeWidth={1}
           />
-          <text x={392} y={114} fill="#F1F0EB" fontSize={9.5} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
+          <text x={390} y={114} fill="#F1F0EB" fontSize={11} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
             {circuit.clock.frequencyHz.toFixed(1)}Hz
           </text>
-          <text x={392} y={127} fill="#A5ACB2" fontSize={9} fontFamily="IBM Plex Mono, monospace">
+          <text x={390} y={128} fill="#B5BDC4" fontSize={10.2} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
             {circuit.clock.dutyCyclePercent}%
           </text>
 
-          <text x={468} y={92} textAnchor="middle" fill="#F1F0EB" fontSize={9.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">CLK</text>
-          <text x={506} y={92} textAnchor="middle" fill="#F1F0EB" fontSize={9.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">~CLK</text>
+          <text x={468} y={91} textAnchor="middle" fill="#F1F0EB" fontSize={11.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">CLK</text>
+          <SvgLogicText x={506} y={91} text="~CLK" textAnchor="middle" fill="#F1F0EB" fontSize={11.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace" />
 
           {/* Divider */}
           <line x1={250} y1={144} x2={516} y2={144} stroke="#3A424B" strokeWidth={1} />
 
           {/* Pulse Generator */}
-          <text x={250} y={162} fill="#D6D5CE" fontSize={9.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+          <text x={250} y={162} fill="#E4E3DC" fontSize={11} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
             AUX PULSE GEN
           </text>
           <g
@@ -1198,46 +1378,48 @@ export const TrainerBoardSVG: React.FC = () => {
             <rect
               x={250}
               y={170}
-              width={96}
+              width={102}
               height={30}
               rx={3}
               fill={circuit.pulse.running ? '#456A83' : '#1B2026'}
               stroke="#5A636D"
               strokeWidth={1}
             />
-            <text x={298} y={189} textAnchor="middle" fill="#F1F0EB" fontSize={9.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+            <text x={301} y={189} textAnchor="middle" fill="#F1F0EB" fontSize={10.6} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
               {circuit.pulse.running ? 'STOP PULSE' : 'START PULSE'}
             </text>
           </g>
           <circle
-            cx={364}
+            cx={368}
             cy={186}
             r={6.5}
             fill={circuit.powerOn && circuit.pulse.level === 1 ? '#66A37D' : '#1E2329'}
             stroke="#5A636D"
             strokeWidth={1}
           />
-          <text x={380} y={183} fill="#F1F0EB" fontSize={9.5} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
+          <text x={382} y={183} fill="#F1F0EB" fontSize={11} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
             {circuit.pulse.frequencyHz.toFixed(1)}Hz
           </text>
-          <text x={380} y={196} fill="#A5ACB2" fontSize={9} fontFamily="IBM Plex Mono, monospace">
+          <text x={382} y={197} fill="#B5BDC4" fontSize={10.2} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
             {circuit.pulse.dutyCyclePercent}%
           </text>
-          <text x={487} y={170} textAnchor="middle" fill="#F1F0EB" fontSize={9.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+          <text x={487} y={169} textAnchor="middle" fill="#F1F0EB" fontSize={11.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
             PULSE
           </text>
+          </g>
         </g>
 
-        {/* ================= F. SINGLE ONBOARD SEVEN-SEGMENT DISPLAY (LTS542) (x=540, w=216) ================= */}
+        {/* ================= F. SINGLE ONBOARD SEVEN-SEGMENT DISPLAY (LTS542) ================= */}
         <g>
-          <rect x={540} y={46} width={216} height={174} rx={4} fill="#252B32" stroke="#47505A" strokeWidth={1} />
-          <text x={552} y={65} fill="#F1F0EB" fontSize={11} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+          <rect x={topRow.display.x} y={topRow.display.y} width={topRow.display.width} height={topRow.display.height} rx={4} fill="#252B32" stroke="#47505A" strokeWidth={1} />
+          <g transform={`translate(${dispOx}, 0)`}>
+          <text x={551} y={65} fill="#F1F0EB" fontSize={12} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
             7-SEG DISPLAY (LTS542)
           </text>
 
           <SevenSegDigitSVG
             x={616}
-            y={68}
+            y={70}
             label="D1"
             segments={simulation.displays.DISP1.segments}
             powerOn={circuit.powerOn}
@@ -1248,10 +1430,10 @@ export const TrainerBoardSVG: React.FC = () => {
             <text
               key={seg}
               x={572 + i * 38}
-              y={184}
+              y={186}
               textAnchor="middle"
               fill="#F1F0EB"
-              fontSize={10.5}
+              fontSize={12}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
             >
@@ -1262,67 +1444,61 @@ export const TrainerBoardSVG: React.FC = () => {
             <text
               key={seg}
               x={591 + i * 38}
-              y={215}
+              y={216}
               textAnchor="middle"
               fill={seg === 'CA' ? '#FF857A' : '#F1F0EB'}
-              fontSize={10.5}
+              fontSize={12}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
             >
               {seg}
             </text>
           ))}
+          </g>
         </g>
 
-        {/* ================= C. EXPANDED & OPTIMIZED 16 DIGITAL OUTPUT LEDS (x=768, w=472) ================= */}
+        {/* ================= C. EXPANDED & OPTIMIZED 16 DIGITAL OUTPUT LEDS ================= */}
         <g>
-          <rect x={768} y={46} width={472} height={174} rx={4} fill="#252B32" stroke="#47505A" strokeWidth={1} />
-          <text x={782} y={65} fill="#F1F0EB" fontSize={11} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+          <rect x={topRow.leds.x} y={topRow.leds.y} width={topRow.leds.width} height={topRow.leds.height} rx={4} fill="#252B32" stroke="#47505A" strokeWidth={1} />
+          <text x={topRow.leds.x + 14} y={64} fill="#F1F0EB" fontSize={12.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
             DIGITAL OUTPUT INDICATORS (L0 – L15)
           </text>
 
-          {Array.from({ length: 16 }).map((_, i) => {
-            const row = Math.floor(i / 8);
-            const col = i % 8;
-            const x = 804 + col * 57;
-            const termY = row === 0 ? 112 : 192;
-            const ledY = row === 0 ? 84 : 164;
-            const lvl = simulation.ledStates[i] ?? 'Z';
-            const colors = ledFill(lvl, circuit.powerOn);
+          {(() => {
+            const ledLayout = topRow.leds;
+            return Array.from({ length: 16 }).map((_, i) => {
+              const row = Math.floor(i / 8);
+              const col = i % 8;
+              const x = ledLayout.colStartX + col * ledLayout.colStepX;
+              const ledY = row === 0 ? 81 : 156;
+              const lvl = simulation.ledStates[i] ?? 'Z';
+              const colors = ledFill(lvl, circuit.powerOn);
+              const connectedName = getConnectedPinDisplayName(`LED:${i}`, circuit.wires, circuit.placedICs);
 
-            return (
-              <g
-                key={i}
-                data-led-index={i}
-                data-led-state={circuit.powerOn ? String(lvl) : 'OFF'}
-              >
-                <circle cx={x} cy={ledY} r={10.5} fill="#181C20" stroke="#47505A" strokeWidth={1.1} />
-                <circle cx={x} cy={ledY} r={7.6} fill={colors.fill} stroke={colors.ring} strokeWidth={1.2} />
-                <text
-                  x={x}
-                  y={ledY + 3.4}
-                  textAnchor="middle"
-                  fill="#FFFFFF"
-                  fontSize={9}
-                  fontWeight={700}
-                  fontFamily="IBM Plex Mono, monospace"
+              return (
+                <g
+                  key={i}
+                  data-led-index={i}
+                  data-led-state={circuit.powerOn ? String(lvl) : 'OFF'}
+                  data-led-label={connectedName ?? `L${i}`}
                 >
-                  {circuit.powerOn ? String(lvl) : ''}
-                </text>
-                <text
-                  x={x}
-                  y={termY + 17}
-                  textAnchor="middle"
-                  fill="#F1F0EB"
-                  fontSize={10}
-                  fontWeight={700}
-                  fontFamily="IBM Plex Mono, monospace"
-                >
-                  L{i}
-                </text>
-              </g>
-            );
-          })}
+                  <circle cx={x} cy={ledY} r={10} fill="#181C20" stroke="#47505A" strokeWidth={1.1} />
+                  <circle cx={x} cy={ledY} r={7.3} fill={colors.fill} stroke={colors.ring} strokeWidth={1.2} />
+                  <text
+                    x={x}
+                    y={ledY + 3.8}
+                    textAnchor="middle"
+                    fill="#FFFFFF"
+                    fontSize={10.5}
+                    fontWeight={700}
+                    fontFamily="IBM Plex Mono, monospace"
+                  >
+                    {circuit.powerOn ? String(lvl) : ''}
+                  </text>
+                </g>
+              );
+            });
+          })()}
         </g>
 
         {/* ================= I. INTERACTIVE IC DUSTBIN DISPOSAL MODULE (x=1252, w=116) ================= */}
@@ -1338,21 +1514,21 @@ export const TrainerBoardSVG: React.FC = () => {
           onClick={handleDustbinClick}
         >
           <rect
-            x={DUSTBIN_LAYOUT.x}
-            y={DUSTBIN_LAYOUT.y}
-            width={DUSTBIN_LAYOUT.width}
-            height={DUSTBIN_LAYOUT.height}
+            x={topRow.dustbin.x}
+            y={topRow.dustbin.y}
+            width={topRow.dustbin.width}
+            height={topRow.dustbin.height}
             rx={4}
             fill={isBinOpen ? '#332424' : '#252B32'}
             stroke={isBinOpen ? '#DF5D55' : hoverDustbin ? '#8D959C' : '#47505A'}
             strokeWidth={isBinOpen ? 2 : 1.2}
           />
           <text
-            x={DUSTBIN_LAYOUT.centerX}
-            y={65}
+            x={topRow.dustbin.centerX}
+            y={66}
             textAnchor="middle"
             fill={isBinOpen ? '#FF857A' : '#F1F0EB'}
-            fontSize={10.5}
+            fontSize={12}
             fontWeight={700}
             fontFamily="IBM Plex Mono, monospace"
           >
@@ -1360,6 +1536,7 @@ export const TrainerBoardSVG: React.FC = () => {
           </text>
 
           {/* Animated Dustbin Vector Graphic */}
+          <g transform={`translate(${binOx}, 0)`}>
           <g
             style={{
               transformBox: 'fill-box',
@@ -1408,45 +1585,50 @@ export const TrainerBoardSVG: React.FC = () => {
               strokeLinejoin="round"
             />
           </g>
+          </g>
 
           <text
-            x={DUSTBIN_LAYOUT.centerX}
-            y={207}
+            x={topRow.dustbin.centerX}
+            y={209}
             textAnchor="middle"
-            fill={isBinOpen ? '#FF9A92' : '#A5ACB2'}
-            fontSize={8.8}
-            fontWeight={600}
+            fill={isBinOpen ? '#FF9A92' : '#B5BDC4'}
+            fontSize={isBinOpen ? 9.4 : 10.2}
+            fontWeight={700}
             fontFamily="IBM Plex Mono, monospace"
           >
             {isBinOpen ? 'RELEASE TO DELETE' : 'DRAG IC HERE'}
           </text>
         </g>
 
-        {/* ================= H. 5 ZIF IC SOCKETS (4 × 16-PIN + 1 × 24-PIN RAM) ================= */}
+        {/* ================= H. 5 ZIF IC SOCKETS (4 × 16-PIN + 1 × 24-PIN) ================= */}
         {ALL_ZIF_SOCKETS.map((sockId) => renderZifSocket(sockId))}
 
         {/* ================= B. 16 DIGITAL INPUT SWITCHES ================= */}
         <g>
-          <rect x={32} y={660} width={1336} height={168} rx={4} fill="#252B32" stroke="#47505A" strokeWidth={1} />
-          <text x={44} y={676} fill="#F1F0EB" fontSize={11} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
+          <rect x={32} y={660} width={boardWidth - 64} height={168} rx={4} fill="#252B32" stroke="#47505A" strokeWidth={1} />
+          <text x={44} y={677} fill="#F1F0EB" fontSize={12.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
             DIGITAL INPUT SWITCHES (SW0 – SW15)
           </text>
 
           {Array.from({ length: 16 }).map((_, i) => {
-            const x = 74 + i * 83.2;
+            const x = getSwitchX(i, boardWidth);
             const val = circuit.switches[i] ?? 0;
             const isHigh = val === 1;
+            const connectedName = getConnectedPinDisplayName(`SW:${i}`, circuit.wires, circuit.placedICs);
+            const displayLabel = connectedName ?? `SW${i}`;
+            const visibleLabelLen = stripTildeText(displayLabel).length;
+            const labelFontSize = visibleLabelLen >= 7 ? 10.2 : visibleLabelLen >= 5 ? 11.2 : 12;
 
             return (
-              <g key={i}>
+              <g key={i} data-switch-index={i} data-switch-label={displayLabel}>
                 {/* State indicator */}
                 <text
                   x={x}
-                  y={722}
+                  y={723}
                   textAnchor="middle"
-                  fill={isHigh && circuit.powerOn ? '#86C49D' : '#A5ACB2'}
-                  fontSize={10}
-                  fontWeight={600}
+                  fill={isHigh && circuit.powerOn ? '#86C49D' : '#B5BDC4'}
+                  fontSize={11.5}
+                  fontWeight={700}
                   fontFamily="IBM Plex Mono, monospace"
                 >
                   {isHigh ? '1 (HI)' : '0 (LO)'}
@@ -1455,17 +1637,17 @@ export const TrainerBoardSVG: React.FC = () => {
                 <g
                   role="switch"
                   aria-checked={isHigh}
-                  aria-label={`Input Switch SW${i}`}
+                  aria-label={connectedName ? `Input Switch SW${i} (${connectedName})` : `Input Switch SW${i}`}
                   className="cursor-pointer"
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={() => toggleSwitch(i)}
                 >
-                  <rect x={x - 14} y={730} width={28} height={54} rx={3} fill="#181C20" stroke="#5A636D" strokeWidth={1.2} />
-                  <circle cx={x} cy={757} r={7} fill="#47505A" />
+                  <rect x={x - 14} y={731} width={28} height={54} rx={3} fill="#181C20" stroke="#5A636D" strokeWidth={1.2} />
+                  <circle cx={x} cy={758} r={7} fill="#47505A" />
                   {/* Lever arm */}
                   <rect
                     x={x - 5}
-                    y={isHigh ? 734 : 756}
+                    y={isHigh ? 735 : 757}
                     width={10}
                     height={24}
                     rx={3}
@@ -1474,17 +1656,43 @@ export const TrainerBoardSVG: React.FC = () => {
                     strokeWidth={1}
                   />
                 </g>
-                <text
-                  x={x}
-                  y={806}
-                  textAnchor="middle"
-                  fill="#F1F0EB"
-                  fontSize={10}
-                  fontWeight={600}
-                  fontFamily="IBM Plex Mono, monospace"
-                >
-                  SW{i}
-                </text>
+                {/* Switch Pin Name Plate (replaces SWi with connected IC pin name when wired) */}
+                {connectedName ? (
+                  <g>
+                    <rect
+                      x={x - 33}
+                      y={793}
+                      width={66}
+                      height={22}
+                      rx={3}
+                      fill="#17212B"
+                      stroke="#5D92B8"
+                      strokeWidth={1.1}
+                    />
+                    <SvgLogicText
+                      x={x}
+                      y={808.5}
+                      text={displayLabel}
+                      textAnchor="middle"
+                      fill="#9CD0F5"
+                      fontSize={labelFontSize}
+                      fontWeight={700}
+                      fontFamily="IBM Plex Mono, monospace"
+                    />
+                  </g>
+                ) : (
+                  <text
+                    x={x}
+                    y={808}
+                    textAnchor="middle"
+                    fill="#F1F0EB"
+                    fontSize={12}
+                    fontWeight={700}
+                    fontFamily="IBM Plex Mono, monospace"
+                  >
+                    {displayLabel}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -1493,15 +1701,17 @@ export const TrainerBoardSVG: React.FC = () => {
         {/* ================= PATCH CORDS (BELOW SOCKET TARGETS) ================= */}
         <g pointerEvents={wiringFrom || isMarqueeDragging ? 'none' : 'auto'}>
           {circuit.wires.map((wire, idx) => {
-            const fromG = getTerminalGeometry(wire.from);
-            const toG = getTerminalGeometry(wire.to);
+            const fromG = getTerm(wire.from);
+            const toG = getTerm(wire.to);
             if (!fromG || !toG) return null;
             const { d } = computeWirePath(
               fromG,
               toG,
               wire.kind,
               idx,
-              wire.controlOffset
+              wire.controlOffset,
+              undefined,
+              boardWidth
             );
             const colors = WIRE_COLOR_HEX[wire.color];
             const isSelected = selectedWireIds.includes(wire.id) || selectedWireId === wire.id;
@@ -1594,8 +1804,8 @@ export const TrainerBoardSVG: React.FC = () => {
         {/* ================= PLUG BOOTS & SELECTED WIRE HANDLES ================= */}
         <g>
           {circuit.wires.map((wire, idx) => {
-            const fromG = getTerminalGeometry(wire.from);
-            const toG = getTerminalGeometry(wire.to);
+            const fromG = getTerm(wire.from);
+            const toG = getTerm(wire.to);
             if (!fromG || !toG) return null;
             const colors = WIRE_COLOR_HEX[wire.color];
             const isSelected = selectedWireIds.includes(wire.id) || selectedWireId === wire.id;
@@ -1604,7 +1814,9 @@ export const TrainerBoardSVG: React.FC = () => {
               toG,
               wire.kind,
               idx,
-              wire.controlOffset
+              wire.controlOffset,
+              undefined,
+              boardWidth
             );
 
             return (
@@ -1682,11 +1894,11 @@ export const TrainerBoardSVG: React.FC = () => {
 
           {/* Active rubber-band cord preview */}
           {wiringFrom && pointerSvg && (() => {
-            const fromG = getTerminalGeometry(wiringFrom);
+            const fromG = getTerm(wiringFrom);
             if (!fromG) return null;
-            const targetG = hoverTerminal ? getTerminalGeometry(hoverTerminal) : null;
+            const targetG = hoverTerminal ? getTerm(hoverTerminal) : null;
             const endPt = targetG ?? pointerSvg;
-            const { d } = computeWirePath(fromG, endPt, 'patch-cord', 0);
+            const { d } = computeWirePath(fromG, endPt, 'patch-cord', 0, undefined, undefined, boardWidth);
             const colors = WIRE_COLOR_HEX[selectedWireColor];
             return (
               <path
@@ -1699,6 +1911,50 @@ export const TrainerBoardSVG: React.FC = () => {
                 pointerEvents="none"
               />
             );
+          })()}
+        </g>
+
+        {/* ================= UNOBSTRUCTED OUTPUT LED PIN LABELS (ABOVE PIN HOLES & CORDS) ================= */}
+        <g pointerEvents="none">
+          {(() => {
+            const ledLayout = topRow.leds;
+            return Array.from({ length: 16 }).map((_, i) => {
+              const row = Math.floor(i / 8);
+              const col = i % 8;
+              const x = ledLayout.colStartX + col * ledLayout.colStepX;
+              const labelCenterY = row === 0 ? 102 : 177;
+              const connectedName = getConnectedPinDisplayName(`LED:${i}`, circuit.wires, circuit.placedICs);
+              const displayLabel = connectedName ?? `L${i}`;
+              const visibleLabelLen = stripTildeText(displayLabel).length;
+              const labelFontSize =
+                visibleLabelLen >= 7 ? 8.8 : visibleLabelLen >= 5 ? 9.8 : 11;
+              const plateW = connectedName ? Math.min(52, Math.max(34, visibleLabelLen * 7.2 + 12)) : 30;
+
+              return (
+                <g key={`led-lbl-${i}`} data-led-label-plate={i}>
+                  <rect
+                    x={x - plateW / 2}
+                    y={labelCenterY - 8.5}
+                    width={plateW}
+                    height={17}
+                    rx={2.5}
+                    fill={connectedName ? '#16241E' : '#1B2026'}
+                    stroke={connectedName ? '#6CA181' : '#3C4650'}
+                    strokeWidth={connectedName ? 1.1 : 0.8}
+                  />
+                  <SvgLogicText
+                    x={x}
+                    y={labelCenterY + 4.1}
+                    text={displayLabel}
+                    textAnchor="middle"
+                    fill={connectedName ? '#8CE0AC' : '#F1F0EB'}
+                    fontSize={labelFontSize}
+                    fontWeight={700}
+                    fontFamily="IBM Plex Mono, monospace"
+                  />
+                </g>
+              );
+            });
           })()}
         </g>
 
@@ -1732,21 +1988,21 @@ export const TrainerBoardSVG: React.FC = () => {
             }}
           >
             <rect
-              x={BOARD_WIDTH / 2 - 175}
+              x={boardWidth / 2 - 195}
               y={14}
-              width={350}
-              height={26}
+              width={390}
+              height={28}
               rx={4}
               fill="#B83A32"
               stroke="#F1F0EB"
               strokeWidth={1.3}
             />
             <text
-              x={BOARD_WIDTH / 2}
-              y={30.5}
+              x={boardWidth / 2}
+              y={32}
               textAnchor="middle"
               fill="#FFFFFF"
-              fontSize={10.5}
+              fontSize={11.5}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
             >
@@ -1773,7 +2029,7 @@ export const TrainerBoardSVG: React.FC = () => {
               : 0.96;
           const isAnimatedPhase = dragIC.phase !== 'dragging';
           const half = dragIC.pinCount / 2;
-          const stepY = dragIC.pinCount === 24 ? 24.8 : 36;
+          const stepY = dragIC.pinStepY;
           const hw = dragIC.chipW / 2;
           const hh = dragIC.chipH / 2;
 
@@ -1825,7 +2081,7 @@ export const TrainerBoardSVG: React.FC = () => {
                   textAnchor="middle"
                   dominantBaseline="middle"
                   fill="#FFFFFF"
-                  fontSize={12}
+                  fontSize={13.5}
                   fontWeight={700}
                   fontFamily="IBM Plex Mono, monospace"
                   transform="rotate(-90)"
@@ -1839,25 +2095,26 @@ export const TrainerBoardSVG: React.FC = () => {
 
         {/* Hover Terminal Tooltip */}
         {hoverTerminal && !dragIC && !isMarqueeDragging && (() => {
-          const g = getTerminalGeometry(hoverTerminal);
+          const g = getTerm(hoverTerminal);
           if (!g) return null;
           const text = getTerminalTooltip(hoverTerminal);
-          const boxW = Math.min(540, Math.max(160, text.length * 6.0 + 18));
-          const tx = Math.min(BOARD_WIDTH - boxW - 12, Math.max(12, g.x - boxW / 2));
-          const ty = g.y < 60 ? g.y + 18 : g.y - 30;
+          const visibleLen = stripTildeText(text).length;
+          const boxW = Math.min(580, Math.max(175, visibleLen * 7.1 + 24));
+          const tx = Math.min(boardWidth - boxW - 12, Math.max(12, g.x - boxW / 2));
+          const ty = g.y < 64 ? g.y + 18 : g.y - 34;
           return (
             <g pointerEvents="none">
-              <rect x={tx} y={ty} width={boxW} height={22} rx={3} fill="#20252B" stroke="#747C82" strokeWidth={1} />
-              <text
+              <rect x={tx} y={ty} width={boxW} height={26} rx={3.5} fill="#1A2026" stroke="#7EB0D1" strokeWidth={1.1} />
+              <SvgLogicText
                 x={tx + boxW / 2}
-                y={ty + 14}
+                y={ty + 17}
+                text={text}
                 textAnchor="middle"
                 fill="#F1F0EB"
-                fontSize={9.6}
+                fontSize={11.5}
+                fontWeight={600}
                 fontFamily="IBM Plex Mono, monospace"
-              >
-                {text}
-              </text>
+              />
             </g>
           );
         })()}

@@ -60,23 +60,16 @@ export function getICPinTerminalId(placedIC: PlacedIC, pinNumber: number): Termi
 
   if (placedIC.placement.kind === 'zif') {
     const sock = placedIC.placement.socketId;
-    if (sock === 'ZIF5') {
-      if (def.pinCount === 24) {
-        return `ZIF5:${pinNumber}`;
-      }
-      return null;
-    }
-    if (def.pinCount === 16) {
-      return `${sock}:${pinNumber}`;
-    }
-    if (def.pinCount === 14) {
-      // Top-aligned in 16-pin ZIF socket:
-      // IC pins 1..7 -> physical socket 1..7; IC pins 8..14 -> physical socket 10..16
-      // (And the UI shifts displayed pin numbers on physical 10..16 to 8..14!)
-      const socketPin = pinNumber <= 7 ? pinNumber : pinNumber + 2;
-      return `${sock}:${socketPin}`;
-    }
-    return null;
+    const maxPins = sock === 'ZIF5' ? 24 : 16;
+    if (def.pinCount > maxPins) return null;
+    // Top-aligned placement in ZIF socket:
+    // Left half IC pins 1..halfIC -> physical socket 1..halfIC
+    // Right half IC pins (halfIC+1)..pinCount -> physical socket (pinNumber + shift)
+    // (14p in 16p: shift=2; 16p in 24p: shift=8; 14p in 24p: shift=10; exact match: shift=0)
+    const halfIC = def.pinCount / 2;
+    const shift = maxPins - def.pinCount;
+    const socketPin = pinNumber <= halfIC ? pinNumber : pinNumber + shift;
+    return `${sock}:${socketPin}`;
   }
 
   // Legacy breadboard DIP placement across center gap (Pin 1 notch on left):
@@ -93,9 +86,10 @@ export function getICPinTerminalId(placedIC: PlacedIC, pinNumber: number): Termi
 
 /**
  * Computes the dynamically shifted pin number and IC pin metadata for any ZIF socket terminal.
- * When a 14-pin IC is placed in a 16-pin ZIF socket (ZIF1..ZIF4), numbering shifts from 16 to 14:
- * - Left rows 1..7 -> Pin 1..7, row 8 -> 'NC'
- * - Right rows 16..10 (top to bottom) -> Pin 14..8, row 9 (bottom) -> 'NC'
+ * Supports top-aligned placement of smaller DIP packages inside larger sockets:
+ * - 14-pin IC in 16-pin socket (ZIF1..ZIF4): pins 1..7 & 10..16 active, rows 8 & 9 -> 'NC'
+ * - 16-pin IC in 24-pin socket (ZIF5): pins 1..8 & 17..24 active, rows 9..16 -> 'NC'
+ * - 14-pin IC in 24-pin socket (ZIF5): pins 1..7 & 18..24 active, rows 8..17 -> 'NC'
  */
 export function getDisplayedZifPinInfo(
   socketId: 'ZIF1' | 'ZIF2' | 'ZIF3' | 'ZIF4' | 'ZIF5',
@@ -123,8 +117,11 @@ export function getDisplayedZifPinInfo(
     };
   }
 
-  if (def.pinCount === 14 && socketId !== 'ZIF5') {
-    if (physicalSocketPin === 8 || physicalSocketPin === 9) {
+  const maxPins = socketId === 'ZIF5' ? 24 : 16;
+  if (def.pinCount < maxPins) {
+    const halfIC = def.pinCount / 2;
+    const shift = maxPins - def.pinCount;
+    if (physicalSocketPin > halfIC && physicalSocketPin <= maxPins - halfIC) {
       return {
         displayedPin: 'NC',
         icPinNumber: null,
@@ -133,7 +130,7 @@ export function getDisplayedZifPinInfo(
         partNumber: occupant.partNumber,
       };
     }
-    const shiftedPin = physicalSocketPin <= 7 ? physicalSocketPin : physicalSocketPin - 2;
+    const shiftedPin = physicalSocketPin <= halfIC ? physicalSocketPin : physicalSocketPin - shift;
     const pinDef = def.pins.find((p) => p.pin === shiftedPin);
     return {
       displayedPin: shiftedPin,
@@ -480,4 +477,86 @@ export function getTerminalConnectionCallout(
     tooltipSummary: peers.map((p) => `${p.cls.categoryLabel}: ${p.ep.fullLabel}`).join(' | '),
   };
 }
+
+/**
+ * Formats a compact, human-readable connected pin name to replace default SWi / Li labels
+ * on the trainer board when a switch or output LED is wired to an IC pin (or other terminal).
+ * Examples: '1J', '1K', '1Q', '~1Q', 'A0', '~WR', 'I/O0', '1A,1B', or null if unconnected.
+ */
+export function getConnectedPinDisplayName(
+  terminalId: TerminalId,
+  wires: Wire[],
+  placedICs: PlacedIC[]
+): string | null {
+  const directWires = wires.filter((w) => w.from === terminalId || w.to === terminalId);
+  if (directWires.length === 0) return null;
+
+  const formatNames = (names: string[]): string => {
+    const unique = Array.from(new Set(names));
+    if (unique.length === 1) return unique[0];
+    const joined = unique.slice(0, 2).join(',');
+    if (unique.length === 2 && joined.length <= 7) {
+      return joined;
+    }
+    return `${unique[0]}+${unique.length - 1}`;
+  };
+
+  const extractZifPinName = (peerId: TerminalId): string | null => {
+    if (!peerId.startsWith('ZIF')) return null;
+    const [sock, pinStr] = peerId.split(':');
+    const physPin = Number(pinStr);
+    const info = getDisplayedZifPinInfo(
+      sock as 'ZIF1' | 'ZIF2' | 'ZIF3' | 'ZIF4' | 'ZIF5',
+      physPin,
+      placedICs
+    );
+    if (info.icPinName && info.displayedPin !== 'NC') {
+      return info.icPinName;
+    }
+    return null;
+  };
+
+  // 1. Prioritize IC pins directly wired to this switch or LED
+  const directPeers = directWires.map((w) => (w.from === terminalId ? w.to : w.from));
+  const directICNames = directPeers
+    .map(extractZifPinName)
+    .filter((name): name is string => Boolean(name));
+  if (directICNames.length > 0) {
+    return formatNames(directICNames);
+  }
+
+  // 2. Fallback: check transitive electrical net (e.g., switch -> bus -> IC pin)
+  const netlist = buildNetlist(wires);
+  const netId = netlist.getNetId(terminalId);
+  const netTerminals = netlist.nets.get(netId) ?? [];
+  const netICNames = netTerminals
+    .filter((t) => t !== terminalId)
+    .map(extractZifPinName)
+    .filter((name): name is string => Boolean(name));
+  if (netICNames.length > 0) {
+    return formatNames(netICNames);
+  }
+
+  // 3. Fallback when wired to an empty ZIF socket or non-IC trainer terminal
+  const fallbackLabels = directPeers.map((peerId) => {
+    if (peerId.startsWith('ZIF')) {
+      const [sock, pinStr] = peerId.split(':');
+      return `${sock.replace('ZIF', 'Z')}:P${pinStr}`;
+    }
+    if (peerId === 'CLK:OUT') return 'CLK';
+    if (peerId === 'CLK:OUT_N') return '~CLK';
+    if (peerId === 'PULSE:OUT') return 'PLS';
+    if (peerId.startsWith('PWR:+5V:')) return '+5V';
+    if (peerId.startsWith('PWR:GND:')) return 'GND';
+    if (peerId.startsWith('SW:')) return `SW${peerId.split(':')[1]}`;
+    if (peerId.startsWith('LED:')) return `L${peerId.split(':')[1]}`;
+    if (peerId.startsWith('DISP1:') || peerId.startsWith('DISP2:')) {
+      return `SEG:${peerId.split(':')[1]}`;
+    }
+    return peerId;
+  });
+
+  return fallbackLabels.length > 0 ? formatNames(fallbackLabels) : null;
+}
+
 
