@@ -508,9 +508,9 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
 
     const titleText = is24
       ? isShifted
-        ? `ZIF-5 (${occupantDef?.pinCount}P MODE)`
-        : 'ZIF-5 (24-PIN)'
-      : `ZIF-${layout.index + 1} (${isShifted ? '14P MODE' : '16-PIN'})`;
+        ? `SOC-5 (${occupantDef?.pinCount}P MODE)`
+        : 'SOC-5 (24-PIN)'
+      : `SOC-${layout.index + 1} (${isShifted ? '14P MODE' : '16-PIN'})`;
 
     const cradleCenterX = layout.bodyX + layout.bodyW / 2;
     const cradleCenterY = layout.cradleTopY + layout.cradleH / 2;
@@ -718,12 +718,12 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           );
         })}
 
-        {/* Creative Click-to-Insert IC Affordance inside Empty Sockets */}
+        {/* Precision Hardware Dropbay Click-to-Insert Affordance inside Empty Sockets */}
         {!occupant && !pendingInsertIC && (
           <g
             role="button"
             tabIndex={0}
-            aria-label={`Insert IC into ZIF-${layout.index + 1}`}
+            aria-label={`Insert IC into Soc-${layout.index + 1}`}
             data-testid={`empty-socket-insert-${socketId}`}
             className={wiringFrom ? '' : 'cursor-pointer'}
             onMouseEnter={() => {
@@ -754,100 +754,122 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
               rx={3.5}
               fill="transparent"
             />
-            {/* Dashed internal DIP alignment frame */}
+            {/* Subtle PCB Silkscreen Registration Guide Frame */}
             <rect
-              x={layout.bodyX + 14}
-              y={layout.cradleTopY + 18}
-              width={layout.bodyW - 28}
-              height={layout.cradleH - 34}
-              rx={3}
-              fill={isEmptyHover ? 'rgba(24, 34, 43, 0.42)' : 'rgba(20, 27, 34, 0.24)'}
-              stroke={isEmptyHover ? '#8CE0AC' : '#6A93AE'}
-              strokeWidth={1.1}
-              strokeDasharray="4 3"
+              x={layout.bodyX + 13}
+              y={layout.cradleTopY + 17}
+              width={layout.bodyW - 26}
+              height={layout.cradleH - 32}
+              rx={2.5}
+              fill={isEmptyHover ? 'rgba(20, 31, 40, 0.45)' : 'rgba(17, 23, 29, 0.22)'}
+              stroke={isEmptyHover ? '#8CE0AC' : '#5E85A0'}
+              strokeOpacity={isEmptyHover ? 0.9 : 0.55}
+              strokeWidth={1}
+              strokeDasharray="3 3"
               pointerEvents="none"
             />
-            {/* Tactile Centered Insert-IC Plate */}
-            <rect
-              x={layout.bodyX + 12}
-              y={cradleCenterY - 56}
-              width={layout.bodyW - 24}
-              height={112}
-              rx={4}
-              fill={isEmptyHover ? '#203240' : '#1B242D'}
-              stroke={isEmptyHover ? '#8CE0AC' : '#5D8AA8'}
-              strokeWidth={isEmptyHover ? 1.5 : 1.1}
-              pointerEvents="none"
-            />
-            {/* Miniature DIP Chip Symbol with Plus Sign */}
-            <g pointerEvents="none" transform={`translate(${cradleCenterX}, ${cradleCenterY - 26})`}>
-              {/* Left & right mini metallic DIP leads */}
-              {[-8, -2.5, 3, 8.5].map((ly, li) => (
+            {/* Corner Registration Brackets */}
+            {(() => {
+              const bx = layout.bodyX + 11;
+              const by = cradleCenterY - 58;
+              const bw = layout.bodyW - 22;
+              const bh = 116;
+              const cl = 8;
+              const bracketColor = isEmptyHover ? '#8CE0AC' : '#82B5D8';
+              return (
+                <g pointerEvents="none">
+                  {/* Main Machined Dropbay Card */}
+                  <rect
+                    x={bx}
+                    y={by}
+                    width={bw}
+                    height={bh}
+                    rx={4}
+                    fill={isEmptyHover ? '#1F3140' : '#18212A'}
+                    stroke={isEmptyHover ? '#8CE0AC' : '#4C728D'}
+                    strokeWidth={isEmptyHover ? 1.5 : 1.1}
+                  />
+                  {/* Subtle Top Accent Rail */}
+                  <rect
+                    x={bx + 1}
+                    y={by + 1}
+                    width={bw - 2}
+                    height={3.5}
+                    rx={1.5}
+                    fill={isEmptyHover ? '#6CA181' : '#4A708B'}
+                  />
+                  {/* Precision Corner L-Ticks */}
+                  <path
+                    d={`M ${bx - 2} ${by + cl} L ${bx - 2} ${by - 2} L ${bx + cl} ${by - 2}
+                        M ${bx + bw - cl} ${by - 2} L ${bx + bw + 2} ${by - 2} L ${bx + bw + 2} ${by + cl}
+                        M ${bx - 2} ${by + bh - cl} L ${bx - 2} ${by + bh + 2} L ${bx + cl} ${by + bh + 2}
+                        M ${bx + bw - cl} ${by + bh + 2} L ${bx + bw + 2} ${by + bh + 2} L ${bx + bw + 2} ${by + bh - cl}`}
+                    fill="none"
+                    stroke={bracketColor}
+                    strokeWidth={1.3}
+                    strokeLinecap="square"
+                  />
+                </g>
+              );
+            })()}
+            {/* Precision DIP Chip Emblem with Gold Pin-1 Dot & Plus */}
+            <g pointerEvents="none" transform={`translate(${cradleCenterX}, ${cradleCenterY - 22})`}>
+              {[-9, -3, 3, 9].map((ly, li) => (
                 <g key={li}>
-                  <rect x={-13} y={ly - 1} width={3.5} height={2} fill={isEmptyHover ? '#D9E4EC' : '#9EB3C2'} />
-                  <rect x={9.5} y={ly - 1} width={3.5} height={2} fill={isEmptyHover ? '#D9E4EC' : '#9EB3C2'} />
+                  <rect x={-16} y={ly - 1.1} width={4.5} height={2.2} rx={0.4} fill={isEmptyHover ? '#E2ECF2' : '#9DB2C1'} />
+                  <rect x={11.5} y={ly - 1.1} width={4.5} height={2.2} rx={0.4} fill={isEmptyHover ? '#E2ECF2' : '#9DB2C1'} />
                 </g>
               ))}
               <rect
-                x={-9.5}
-                y={-13}
-                width={19}
-                height={26}
-                rx={2}
-                fill={isEmptyHover ? '#294254' : '#23313D'}
-                stroke={isEmptyHover ? '#8CE0AC' : '#7EB0D1'}
-                strokeWidth={1.1}
+                x={-11.5}
+                y={-15}
+                width={23}
+                height={30}
+                rx={2.5}
+                fill={isEmptyHover ? '#263E50' : '#1E2A35'}
+                stroke={isEmptyHover ? '#8CE0AC' : '#7BAFD2'}
+                strokeWidth={1.2}
               />
-              <path d="M -3 -13 A 3 3 0 0 0 3 -13" fill="#1B242D" />
-              {/* Crisp Plus Glyph inside Chip */}
-              <line x1={-4.5} y1={1} x2={4.5} y2={1} stroke={isEmptyHover ? '#8CE0AC' : '#F1F0EB'} strokeWidth={1.8} strokeLinecap="round" />
-              <line x1={0} y1={-3.5} x2={0} y2={5.5} stroke={isEmptyHover ? '#8CE0AC' : '#F1F0EB'} strokeWidth={1.8} strokeLinecap="round" />
+              <path d="M -3.5 -15 A 3.5 3.5 0 0 0 3.5 -15" fill="#18212A" />
+              <circle cx={-7} cy={-10} r={1.4} fill="#D4AF6A" />
+              <line x1={-4.5} y1={1.5} x2={4.5} y2={1.5} stroke={isEmptyHover ? '#8CE0AC' : '#F1F0EB'} strokeWidth={1.9} strokeLinecap="round" />
+              <line x1={0} y1={-3} x2={0} y2={6} stroke={isEmptyHover ? '#8CE0AC' : '#F1F0EB'} strokeWidth={1.9} strokeLinecap="round" />
             </g>
-            {/* Action Label */}
-            <text
-              x={cradleCenterX}
-              y={cradleCenterY + 12}
-              textAnchor="middle"
-              fill={isEmptyHover ? '#FFFFFF' : '#E8EBF0'}
-              fontSize={10.2}
-              fontWeight={700}
-              fontFamily="IBM Plex Mono, monospace"
-              pointerEvents="none"
-            >
-              INSERT
-            </text>
-            <text
-              x={cradleCenterX}
-              y={cradleCenterY + 26}
-              textAnchor="middle"
-              fill={isEmptyHover ? '#8CE0AC' : '#9CD0F5'}
-              fontSize={11}
-              fontWeight={700}
-              fontFamily="IBM Plex Mono, monospace"
-              pointerEvents="none"
-            >
-              IC
-            </text>
-            <line
-              x1={layout.bodyX + 18}
-              y1={cradleCenterY + 34}
-              x2={layout.bodyX + layout.bodyW - 18}
-              y2={cradleCenterY + 34}
-              stroke={isEmptyHover ? '#4B748F' : '#354858'}
+            {/* Action Pill Plate */}
+            <rect
+              x={layout.bodyX + 16}
+              y={cradleCenterY + 6}
+              width={layout.bodyW - 32}
+              height={22}
+              rx={3}
+              fill={isEmptyHover ? '#587965' : '#2A3B49'}
+              stroke={isEmptyHover ? '#8CE0AC' : '#537A96'}
               strokeWidth={1}
               pointerEvents="none"
             />
             <text
               x={cradleCenterX}
-              y={cradleCenterY + 47}
+              y={cradleCenterY + 20.5}
               textAnchor="middle"
-              fill={isEmptyHover ? '#D6E8F5' : '#9BA9B5'}
-              fontSize={9}
+              fill="#FFFFFF"
+              fontSize={9.4}
+              fontWeight={700}
+              fontFamily="IBM Plex Mono, monospace"
+              pointerEvents="none"
+            >
+              + INSERT
+            </text>
+            <text
+              x={cradleCenterX}
+              y={cradleCenterY + 42}
+              textAnchor="middle"
+              fill={isEmptyHover ? '#D8F3E2' : '#9AB0C0'}
+              fontSize={8.8}
               fontWeight={600}
               fontFamily="IBM Plex Mono, monospace"
               pointerEvents="none"
             >
-              {is24 ? '14–24P' : '14/16P'}
+              {is24 ? 'SOC-5 · 24P' : `SOC-${layout.index + 1} · 16P`}
             </text>
           </g>
         )}
@@ -1237,11 +1259,11 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           <rect x={40} y={148} width={178} height={58} rx={3} fill="#1B2026" stroke="#39434D" strokeWidth={1} />
           <circle cx={52} cy={165} r={5} fill="#D13B31" stroke="#E5E5E1" strokeWidth={1} />
           <text x={62} y={169} fill="#F1F0EB" fontSize={10.4} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
-            +5V: Top of each ZIF
+            +5V: Top of each Soc
           </text>
           <circle cx={52} cy={189} r={5} fill="#181C20" stroke="#E5E5E1" strokeWidth={1} />
           <text x={62} y={193} fill="#D6D5CE" fontSize={10.4} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
-            GND: Bot of each ZIF
+            GND: Bot of each Soc
           </text>
           </g>
         </g>

@@ -900,7 +900,7 @@ export const IC_DEFINITIONS: ICDefinition[] = [
     propagationDelayNs: 120,
     supplyVoltage: '5.0 V ± 0.5 V',
     description: '2048 × 8-bit CMOS static RAM with 11-bit address bus (A0..A10), 8 bidirectional data lines (D0..D7), and active-low ~CE (Pin 18), ~RD (Pin 20), ~WR (Pin 21).',
-    datasheetSummary: 'HM6116P / 6116 24-pin 600mil DIP. Dedicated to 24-pin ZIF-5 RAM socket. Active-low controls: ~CE (Pin 18, Chip Enable), ~RD (Pin 20, Read Enable), ~WR (Pin 21, Write Enable).',
+    datasheetSummary: 'HM6116P / 6116 24-pin 600mil DIP. Dedicated to 24-pin Soc-5 RAM socket. Active-low controls: ~CE (Pin 18, Chip Enable), ~RD (Pin 20, Read Enable), ~WR (Pin 21, Write Enable).',
     triggerType: 'level-async',
     pinoutVerified: true,
     pins: [

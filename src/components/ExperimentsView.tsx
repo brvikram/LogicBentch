@@ -479,20 +479,20 @@ export const ExperimentsView: React.FC = () => {
             <div className="bg-white border border-[#C9C9C3] rounded-md p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-[#20252B]">
-                  Switches, Clock &amp; Output LEDs
+                  Inputs, Clock &amp; Outputs
                 </h2>
-                <span className="text-[10px] font-mono text-[#6B727A]">Matched to board labels</span>
+                <span className="text-[10px] font-mono text-[#6B727A]">Pin names on trainer</span>
               </div>
               <div className="space-y-1.5">
                 {part.controlKey.map((item, idx) => {
                   const roleTag =
                     item.role === 'output'
-                      ? 'LED'
+                      ? 'Output'
                       : item.role === 'display'
                       ? '7-Seg'
                       : item.role === 'clock'
                       ? 'Clock'
-                      : 'Switch';
+                      : 'Input';
                   return (
                     <div
                       key={idx}
@@ -655,7 +655,7 @@ export const ExperimentsView: React.FC = () => {
                   {!hasTestableRows && (
                     <div className="px-4 py-2 bg-[#F8F7F4] border-b border-[#E5E5E1] flex flex-wrap items-center justify-between gap-2 text-xs text-[#303840]">
                       <span className="font-mono">
-                        Live Trainer LEDs (L3..L0):{' '}
+                        Live Outputs (Q3..Q0):{' '}
                         <strong>
                           {[3, 2, 1, 0].map((idx) => simulation.ledStates[idx] ?? 'Z').join(' ')}
                         </strong>
@@ -846,8 +846,8 @@ export const ExperimentsView: React.FC = () => {
             {showWiring && (
               <div className="p-3 space-y-2 border-t border-[#C9C9C3]">
                 <p className="text-[11px] text-[#555C62]">
-                  DT-1004 ZIF sockets supply +5V and GND automatically when power is ON — you only
-                  need to connect the signal wires below.
+                  DT-1004 sockets supply +5V and GND automatically when power is ON — only connect
+                  the signal wires below.
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -891,7 +891,7 @@ export const ExperimentsView: React.FC = () => {
               onChange={(e) =>
                 updateExperimentNotes(part.id, e.target.value, savedNote.finalResult)
               }
-              placeholder="Write down what you observed on the LEDs or 7-segment display..."
+              placeholder="Write down your observed outputs..."
               className="w-full px-3 py-2 text-xs bg-[#F1F0EB] border border-[#B8B8B1] rounded focus:outline-none focus:border-[#456A83]"
             />
           </div>

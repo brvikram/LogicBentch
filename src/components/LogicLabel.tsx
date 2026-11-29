@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 
 export interface OverlineSegment {
   text: string;
@@ -124,7 +124,7 @@ export const LogicText: React.FC<LogicTextProps> = ({ text, className }) => {
 };
 
 function estimateCharWidth(ch: string, fontSize: number, isMono: boolean): number {
-  if (isMono) return fontSize * 0.602;
+  if (isMono) return fontSize * 0.595;
   if (ch === ' ') return fontSize * 0.25;
   if ('.,;:!|\'iIl1()[]'.includes(ch)) return fontSize * 0.28;
   if ('-rtfj'.includes(ch)) return fontSize * 0.36;
@@ -158,10 +158,16 @@ export interface SvgLogicTextProps {
   paintOrder?: string;
 }
 
+interface BarRect {
+  x1: number;
+  x2: number;
+}
+
 /**
  * Renders SVG text with razor-sharp SVG `<line>` overline bars directly above
- * every active-low / inverted token, eliminating `~` while never misaligning
- * across fonts or zoom levels.
+ * every active-low / inverted token, using exact browser SVG glyph metrics
+ * (`getExtentOfChar`) so bars align pixel-accurately with zero overhang across
+ * all fonts, weights, and zoom levels.
  */
 export const SvgLogicText: React.FC<SvgLogicTextProps> = ({
   x,
@@ -181,6 +187,87 @@ export const SvgLogicText: React.FC<SvgLogicTextProps> = ({
   const segments = parseOverlineSegments(text);
   const plainText = segments.map((s) => s.text).join('');
   const hasOverline = segments.some((s) => s.overline);
+
+  const textRef = useRef<SVGTextElement | null>(null);
+  const [measuredBars, setMeasuredBars] = useState<BarRect[] | null>(null);
+
+  const isMono = fontFamily.toLowerCase().includes('mono');
+  const isMiddle = dominantBaseline === 'middle' || dominantBaseline === 'central';
+  const barY = isMiddle ? y - fontSize * 0.47 : y - fontSize * 0.81;
+  const barStrokeW = Math.max(1.0, Math.min(1.8, fontSize * 0.11));
+  const sideInset = Math.max(0.35, fontSize * 0.055);
+
+  // Measure actual rendered glyph bounds in the browser for exact horizontal overline alignment
+  useLayoutEffect(() => {
+    if (!hasOverline) {
+      setMeasuredBars(null);
+      return;
+    }
+    const el = textRef.current;
+    if (!el || typeof el.getExtentOfChar !== 'function') return;
+
+    const computeBars = () => {
+      try {
+        const charCount = el.getNumberOfChars();
+        if (charCount < plainText.length) return;
+        const nextBars: BarRect[] = [];
+        let charCursor = 0;
+        for (const seg of segments) {
+          const segLen = seg.text.length;
+          if (seg.overline && segLen > 0) {
+            const firstIdx = charCursor;
+            const lastIdx = charCursor + segLen - 1;
+            const firstBox = el.getExtentOfChar(firstIdx);
+            const lastBox = el.getExtentOfChar(lastIdx);
+            if (
+              Number.isFinite(firstBox.x) &&
+              Number.isFinite(lastBox.x) &&
+              lastBox.width > 0
+            ) {
+              const rawX1 = firstBox.x + sideInset;
+              const rawX2 = lastBox.x + lastBox.width - sideInset;
+              nextBars.push({
+                x1: rawX1,
+                x2: Math.max(rawX1 + 2.5, rawX2),
+              });
+            }
+          }
+          charCursor += segLen;
+        }
+        if (nextBars.length > 0) {
+          setMeasuredBars((prev) => {
+            if (
+              prev &&
+              prev.length === nextBars.length &&
+              prev.every(
+                (b, idx) =>
+                  Math.abs(b.x1 - nextBars[idx].x1) < 0.15 &&
+                  Math.abs(b.x2 - nextBars[idx].x2) < 0.15
+              )
+            ) {
+              return prev;
+            }
+            return nextBars;
+          });
+        }
+      } catch {
+        // Fallback to deterministic estimate if element is detached
+      }
+    };
+
+    computeBars();
+
+    // Re-measure once webfonts finish loading (e.g. IBM Plex Mono swap)
+    let cancelled = false;
+    if (typeof document !== 'undefined' && 'fonts' in document && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) computeBars();
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [hasOverline, plainText, text, x, y, fontSize, fontWeight, fontFamily, textAnchor, sideInset]);
 
   if (!hasOverline) {
     return (
@@ -203,36 +290,37 @@ export const SvgLogicText: React.FC<SvgLogicTextProps> = ({
     );
   }
 
-  const isMono = fontFamily.toLowerCase().includes('mono');
-  const totalWidth = measureStringWidth(plainText, fontSize, isMono);
-  const startX =
-    textAnchor === 'end'
-      ? x - totalWidth
-      : textAnchor === 'middle'
-      ? x - totalWidth / 2
-      : x;
+  // Deterministic estimate used only on first frame before useLayoutEffect runs
+  const fallbackBars: BarRect[] = (() => {
+    const totalWidth = measureStringWidth(plainText, fontSize, isMono);
+    const startX =
+      textAnchor === 'end'
+        ? x - totalWidth
+        : textAnchor === 'middle'
+        ? x - totalWidth / 2
+        : x;
 
-  const isMiddle = dominantBaseline === 'middle' || dominantBaseline === 'central';
-  const barY = isMiddle ? y - fontSize * 0.48 : y - fontSize * 0.82;
-  const barStrokeW = Math.max(1.05, Math.min(1.85, fontSize * 0.115));
-  const pad = Math.min(0.6, fontSize * 0.04);
-
-  const bars: Array<{ x1: number; x2: number }> = [];
-  let cursor = startX;
-  for (const seg of segments) {
-    const segW = measureStringWidth(seg.text, fontSize, isMono);
-    if (seg.overline && segW > 0) {
-      bars.push({
-        x1: cursor + pad,
-        x2: Math.max(cursor + pad + 2, cursor + segW - pad),
-      });
+    const list: BarRect[] = [];
+    let cursor = startX;
+    for (const seg of segments) {
+      const segW = measureStringWidth(seg.text, fontSize, isMono);
+      if (seg.overline && segW > 0) {
+        list.push({
+          x1: cursor + sideInset,
+          x2: Math.max(cursor + sideInset + 2.5, cursor + segW - sideInset),
+        });
+      }
+      cursor += segW;
     }
-    cursor += segW;
-  }
+    return list;
+  })();
+
+  const bars = measuredBars ?? fallbackBars;
 
   return (
     <g pointerEvents={pointerEvents}>
       <text
+        ref={textRef}
         x={x}
         y={y}
         textAnchor={textAnchor}
@@ -256,7 +344,7 @@ export const SvgLogicText: React.FC<SvgLogicTextProps> = ({
           y2={barY}
           stroke={fill}
           strokeWidth={barStrokeW}
-          strokeLinecap="square"
+          strokeLinecap="butt"
         />
       ))}
     </g>

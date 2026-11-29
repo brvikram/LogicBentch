@@ -456,7 +456,7 @@ export function canInsertIntoZif(
     }
     return {
       ok: false,
-      reason: `${ic.partNumber} (${ic.packageType}, ${ic.pinCount} pins) is not supported in ZIF-5.`,
+      reason: `${ic.partNumber} (${ic.packageType}, ${ic.pinCount} pins) is not supported in Soc-5.`,
     };
   }
 
@@ -465,7 +465,7 @@ export function canInsertIntoZif(
   }
   return {
     ok: false,
-    reason: `${ic.partNumber} (${ic.packageType}, ${ic.pinCount} pins) exceeds the 16-pin ZIF socket capacity. Insert it into ZIF-5 (24-Pin Socket).`,
+    reason: `${ic.partNumber} (${ic.packageType}, ${ic.pinCount} pins) exceeds the 16-pin socket capacity. Insert it into Soc-5 (24-Pin Socket).`,
   };
 }
 

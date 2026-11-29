@@ -65,7 +65,7 @@ export const DashboardView: React.FC = () => {
             </h1>
             <p className="text-sm sm:text-[15px] text-[#C5CCD4] leading-relaxed max-w-xl">
               Build and verify real digital electronics circuits manually. Insert TTL, CMOS, and
-              static RAM packages into the five ZIF sockets, route physical patch cords, apply
+              static RAM packages into the five IC sockets, route physical patch cords, apply
               clock transitions, and observe authentic IC-level behavior.
             </p>
             <div className="pt-1 flex flex-wrap items-center gap-3">
@@ -116,9 +116,9 @@ export const DashboardView: React.FC = () => {
               </div>
 
               <div className="bg-[#20272F] border border-[#36404B] rounded-md p-4">
-                <div className="text-xs text-[#A3ADB8]">ZIF IC Sockets</div>
+                <div className="text-xs text-[#A3ADB8]">IC Sockets</div>
                 <div className="mt-1.5 text-2xl font-mono font-bold text-white tracking-tight">
-                  5 ZIF
+                  5 Soc
                 </div>
                 <div className="mt-1.5 text-xs text-[#8D97A3]">4×16-pin + 1×24-pin RAM</div>
               </div>
@@ -181,7 +181,7 @@ export const DashboardView: React.FC = () => {
               Active Session Tip
             </div>
             <p className="text-xs text-[#555C64] leading-relaxed">
-              Click any empty ZIF socket directly on the DT-1004 trainer board to browse and drop in an
+              Click any empty socket directly on the DT-1004 trainer board to browse and drop in an
               IC. Use <span className="font-mono font-semibold text-[#1A1E24]">Save Project</span> in the
               top bar anytime to download your circuit locally as a JSON file.
             </p>

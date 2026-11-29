@@ -153,21 +153,22 @@ function scoreICForQuery(ic: ICDefinition, rawQuery: string, matchedCategories: 
 function formatTerminalDisplay(terminalId: string, placedICs: PlacedIC[]): string {
   if (terminalId.startsWith('PWR:+5V:')) {
     const idx = Number(terminalId.split(':')[2]);
-    return `ZIF-${idx + 1}:+5V`;
+    return `Soc-${idx + 1}:+5V`;
   }
   if (terminalId.startsWith('PWR:GND:')) {
     const idx = Number(terminalId.split(':')[2]);
-    return `ZIF-${idx + 1}:GND`;
+    return `Soc-${idx + 1}:GND`;
   }
   if (terminalId.startsWith('ZIF')) {
     const [sock, pinStr] = terminalId.split(':');
     const physPin = Number(pinStr);
+    const prettySock = sock.replace('ZIF', 'Soc-');
     const info = getDisplayedZifPinInfo(sock as ZIFSocketId, physPin, placedICs);
     if (info.icPinName) {
       const dirTag = formatDirectionTag(info.icPinDirection);
-      return `${sock}:Pin ${info.displayedPin} (${info.icPinName} · ${dirTag})`;
+      return `${prettySock}:Pin ${info.displayedPin} (${info.icPinName} · ${dirTag})`;
     }
-    return `${sock}:Pin ${info.displayedPin}`;
+    return `${prettySock}:Pin ${info.displayedPin}`;
   }
   return terminalId;
 }
@@ -564,7 +565,7 @@ export const TrainerWorkspace: React.FC = () => {
         data-testid={`socket-picker-card-${ic.partNumber}`}
         onClick={() => setSocketPickerSelectedPart(ic.partNumber)}
         onDoubleClick={() => handleConfirmSocketInsert(ic.partNumber)}
-        title={!compat.ok ? `${ic.partNumber} requires 24-pin ZIF-5 socket` : `${ic.partNumber} — ${ic.name}`}
+        title={!compat.ok ? `${ic.partNumber} requires 24-pin Soc-5 socket` : `${ic.partNumber} — ${ic.name}`}
         className={`flex items-center gap-2.5 px-3 py-2 rounded-md border text-left transition-all ${
           !compat.ok
             ? 'bg-[#ECEBE6]/60 border-[#D8D7D1] opacity-45 cursor-not-allowed'
@@ -588,7 +589,7 @@ export const TrainerWorkspace: React.FC = () => {
                   : 'bg-[#E5E5E1] text-[#555C62]'
               }`}
             >
-              {!compat.ok ? 'ZIF-5 only' : `${ic.pinCount}P`}
+              {!compat.ok ? 'Soc-5 only' : `${ic.pinCount}P`}
             </span>
           </div>
           <div className="text-[11px] text-[#555C62] truncate mt-0.5" title={ic.name}>
@@ -695,7 +696,7 @@ export const TrainerWorkspace: React.FC = () => {
                           Essential Basic Logic Gates (Default)
                         </span>
                         <span className="text-[10px] font-mono text-[#555C62]">
-                          Click any IC card to select, then click +Z1..Z5
+                          Click any IC card to select, then click +Soc1..Soc5
                         </span>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
@@ -748,24 +749,24 @@ export const TrainerWorkspace: React.FC = () => {
               key={sockId}
               type="button"
               disabled={!quickCompat16.ok}
-              title={`Insert IC ${quickICPart} into ZIF-${idx + 1}`}
-              aria-label={`Insert ${quickICPart} into ZIF-${idx + 1}`}
+              title={`Insert IC ${quickICPart} into Soc-${idx + 1}`}
+              aria-label={`Insert ${quickICPart} into Soc-${idx + 1}`}
               onClick={() => insertIC(quickICPart, { kind: 'zif', socketId: sockId })}
-              className="px-2 py-1 text-[11px] font-medium bg-[#303840] text-[#F1F0EB] rounded hover:bg-[#414B56] disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-2 py-1 text-[11px] font-mono font-semibold bg-[#303840] text-[#F1F0EB] rounded hover:bg-[#414B56] disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
             >
-              +Z{idx + 1}
+              +Soc{idx + 1}
             </button>
           ))}
 
           <button
             type="button"
             disabled={!quickCompat24.ok}
-            title={`Insert IC ${quickICPart} into ZIF-5 (14/16/24-pin)`}
-            aria-label={`Insert ${quickICPart} into ZIF-5`}
+            title={`Insert IC ${quickICPart} into Soc-5 (14/16/24-pin)`}
+            aria-label={`Insert ${quickICPart} into Soc-5`}
             onClick={() => insertIC(quickICPart, { kind: 'zif', socketId: 'ZIF5' })}
-            className="px-2 py-1 text-[11px] font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-2 py-1 text-[11px] font-mono font-semibold bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
           >
-            +Z5
+            +Soc5
           </button>
         </div>
 
@@ -1072,7 +1073,7 @@ export const TrainerWorkspace: React.FC = () => {
                   {circuit.placedICs.length === 0 ? (
                     <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded p-4 text-center text-xs text-[#747C82]">
                       No ICs installed. Click any empty socket on the trainer board to pick an IC, or use
-                      the toolbar above (+Z1..+Z4 for 14/16-pin, +Z5 for 14/16/24-pin).
+                      the toolbar above (+Soc1..+Soc4 for 14/16-pin, +Soc5 for 14/16/24-pin).
                     </div>
                   ) : (
                     <>
@@ -1081,7 +1082,7 @@ export const TrainerWorkspace: React.FC = () => {
                           const rt = simulation.icStates[ic.instanceId];
                           const loc =
                             ic.placement.kind === 'zif'
-                              ? ic.placement.socketId
+                              ? ic.placement.socketId.replace('ZIF', 'Soc-')
                               : `Col ${ic.placement.startCol}`;
                           const active = inspectedIC?.instanceId === ic.instanceId;
                           return (
@@ -1427,7 +1428,7 @@ export const TrainerWorkspace: React.FC = () => {
             <div className="p-4 space-y-3 text-xs text-[#303840]">
               <p className="leading-relaxed">
                 Are you sure you want to reset the <strong>DT-1004 Digital Trainer Kit</strong>? This
-                action will clear all inserted ICs from sockets <strong>ZIF-1..ZIF-5</strong>,
+                action will clear all inserted ICs from sockets <strong>Soc-1..Soc-5</strong>,
                 disconnect all patch cords, and return all input switches and clock generators to
                 their default laboratory state.
               </p>
@@ -1489,7 +1490,7 @@ export const TrainerWorkspace: React.FC = () => {
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Cpu className="w-4 h-4 text-[#86C49D] shrink-0" />
                   <h2 id="socket-ic-picker-title" className="text-sm font-semibold font-mono truncate">
-                    INSERT IC INTO ZIF-{socketNum} ({is24Pin ? '14/16/24-PIN' : '14/16-PIN'})
+                    INSERT IC INTO SOC-{socketNum} ({is24Pin ? '14/16/24-PIN' : '14/16-PIN'})
                   </h2>
                 </div>
                 <button
@@ -1644,7 +1645,7 @@ export const TrainerWorkspace: React.FC = () => {
                     className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Cpu className="w-3.5 h-3.5" />
-                    Insert {socketPickerSelectedPart} into ZIF-{socketNum}
+                    Insert {socketPickerSelectedPart} into Soc-{socketNum}
                   </button>
                 </div>
               </div>

@@ -558,7 +558,7 @@ export class DigitalSimulationEngine {
           severity: 'info',
           code: 'UNCONNECTED_IC',
           title: `${placed.partNumber}: No Signal Connections`,
-          detail: `${placed.partNumber} is powered by its ZIF socket but has no input or output signal wires connected.`,
+          detail: `${placed.partNumber} is powered by its IC socket but has no input or output signal wires connected.`,
           targetId: placed.instanceId,
         });
       } else if (circuit.powerOn && rt.powered && floatingInputNames.length > 0) {

@@ -292,12 +292,13 @@ export function describeTerminalEndpoint(
       physPin,
       placedICs
     );
-    const shortSock = sock.replace('ZIF', 'Z');
+    const shortSock = sock.replace('ZIF', 'Soc');
+    const prettySock = sock.replace('ZIF', 'Soc-');
     const dirTag = formatDirectionTag(info.icPinDirection);
     if (info.icPinName && info.displayedPin !== 'NC') {
       return {
         shortLabel: `${shortSock}:${info.icPinName}(${dirTag})`,
-        fullLabel: `${sock}:Pin ${info.displayedPin} [${info.icPinName} ${dirTag}]`,
+        fullLabel: `${prettySock}:Pin ${info.displayedPin} [${info.icPinName} ${dirTag}]`,
         directionTag: dirTag,
         socketId: sock,
         icPinName: info.icPinName,
@@ -305,7 +306,7 @@ export function describeTerminalEndpoint(
     }
     return {
       shortLabel: `${shortSock}:P${info.displayedPin}`,
-      fullLabel: `${sock}:Pin ${info.displayedPin}`,
+      fullLabel: `${prettySock}:Pin ${info.displayedPin}`,
       directionTag: dirTag,
       socketId: sock,
       icPinName: null,
@@ -541,7 +542,7 @@ export function getConnectedPinDisplayName(
   const fallbackLabels = directPeers.map((peerId) => {
     if (peerId.startsWith('ZIF')) {
       const [sock, pinStr] = peerId.split(':');
-      return `${sock.replace('ZIF', 'Z')}:P${pinStr}`;
+      return `${sock.replace('ZIF', 'Soc')}:P${pinStr}`;
     }
     if (peerId === 'CLK:OUT') return 'CLK';
     if (peerId === 'CLK:OUT_N') return '~CLK';

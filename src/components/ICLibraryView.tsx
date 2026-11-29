@@ -2367,6 +2367,7 @@ export const ICLibraryView: React.FC = () => {
   const setPendingInsertIC = useLabStore((s) => s.setPendingInsertIC);
   const setActiveView = useLabStore((s) => s.setActiveView);
   const targetInsertSocketId = useLabStore((s) => s.targetInsertSocketId);
+  const placedICs = useLabStore((s) => s.project.circuit.placedICs);
   const clearTargetInsertSocket = useLabStore((s) => s.clearTargetInsertSocket);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -2378,7 +2379,7 @@ export const ICLibraryView: React.FC = () => {
     ? canInsertIntoZif(selectedIC.partNumber, targetInsertSocketId)
     : null;
   const formatSocketName = (s: 'ZIF1' | 'ZIF2' | 'ZIF3' | 'ZIF4' | 'ZIF5') =>
-    s.replace('ZIF', 'ZIF-');
+    s.replace('ZIF', 'Soc-');
 
   const categories: Array<{ id: ICCategory | 'all'; label: string }> = [
     { id: 'all', label: 'All (25)' },
@@ -2531,7 +2532,7 @@ export const ICLibraryView: React.FC = () => {
                 <div className="text-sm font-medium">
                   {targetCompat?.ok
                     ? `Ready to insert IC ${selectedIC.partNumber} (${selectedIC.packageType}) into ${formatSocketName(targetInsertSocketId)}.`
-                    : `${selectedIC.partNumber} (${selectedIC.packageType}) requires ZIF-5 (24-Pin Socket). Select a 14/16-pin IC for ${formatSocketName(targetInsertSocketId)} or insert into ZIF-5.`}
+                    : `${selectedIC.partNumber} (${selectedIC.packageType}) requires Soc-5 (24-Pin Socket). Select a 14/16-pin IC for ${formatSocketName(targetInsertSocketId)} or insert into Soc-5.`}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -2558,7 +2559,7 @@ export const ICLibraryView: React.FC = () => {
             </div>
           )}
 
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#C9C9C3] pb-5">
+          <div className="space-y-4 border-b border-[#C9C9C3] pb-5">
             <div>
               <div className="text-xs font-mono text-[#747C82]">
                 {CATEGORY_LABELS[selectedIC.category]} · {selectedIC.family} · {selectedIC.packageType}
@@ -2571,37 +2572,90 @@ export const ICLibraryView: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {(['ZIF1', 'ZIF2', 'ZIF3', 'ZIF4'] as const).map((sockId, idx) => {
-                const isTarget = targetInsertSocketId === sockId;
-                return (
-                  <button
-                    key={sockId}
-                    type="button"
-                    disabled={!zifCompat16.ok}
-                    onClick={() => handleDirectInsert(sockId)}
-                    className={`px-3 py-2 text-xs font-medium rounded disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors ${
-                      isTarget
-                        ? 'bg-[#587965] text-white hover:bg-[#668B75] ring-2 ring-[#587965]/40'
-                        : 'bg-[#303840] text-[#F1F0EB] hover:bg-[#414B56]'
-                    }`}
-                  >
-                    Insert in ZIF-{idx + 1}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                disabled={!zifCompat24.ok}
-                onClick={() => handleDirectInsert('ZIF5')}
-                className={`px-3.5 py-2 text-xs font-medium rounded disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors ${
-                  targetInsertSocketId === 'ZIF5'
-                    ? 'bg-[#587965] text-white hover:bg-[#668B75] ring-2 ring-[#587965]/40'
-                    : 'bg-[#456A83] text-[#F1F0EB] hover:bg-[#527B96]'
-                }`}
-              >
-                Insert in ZIF-5 (24P)
-              </button>
+            {/* Hardware-Styled Socket Insertion Rack (Soc-1 .. Soc-5) */}
+            <div
+              data-testid="socket-insertion-rack"
+              className="bg-[#E8E7E2] border border-[#C9C9C3] rounded-md p-3 space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#303840]">
+                  Insert {selectedIC.partNumber} into Trainer Socket
+                </span>
+                <span className="text-[11px] font-mono text-[#6B727A]">
+                  Click any compatible socket slot to place &amp; open bench
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {(['ZIF1', 'ZIF2', 'ZIF3', 'ZIF4', 'ZIF5'] as const).map((sockId, idx) => {
+                  const isSoc5 = sockId === 'ZIF5';
+                  const isCompat = isSoc5 ? zifCompat24.ok : zifCompat16.ok;
+                  const isTarget = targetInsertSocketId === sockId;
+                  const occupant = placedICs.find(
+                    (p) => p.placement.kind === 'zif' && p.placement.socketId === sockId
+                  );
+                  return (
+                    <button
+                      key={sockId}
+                      type="button"
+                      disabled={!isCompat}
+                      onClick={() => handleDirectInsert(sockId)}
+                      className={`group relative text-left rounded border px-3 py-2 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        isTarget
+                          ? 'bg-[#283B32] border-[#587965] text-[#F1F0EB] ring-1 ring-[#587965]'
+                          : isSoc5
+                          ? 'bg-[#223240] border-[#456A83] text-[#F1F0EB] hover:bg-[#2B4052] hover:border-[#6EA0C4]'
+                          : 'bg-[#242B33] border-[#3E4852] text-[#F1F0EB] hover:bg-[#2F3943] hover:border-[#6A8EA8]'
+                      }`}
+                    >
+                      {/* Top Accent Bar */}
+                      <span
+                        aria-hidden="true"
+                        className={`block absolute top-0 left-0 right-0 h-[2.5px] rounded-t ${
+                          isTarget
+                            ? 'bg-[#7AC496]'
+                            : isSoc5
+                            ? 'bg-[#6FA3C7]'
+                            : 'bg-[#5A7990] group-hover:bg-[#7BB0D4]'
+                        }`}
+                      />
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1.5">
+                          {/* Mini DIP Socket Icon */}
+                          <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true" className="shrink-0">
+                            <rect x="3" y="1" width="8" height="14" rx="1.2" fill="#171C21" stroke={isSoc5 ? '#82B5D8' : '#9AA6B2'} strokeWidth="1" />
+                            <path d="M 5.5 1 A 1.5 1.5 0 0 0 8.5 1" fill="#242B33" />
+                            <rect x="1" y="3.5" width="2" height="1.4" fill="#9AA6B2" />
+                            <rect x="11" y="3.5" width="2" height="1.4" fill="#9AA6B2" />
+                            <rect x="1" y="7.3" width="2" height="1.4" fill="#9AA6B2" />
+                            <rect x="11" y="7.3" width="2" height="1.4" fill="#9AA6B2" />
+                            <rect x="1" y="11.1" width="2" height="1.4" fill="#9AA6B2" />
+                            <rect x="11" y="11.1" width="2" height="1.4" fill="#9AA6B2" />
+                          </svg>
+                          <span className="font-mono text-xs font-bold tracking-tight">
+                            Soc-{idx + 1}
+                          </span>
+                        </div>
+                        <span
+                          className={`font-mono text-[10px] px-1 py-0.2 rounded ${
+                            isSoc5
+                              ? 'bg-[#35536A] text-[#CBE4F6]'
+                              : 'bg-[#323B45] text-[#C5CCD4]'
+                          }`}
+                        >
+                          {isSoc5 ? '24P' : '16P'}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono">
+                        <span className={occupant ? 'text-[#E3B873]' : 'text-[#8CE0AC]'}>
+                          {occupant ? `Has ${occupant.partNumber}` : 'Empty · Drop'}
+                        </span>
+                        <span className="text-[#9BA8B4] group-hover:text-white transition-colors">→</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -2628,30 +2682,77 @@ export const ICLibraryView: React.FC = () => {
             <div className="bg-[#E5E5E1] border border-[#C9C9C3] rounded p-3">
               <div className="text-xs text-[#747C82]">Socket Fit</div>
               <div className="text-sm font-mono font-semibold mt-0.5">
-                {zifCompat16.ok ? 'ZIF-1 .. ZIF-5 (14–24p)' : 'ZIF-5 (24-Pin)'}
+                {zifCompat16.ok ? 'Soc-1 .. Soc-5 (14–24p)' : 'Soc-5 (24-Pin)'}
               </div>
             </div>
           </div>
 
-          {/* Datasheet Summary */}
-          <div className="bg-white border border-[#C9C9C3] rounded p-4 text-xs text-[#303840] space-y-1">
-            <div className="font-semibold text-[#20252B]">Datasheet Reference</div>
-            <div>
-              <LogicText text={selectedIC.datasheetSummary} />
-            </div>
-          </div>
+          {/* Compact 2-Column Row: Datasheet Reference & Truth Table + Compact Internal Logic Diagram */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-5 space-y-4">
+              {/* Datasheet Summary */}
+              <div className="bg-white border border-[#C9C9C3] rounded p-3.5 text-xs text-[#303840] space-y-1">
+                <div className="font-semibold text-[#20252B]">Datasheet Reference</div>
+                <div className="leading-relaxed">
+                  <LogicText text={selectedIC.datasheetSummary} />
+                </div>
+              </div>
 
-          {/* Internal Gate-Level / Functional Block Structure Diagram (Preserved as requested) */}
-          <div className="bg-white border border-[#C9C9C3] rounded p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#20252B]">
-                Datasheet Internal Logic &amp; Gate-Level Structure
-              </h2>
-              <span className="text-xs font-mono text-[#747C82]">
-                IEEE/ANSI Functional Schematic
-              </span>
+              {/* Truth Table Preview */}
+              {selectedIC.truthTablePreview.length > 0 && (
+                <div className="bg-white border border-[#C9C9C3] rounded p-3.5 space-y-2">
+                  <h2 className="text-sm font-semibold text-[#20252B]">Functional Truth Table</h2>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs font-mono">
+                      <thead>
+                        <tr className="border-b border-[#C9C9C3] text-[#747C82]">
+                          <th className="py-1.5 pr-4">Inputs</th>
+                          <th className="py-1.5">Outputs</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E5E1]">
+                        {selectedIC.truthTablePreview.map((row, idx) => (
+                          <tr key={idx}>
+                            <td className="py-1.5 pr-4 text-[#20252B]">
+                              <LogicText
+                                text={Object.entries(row.inputs)
+                                  .map(([k, v]) => `${k}=${v}`)
+                                  .join('  ')}
+                              />
+                            </td>
+                            <td className="py-1.5 text-[#587965] font-semibold">
+                              <LogicText
+                                text={Object.entries(row.outputs)
+                                  .map(([k, v]) => `${k}=${v}`)
+                                  .join('  ')}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
-            <ICInternalDiagram ic={selectedIC} />
+
+            {/* Compact Internal Gate-Level / Functional Block Structure Diagram */}
+            <div
+              data-testid="internal-logic-card"
+              className="lg:col-span-7 bg-white border border-[#C9C9C3] rounded p-3.5 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[#20252B]">
+                  Datasheet Internal Logic &amp; Gate-Level Structure
+                </h2>
+                <span className="text-[11px] font-mono text-[#747C82]">
+                  IEEE/ANSI Schematic
+                </span>
+              </div>
+              <div className="max-w-[460px] mx-auto">
+                <ICInternalDiagram ic={selectedIC} compact />
+              </div>
+            </div>
           </div>
 
           {/* Equal-Height Package Pinout (with Internal Gate/Cascaded Wiring) + Pin Configuration Table */}
@@ -2703,43 +2804,6 @@ export const ICLibraryView: React.FC = () => {
               </table>
             </div>
           </div>
-
-          {/* Truth Table Preview */}
-          {selectedIC.truthTablePreview.length > 0 && (
-            <div className="bg-white border border-[#C9C9C3] rounded p-4 space-y-2">
-              <h2 className="text-sm font-semibold text-[#20252B]">Functional Truth Table Summary</h2>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-mono">
-                  <thead>
-                    <tr className="border-b border-[#C9C9C3] text-[#747C82]">
-                      <th className="py-1.5 pr-4">Inputs</th>
-                      <th className="py-1.5">Outputs</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5E5E1]">
-                    {selectedIC.truthTablePreview.map((row, idx) => (
-                      <tr key={idx}>
-                        <td className="py-1.5 pr-4 text-[#20252B]">
-                          <LogicText
-                            text={Object.entries(row.inputs)
-                              .map(([k, v]) => `${k}=${v}`)
-                              .join('  ')}
-                          />
-                        </td>
-                        <td className="py-1.5 text-[#587965] font-semibold">
-                          <LogicText
-                            text={Object.entries(row.outputs)
-                              .map(([k, v]) => `${k}=${v}`)
-                              .join('  ')}
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
         </div>
       </section>
     </main>

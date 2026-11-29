@@ -1125,8 +1125,8 @@ test('Test 13: getConnectedPinDisplayName resolves connected IC pin names for sw
   assert.equal(getConnectedPinDisplayName('SW:0', nandWires, placedNand), '1A,1B');
   assert.equal(getConnectedPinDisplayName('LED:0', nandWires, placedNand), '1Y');
 
-  // Empty ZIF socket fallback
-  assert.equal(getConnectedPinDisplayName('SW:0', [wire('SW:0', 'ZIF1:1')], []), 'Z1:P1');
+  // Empty socket fallback
+  assert.equal(getConnectedPinDisplayName('SW:0', [wire('SW:0', 'ZIF1:1')], []), 'Soc1:P1');
 
   // Exp 12 6116 Static RAM preset common student-friendly lab pin names (with 1-switch group gaps at SW2 and SW5)
   const ramPart = MANUAL_EXPERIMENTS.find((e) => e.number === 12)!.parts[0];
