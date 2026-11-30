@@ -10,6 +10,7 @@ import {
   PUBLIC_INDEXABLE_ROUTES,
   resolvePathname,
 } from '../src/seo/router';
+import cloudflareWorker from '../src/cloudflare-worker';
 
 describe('LogicBench SEO, Routing, Sitemap, Robots & JSON-LD Validation', () => {
   it('resolves all 5 canonical public paths and aliases to their expected views', () => {
@@ -141,5 +142,49 @@ describe('LogicBench SEO, Routing, Sitemap, Robots & JSON-LD Validation', () => 
     assert.equal(softwareApp.url, 'https://logicbentch.brvikram07.workers.dev/');
     const creator = softwareApp.creator as { '@type': string; name: string; email: string };
     assert.equal(creator.name, 'B R Vikram');
+  });
+
+  it('normalizes //sitemap.xml and /sitemap.xml to HTTP 200 XML in Cloudflare Worker without 307 redirect', async () => {
+    const sitemapXml = fs.readFileSync(path.resolve(process.cwd(), 'public/sitemap.xml'), 'utf8');
+    const robotsTxt = fs.readFileSync(path.resolve(process.cwd(), 'public/robots.txt'), 'utf8');
+
+    const mockEnv = {
+      ASSETS: {
+        async fetch(req: Request | string): Promise<Response> {
+          const u = new URL(typeof req === 'string' ? req : req.url);
+          if (u.pathname === '/sitemap.xml') {
+            return new Response(sitemapXml, { status: 200, headers: { 'Content-Type': 'application/xml' } });
+          }
+          if (u.pathname === '/robots.txt') {
+            return new Response(robotsTxt, { status: 200, headers: { 'Content-Type': 'text/plain' } });
+          }
+          return new Response('Not Found', { status: 404 });
+        },
+      },
+    };
+
+    const singleSlashRes = await cloudflareWorker.fetch(
+      new Request('https://logicbentch.brvikram07.workers.dev/sitemap.xml'),
+      mockEnv
+    );
+    assert.equal(singleSlashRes.status, 200);
+    assert.equal(singleSlashRes.headers.get('Content-Type'), 'application/xml; charset=utf-8');
+    assert.equal(await singleSlashRes.text(), sitemapXml);
+
+    const doubleSlashRes = await cloudflareWorker.fetch(
+      new Request('https://logicbentch.brvikram07.workers.dev//sitemap.xml'),
+      mockEnv
+    );
+    assert.equal(doubleSlashRes.status, 200);
+    assert.equal(doubleSlashRes.headers.get('Content-Type'), 'application/xml; charset=utf-8');
+    assert.equal(await doubleSlashRes.text(), sitemapXml);
+
+    const robotsRes = await cloudflareWorker.fetch(
+      new Request('https://logicbentch.brvikram07.workers.dev//robots.txt'),
+      mockEnv
+    );
+    assert.equal(robotsRes.status, 200);
+    assert.equal(robotsRes.headers.get('Content-Type'), 'text/plain; charset=utf-8');
+    assert.equal(await robotsRes.text(), robotsTxt);
   });
 });
