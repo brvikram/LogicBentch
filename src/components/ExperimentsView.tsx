@@ -14,6 +14,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { decodeSevenSegState } from '../experiments/liveChecker';
 import { MANUAL_EXPERIMENTS } from '../experiments/templates';
 import { useLabStore } from '../store/useLabStore';
 import {
@@ -21,7 +22,6 @@ import {
   ExperimentTableRow,
   ExperimentTruthTableSection,
   LogicLevel,
-  SevenSegmentDigitState,
 } from '../types/circuit';
 import { LogicText } from './LogicLabel';
 
@@ -31,29 +31,6 @@ const GROUP_FILTERS: Array<{ id: 'all' | ExperimentGroup; label: string }> = [
   { id: 'Sequential Logic', label: 'Sequential' },
   { id: 'Memory', label: 'Memory' },
 ];
-
-const DISPLAY_PATTERN_TO_LABEL: Record<string, string> = {
-  abcdef: '0',
-  bc: '1',
-  abdeg: '2',
-  abcdg: '3',
-  bcfg: '4',
-  acdfg: '5',
-  cdefg: '6',
-  acdefg: '6',
-  abc: '7',
-  abcdefg: '8',
-  abcfg: '9',
-  abcdfg: '9',
-  '': 'Blank',
-};
-
-function decodeSevenSegState(disp: SevenSegmentDigitState): { activeKey: string; label: string } {
-  const order = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
-  const activeKey = order.filter((k) => disp.segments[k]).join('');
-  const label = DISPLAY_PATTERN_TO_LABEL[activeKey] ?? (activeKey || 'Blank');
-  return { activeKey, label };
-}
 
 interface RecordedRowCheck {
   observedSummary: string;

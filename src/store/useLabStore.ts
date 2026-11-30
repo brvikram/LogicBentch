@@ -48,6 +48,9 @@ interface LabState {
   placementError: string | null;
   activeExperimentId: string;
   activeExperimentPartId: string | null;
+  loadedExperimentId: string | null;
+  loadedExperimentPartId: string | null;
+  loadedExperimentNonce: number;
   advisorOpen: boolean;
 
   // Actions
@@ -220,6 +223,9 @@ export const useLabStore = create<LabState>((set, get) => {
     placementError: null,
     activeExperimentId: 'exp-01',
     activeExperimentPartId: null,
+    loadedExperimentId: null,
+    loadedExperimentPartId: null,
+    loadedExperimentNonce: 0,
     advisorOpen: false,
 
     setActiveView: (view) =>
@@ -607,6 +613,8 @@ export const useLabStore = create<LabState>((set, get) => {
         pendingInsertIC: null,
         targetInsertSocketId: null,
         placementError: null,
+        loadedExperimentId: null,
+        loadedExperimentPartId: null,
       });
     },
 
@@ -624,6 +632,8 @@ export const useLabStore = create<LabState>((set, get) => {
         pendingInsertIC: null,
         targetInsertSocketId: null,
         placementError: null,
+        loadedExperimentId: null,
+        loadedExperimentPartId: null,
         activeView: 'workspace',
       });
       void runSimulationStep(get, set);
@@ -659,6 +669,8 @@ export const useLabStore = create<LabState>((set, get) => {
         wiringFrom: null,
         selectedWireId: null,
         selectedICInstanceId: null,
+        loadedExperimentId: null,
+        loadedExperimentPartId: null,
         activeView: 'workspace',
       });
       await runSimulationStep(get, set);
@@ -673,6 +685,8 @@ export const useLabStore = create<LabState>((set, get) => {
         wiringFrom: null,
         selectedWireId: null,
         selectedICInstanceId: null,
+        loadedExperimentId: null,
+        loadedExperimentPartId: null,
         activeView: 'workspace',
       });
       await saveProjectToStorage(doc);
@@ -719,6 +733,9 @@ export const useLabStore = create<LabState>((set, get) => {
         project: nextProject,
         activeExperimentId: experimentId ?? st.activeExperimentId,
         activeExperimentPartId: partId ?? st.activeExperimentPartId,
+        loadedExperimentId: experimentId ?? null,
+        loadedExperimentPartId: partId ?? null,
+        loadedExperimentNonce: st.loadedExperimentNonce + 1,
         undoStack: [...st.undoStack.slice(-39), prevCircuit],
         redoStack: [],
         wiringFrom: null,

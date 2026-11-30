@@ -1,13 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { BookOpen, Search, X } from 'lucide-react';
 import {
   canInsertIntoZif,
   CATEGORY_LABELS,
   filterICDefinitions,
   getICDefinition,
 } from '../ic-library';
-import { useLabStore } from '../store/useLabStore';
-import { ICCategory, ICDefinition } from '../types/circuit';
+import { ICCategory, ICDefinition, PinDirection } from '../types/circuit';
 import { ICInternalDiagram } from './ICInternalDiagram';
 import { LogicText, SvgLogicText } from './LogicLabel';
 
@@ -2358,149 +2357,191 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
   );
 };
 
+function formatPinDirectionLabel(dir: PinDirection): { text: string; colorClass: string } {
+  switch (dir) {
+    case 'input':
+      return { text: 'Input', colorClass: 'text-[#2C5E8A]' };
+    case 'output':
+      return { text: 'Output', colorClass: 'text-[#2E523D]' };
+    case 'open-collector':
+      return { text: 'Open-Col', colorClass: 'text-[#2E523D]' };
+    case 'bidirectional':
+      return { text: 'I/O', colorClass: 'text-[#2E523D]' };
+    case 'power-vcc':
+      return { text: 'VCC', colorClass: 'text-[#B83A32]' };
+    case 'power-gnd':
+      return { text: 'GND', colorClass: 'text-[#20252B]' };
+    case 'nc':
+      return { text: 'NC', colorClass: 'text-[#8A9199]' };
+  }
+}
+
 export const ICLibraryView: React.FC = () => {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<ICCategory | 'all'>('all');
   const [selectedPart, setSelectedPart] = useState('7400');
 
-  const insertIC = useLabStore((s) => s.insertIC);
-  const setPendingInsertIC = useLabStore((s) => s.setPendingInsertIC);
-  const setActiveView = useLabStore((s) => s.setActiveView);
-  const targetInsertSocketId = useLabStore((s) => s.targetInsertSocketId);
-  const placedICs = useLabStore((s) => s.project.circuit.placedICs);
-  const clearTargetInsertSocket = useLabStore((s) => s.clearTargetInsertSocket);
-  const [feedback, setFeedback] = useState<string | null>(null);
-
   const filtered = useMemo(() => filterICDefinitions(query, category), [query, category]);
   const selectedIC = getICDefinition(selectedPart) ?? filtered[0] ?? getICDefinition('7400')!;
-  const zifCompat16 = canInsertIntoZif(selectedIC.partNumber, 'ZIF1');
-  const zifCompat24 = canInsertIntoZif(selectedIC.partNumber, 'ZIF5');
-  const targetCompat = targetInsertSocketId
-    ? canInsertIntoZif(selectedIC.partNumber, targetInsertSocketId)
-    : null;
-  const formatSocketName = (s: 'ZIF1' | 'ZIF2' | 'ZIF3' | 'ZIF4' | 'ZIF5') =>
-    s.replace('ZIF', 'Soc-');
+  const fits16PinSocket = canInsertIntoZif(selectedIC.partNumber, 'ZIF1').ok;
 
   const categories: Array<{ id: ICCategory | 'all'; label: string }> = [
-    { id: 'all', label: 'All (25)' },
-    { id: 'logic-gates', label: 'Logic Gates (10)' },
-    { id: 'combinational', label: 'Combinational (9)' },
-    { id: 'sequential', label: 'Sequential (5)' },
-    { id: 'memory', label: 'Memory (1)' },
+    { id: 'all', label: 'All' },
+    { id: 'logic-gates', label: 'Gates' },
+    { id: 'combinational', label: 'Comb.' },
+    { id: 'sequential', label: 'Seq.' },
+    { id: 'memory', label: 'RAM' },
   ];
 
-  const handleDirectInsert = (socketId: 'ZIF1' | 'ZIF2' | 'ZIF3' | 'ZIF4' | 'ZIF5') => {
-    const res = insertIC(selectedIC.partNumber, { kind: 'zif', socketId });
-    if (res.ok) {
-      setPendingInsertIC(null);
-      clearTargetInsertSocket();
-      setFeedback(null);
-      setActiveView('workspace');
-    } else {
-      setFeedback(res.error ?? 'Cannot insert IC into socket.');
+  // Collect structured column headers for the Functional Truth Table
+  const truthTableSchema = useMemo(() => {
+    const inputKeys: string[] = [];
+    const outputKeys: string[] = [];
+    for (const row of selectedIC.truthTablePreview) {
+      for (const k of Object.keys(row.inputs)) {
+        if (!inputKeys.includes(k)) inputKeys.push(k);
+      }
+      for (const k of Object.keys(row.outputs)) {
+        if (!outputKeys.includes(k)) outputKeys.push(k);
+      }
     }
-  };
+    const hasNotes = selectedIC.truthTablePreview.some((r) => Boolean(r.note));
+    return { inputKeys, outputKeys, hasNotes };
+  }, [selectedIC]);
+
+  // Split physical pins into Left Side (1..half) and Right Side (half+1..N) for compact dual-column reference
+  const halfPins = Math.ceil(selectedIC.pins.length / 2);
+  const leftSidePins = selectedIC.pins.slice(0, halfPins);
+  const rightSidePins = selectedIC.pins.slice(halfPins);
+
+  const renderPinRows = (pins: typeof selectedIC.pins) => (
+    <table className="w-full text-left text-xs border-collapse tabular-nums">
+      <thead className="bg-[#F4F3EF] text-[#555C62] border-b border-[#D5D4CE] font-mono text-[10.5px]">
+        <tr>
+          <th className="py-2 px-2.5 w-11">Pin</th>
+          <th className="py-2 px-2.5 w-20">Symbol</th>
+          <th className="py-2 px-2.5 w-16">Type</th>
+          <th className="py-2 px-2.5 font-sans font-semibold">Function</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-[#ECEBE6]">
+        {pins.map((pin) => {
+          const dirMeta = formatPinDirectionLabel(pin.direction);
+          return (
+            <tr key={pin.pin} className="hover:bg-[#FAF9F6]">
+              <td className="py-1.5 px-2.5 font-mono font-bold text-[#20252B]">{pin.pin}</td>
+              <td className="py-1.5 px-2.5 font-mono font-semibold text-[#34546B]">
+                <LogicText text={pin.name} />
+              </td>
+              <td className={`py-1.5 px-2.5 font-mono text-[11px] font-semibold ${dirMeta.colorClass}`}>
+                {dirMeta.text}
+              </td>
+              <td className="py-1.5 px-2.5 text-[#303840] leading-snug">
+                <LogicText text={pin.description} />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 
   return (
-    <main className="flex-1 overflow-hidden bg-[#F1F0EB] text-[#20252B] flex flex-col lg:flex-row">
-      {/* Left Catalog List */}
-      <section className="w-full lg:w-88 border-b lg:border-b-0 lg:border-r border-[#C9C9C3] bg-[#E5E5E1] flex flex-col h-72 lg:h-full shrink-0">
-        <div className="p-4 border-b border-[#C9C9C3] space-y-3">
-          {targetInsertSocketId && (
-            <div
-              data-testid="target-socket-sidebar-banner"
-              className="px-3 py-2 rounded bg-[#232A31] text-[#F1F0EB] border border-[#456A83] flex items-center justify-between gap-2 text-xs"
-            >
-              <span className="font-mono">
-                Target: <strong className="text-[#8CE0AC]">{formatSocketName(targetInsertSocketId)}</strong>
-                {targetInsertSocketId === 'ZIF5' ? ' (14–24P)' : ' (14/16P)'}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  clearTargetInsertSocket();
-                  setActiveView('workspace');
-                }}
-                className="text-[11px] font-medium text-[#9CD0F5] hover:text-white underline cursor-pointer"
-              >
-                Back
-              </button>
+    <main className="flex-1 min-h-0 overflow-hidden bg-[#F1F0EB] text-[#20252B] flex flex-col lg:flex-row">
+      {/* Left Catalog Sidebar */}
+      <aside className="w-full lg:w-76 border-b lg:border-b-0 lg:border-r border-[#C9C9C3] bg-[#E8E7E2] flex flex-col max-h-64 lg:max-h-none shrink-0">
+        <div className="p-3.5 border-b border-[#C9C9C3] space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <BookOpen className="w-4 h-4 text-[#456A83]" />
+              <h2 className="text-sm font-semibold text-[#20252B]">IC Reference Manual</h2>
             </div>
-          )}
+            <span className="text-[11px] font-mono text-[#555C62] tabular-nums">
+              {filtered.length}/25
+            </span>
+          </div>
 
           <div className="relative">
-            <Search className="w-4 h-4 text-[#747C82] absolute left-3 top-2.5" />
+            <Search className="w-3.5 h-3.5 text-[#747C82] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-              type="search"
+              type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onFocus={() => {
-                if (query.trim().length > 0) {
-                  setQuery('');
-                }
-              }}
-              placeholder="Search 7400, 2 pin and, jk ff, mux, ram..."
+              placeholder="Search 7400, NAND, JK, MUX, RAM..."
               aria-label="Search IC library"
-              className="w-full pl-9 pr-3 py-1.5 text-sm bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] focus:outline-none focus:border-[#456A83]"
+              className="w-full pl-8 pr-7 py-1.5 text-xs bg-[#F8F7F4] border border-[#B8B8B1] rounded text-[#20252B] focus:outline-none focus:border-[#456A83]"
             />
-          </div>
-          <div className="flex flex-wrap gap-1">
-            {categories.map((cat) => (
+            {query && (
               <button
-                key={cat.id}
                 type="button"
-                onClick={() => setCategory(cat.id)}
-                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
-                  category === cat.id
-                    ? 'bg-[#20252B] text-[#F1F0EB]'
-                    : 'bg-[#F1F0EB] text-[#555C62] hover:text-[#20252B]'
-                }`}
+                aria-label="Clear IC search"
+                onClick={() => setQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#747C82] hover:text-[#20252B] cursor-pointer"
               >
-                {cat.label}
+                <X className="w-3.5 h-3.5" />
               </button>
-            ))}
+            )}
+          </div>
+
+          {/* Single-Row Segmented Category Filter */}
+          <div
+            role="tablist"
+            aria-label="Filter IC categories"
+            className="grid grid-cols-5 gap-1 p-0.5 bg-[#DAD9D3] rounded border border-[#C9C9C3]"
+          >
+            {categories.map((cat) => {
+              const active = category === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCategory(cat.id)}
+                  className={`py-1 px-1 text-[11px] font-medium rounded-sm whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#28313A] text-[#F1F0EB] shadow-xs'
+                      : 'text-[#4D545C] hover:text-[#20252B]'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-[#C9C9C3]">
+        {/* Scrollable IC List */}
+        <div className="flex-1 overflow-y-auto divide-y divide-[#D5D4CE]" data-testid="ic-library-list">
           {filtered.map((ic) => {
             const active = ic.partNumber === selectedIC.partNumber;
-            const fitsTarget = targetInsertSocketId
-              ? canInsertIntoZif(ic.partNumber, targetInsertSocketId).ok
-              : true;
             return (
               <button
                 key={ic.partNumber}
                 type="button"
                 data-testid={`library-ic-${ic.partNumber}`}
-                onClick={() => {
-                  setSelectedPart(ic.partNumber);
-                  setFeedback(null);
-                  if (query.trim().length > 0) {
-                    setQuery('');
-                  }
-                }}
-                className={`w-full text-left px-4 py-3 transition-colors cursor-pointer ${
+                onClick={() => setSelectedPart(ic.partNumber)}
+                className={`w-full text-left px-3.5 py-2.5 transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#303840] text-[#F1F0EB]'
-                    : fitsTarget
-                    ? 'hover:bg-[#DAD9D3] text-[#20252B]'
-                    : 'hover:bg-[#DAD9D3] text-[#747C82] opacity-65'
+                    ? 'bg-[#28313A] text-[#F1F0EB]'
+                    : 'hover:bg-[#DEDDD7] text-[#20252B]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-sm font-semibold">{ic.partNumber}</span>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-mono text-sm font-bold tracking-tight">
+                    {ic.partNumber}
+                  </span>
                   <span
-                    className={`font-mono text-xs ${
-                      active ? 'text-[#A5ACB2]' : 'text-[#747C82]'
+                    className={`font-mono text-[10.5px] ${
+                      active ? 'text-[#A3ADB8]' : 'text-[#6B727A]'
                     }`}
                   >
-                    {ic.family} · {ic.packageType}
+                    {ic.family} · {ic.pinCount}P
                   </span>
                 </div>
                 <div
                   className={`text-xs mt-0.5 truncate ${
-                    active ? 'text-[#D6D5CE]' : 'text-[#555C62]'
+                    active ? 'text-[#D6D9DD]' : 'text-[#4D545C]'
                   }`}
                 >
                   {ic.name}
@@ -2509,299 +2550,219 @@ export const ICLibraryView: React.FC = () => {
             );
           })}
           {filtered.length === 0 && (
-            <div className="p-6 text-center text-xs text-[#747C82]">
-              No IC models match &quot;{query}&quot;.
+            <div className="p-6 text-center text-xs text-[#6B727A]">
+              No IC models match &ldquo;{query}&rdquo;.
             </div>
           )}
         </div>
-      </section>
+      </aside>
 
-      {/* Right Datasheet & Pinout Detail */}
-      <section className="flex-1 overflow-y-auto p-6 lg:p-8">
-        <div className="max-w-6xl mx-auto space-y-6">
-          {/* Active Click-to-Insert Target Socket Context Bar */}
-          {targetInsertSocketId && (
-            <div
-              data-testid="target-socket-action-bar"
-              className="bg-[#232A31] text-[#F1F0EB] border border-[#456A83] rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-3"
-            >
-              <div className="space-y-0.5">
-                <div className="text-xs font-mono text-[#9CD0F5]">
-                  SOCKET INSERTION MODE · {formatSocketName(targetInsertSocketId)}
+      {/* Right Semiconductor Datasheet Studio (Pure Reference — Zero Direct Insertion) */}
+      <section className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-5" data-testid="ic-datasheet-view">
+        <div className="max-w-6xl mx-auto space-y-4">
+          {/* 1. Executive Dark-Slate Datasheet Header with Integrated Spec Strip */}
+          <header
+            data-testid="ic-datasheet-header"
+            className="bg-[#28313A] border border-[#1E252C] rounded-md px-5 py-4 text-[#F1F0EB] shadow-xs"
+          >
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+              <div className="min-w-0 space-y-1">
+                <div className="text-[11px] font-mono text-[#9AA5B1]">
+                  <span>{CATEGORY_LABELS[selectedIC.category]}</span>
+                  <span className="mx-1.5" aria-hidden="true">·</span>
+                  <span>{selectedIC.family} Logic</span>
+                  <span className="mx-1.5" aria-hidden="true">·</span>
+                  <span>{selectedIC.packageType}</span>
                 </div>
-                <div className="text-sm font-medium">
-                  {targetCompat?.ok
-                    ? `Ready to insert IC ${selectedIC.partNumber} (${selectedIC.packageType}) into ${formatSocketName(targetInsertSocketId)}.`
-                    : `${selectedIC.partNumber} (${selectedIC.packageType}) requires Soc-5 (24-Pin Socket). Select a 14/16-pin IC for ${formatSocketName(targetInsertSocketId)} or insert into Soc-5.`}
-                </div>
+                <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug">
+                  {selectedIC.partNumber} — {selectedIC.name}
+                </h1>
+                <p className="text-xs sm:text-[13px] text-[#C5CCD4] leading-snug max-w-2xl">
+                  <LogicText text={selectedIC.description} />
+                </p>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearTargetInsertSocket();
-                    setActiveView('workspace');
-                  }}
-                  className="px-3 py-2 text-xs font-medium bg-[#303840] text-[#D6D5CE] border border-[#4A545E] rounded hover:bg-[#3B454F] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  data-testid="insert-target-socket-btn"
-                  disabled={!targetCompat?.ok}
-                  onClick={() => handleDirectInsert(targetInsertSocketId)}
-                  className="px-4 py-2 text-xs font-semibold bg-[#587965] text-white rounded hover:bg-[#668B75] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  Insert {selectedIC.partNumber} into {formatSocketName(targetInsertSocketId)}
-                </button>
+
+              {/* Clean Hairline-Divided Spec Readouts */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 xl:shrink-0 bg-[#20272F] border border-[#36404B] rounded-md divide-y sm:divide-y-0 sm:divide-x divide-[#36404B] tabular-nums">
+                <div className="px-3.5 py-2">
+                  <div className="text-[10px] text-[#9AA5B1]">Package</div>
+                  <div className="text-sm font-mono font-bold text-white mt-0.5 whitespace-nowrap">
+                    {selectedIC.packageType}
+                  </div>
+                </div>
+                <div className="px-3.5 py-2">
+                  <div className="text-[10px] text-[#9AA5B1]">Supply</div>
+                  <div className="text-sm font-mono font-bold text-white mt-0.5 whitespace-nowrap">
+                    {selectedIC.supplyVoltage}
+                  </div>
+                </div>
+                <div className="px-3.5 py-2">
+                  <div className="text-[10px] text-[#9AA5B1]">Prop. Delay</div>
+                  <div className="text-sm font-mono font-bold text-white mt-0.5 whitespace-nowrap">
+                    {selectedIC.propagationDelayNs} ns
+                  </div>
+                </div>
+                <div className="px-3.5 py-2">
+                  <div className="text-[10px] text-[#9AA5B1]">Socket Fit</div>
+                  <div className="text-sm font-mono font-bold text-[#8CE0AC] mt-0.5 whitespace-nowrap">
+                    {fits16PinSocket ? 'Soc-1..5' : 'Soc-5'}
+                  </div>
+                </div>
               </div>
             </div>
-          )}
+          </header>
 
-          <div className="space-y-4 border-b border-[#C9C9C3] pb-5">
-            <div>
-              <div className="text-xs font-mono text-[#747C82]">
-                {CATEGORY_LABELS[selectedIC.category]} · {selectedIC.family} · {selectedIC.packageType}
-              </div>
-              <h1 className="text-2xl font-semibold text-[#20252B] mt-1">
-                {selectedIC.partNumber} — {selectedIC.name}
-              </h1>
-              <p className="text-sm text-[#555C62] mt-1.5 max-w-2xl">
-                <LogicText text={selectedIC.description} />
-              </p>
-            </div>
-
-            {/* Hardware-Styled Socket Insertion Rack (Soc-1 .. Soc-5) */}
+          {/* 2. Balanced Two-Column Engineering Workspace: DIP Pinout (Left) + Truth Table & Internal Logic (Right) */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+            {/* Left: Physical DIP Package Pinout & Internal Wiring */}
             <div
-              data-testid="socket-insertion-rack"
-              className="bg-[#E8E7E2] border border-[#C9C9C3] rounded-md p-3 space-y-2"
+              data-testid="package-pinout-card"
+              className="xl:col-span-5 bg-white border border-[#C9C9C3] rounded-md p-3.5 flex flex-col"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#303840]">
-                  Insert {selectedIC.partNumber} into Trainer Socket
-                </span>
+              <div className="flex items-baseline justify-between gap-2 pb-2.5 mb-2 border-b border-[#E5E5E1] shrink-0">
+                <h2 className="text-sm font-semibold text-[#20252B]">
+                  Package Pinout &amp; Internal Wiring
+                </h2>
                 <span className="text-[11px] font-mono text-[#6B727A]">
-                  Click any compatible socket slot to place &amp; open bench
+                  Top View · {selectedIC.pinCount} Pins
                 </span>
               </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                {(['ZIF1', 'ZIF2', 'ZIF3', 'ZIF4', 'ZIF5'] as const).map((sockId, idx) => {
-                  const isSoc5 = sockId === 'ZIF5';
-                  const isCompat = isSoc5 ? zifCompat24.ok : zifCompat16.ok;
-                  const isTarget = targetInsertSocketId === sockId;
-                  const occupant = placedICs.find(
-                    (p) => p.placement.kind === 'zif' && p.placement.socketId === sockId
-                  );
-                  return (
-                    <button
-                      key={sockId}
-                      type="button"
-                      disabled={!isCompat}
-                      onClick={() => handleDirectInsert(sockId)}
-                      className={`group relative text-left rounded border px-3 py-2 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                        isTarget
-                          ? 'bg-[#283B32] border-[#587965] text-[#F1F0EB] ring-1 ring-[#587965]'
-                          : isSoc5
-                          ? 'bg-[#223240] border-[#456A83] text-[#F1F0EB] hover:bg-[#2B4052] hover:border-[#6EA0C4]'
-                          : 'bg-[#242B33] border-[#3E4852] text-[#F1F0EB] hover:bg-[#2F3943] hover:border-[#6A8EA8]'
-                      }`}
-                    >
-                      {/* Top Accent Bar */}
-                      <span
-                        aria-hidden="true"
-                        className={`block absolute top-0 left-0 right-0 h-[2.5px] rounded-t ${
-                          isTarget
-                            ? 'bg-[#7AC496]'
-                            : isSoc5
-                            ? 'bg-[#6FA3C7]'
-                            : 'bg-[#5A7990] group-hover:bg-[#7BB0D4]'
-                        }`}
-                      />
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1.5">
-                          {/* Mini DIP Socket Icon */}
-                          <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true" className="shrink-0">
-                            <rect x="3" y="1" width="8" height="14" rx="1.2" fill="#171C21" stroke={isSoc5 ? '#82B5D8' : '#9AA6B2'} strokeWidth="1" />
-                            <path d="M 5.5 1 A 1.5 1.5 0 0 0 8.5 1" fill="#242B33" />
-                            <rect x="1" y="3.5" width="2" height="1.4" fill="#9AA6B2" />
-                            <rect x="11" y="3.5" width="2" height="1.4" fill="#9AA6B2" />
-                            <rect x="1" y="7.3" width="2" height="1.4" fill="#9AA6B2" />
-                            <rect x="11" y="7.3" width="2" height="1.4" fill="#9AA6B2" />
-                            <rect x="1" y="11.1" width="2" height="1.4" fill="#9AA6B2" />
-                            <rect x="11" y="11.1" width="2" height="1.4" fill="#9AA6B2" />
-                          </svg>
-                          <span className="font-mono text-xs font-bold tracking-tight">
-                            Soc-{idx + 1}
-                          </span>
-                        </div>
-                        <span
-                          className={`font-mono text-[10px] px-1 py-0.2 rounded ${
-                            isSoc5
-                              ? 'bg-[#35536A] text-[#CBE4F6]'
-                              : 'bg-[#323B45] text-[#C5CCD4]'
-                          }`}
-                        >
-                          {isSoc5 ? '24P' : '16P'}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono">
-                        <span className={occupant ? 'text-[#E3B873]' : 'text-[#8CE0AC]'}>
-                          {occupant ? `Has ${occupant.partNumber}` : 'Empty · Drop'}
-                        </span>
-                        <span className="text-[#9BA8B4] group-hover:text-white transition-colors">→</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {feedback && (
-            <div className="p-3 bg-[#BD8B43]/15 border border-[#BD8B43] rounded text-xs text-[#20252B]">
-              {feedback}
-            </div>
-          )}
-
-          {/* Specs Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="bg-[#E5E5E1] border border-[#C9C9C3] rounded p-3">
-              <div className="text-xs text-[#747C82]">Package</div>
-              <div className="text-sm font-mono font-semibold mt-0.5">{selectedIC.packageType}</div>
-            </div>
-            <div className="bg-[#E5E5E1] border border-[#C9C9C3] rounded p-3">
-              <div className="text-xs text-[#747C82]">Supply Voltage</div>
-              <div className="text-sm font-mono font-semibold mt-0.5">{selectedIC.supplyVoltage}</div>
-            </div>
-            <div className="bg-[#E5E5E1] border border-[#C9C9C3] rounded p-3">
-              <div className="text-xs text-[#747C82]">Typ. Prop. Delay</div>
-              <div className="text-sm font-mono font-semibold mt-0.5">{selectedIC.propagationDelayNs} ns</div>
-            </div>
-            <div className="bg-[#E5E5E1] border border-[#C9C9C3] rounded p-3">
-              <div className="text-xs text-[#747C82]">Socket Fit</div>
-              <div className="text-sm font-mono font-semibold mt-0.5">
-                {zifCompat16.ok ? 'Soc-1 .. Soc-5 (14–24p)' : 'Soc-5 (24-Pin)'}
-              </div>
-            </div>
-          </div>
-
-          {/* Compact 2-Column Row: Datasheet Reference & Truth Table + Compact Internal Logic Diagram */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-5 space-y-4">
-              {/* Datasheet Summary */}
-              <div className="bg-white border border-[#C9C9C3] rounded p-3.5 text-xs text-[#303840] space-y-1">
-                <div className="font-semibold text-[#20252B]">Datasheet Reference</div>
-                <div className="leading-relaxed">
-                  <LogicText text={selectedIC.datasheetSummary} />
+              <div className="flex-1 flex items-center justify-center min-h-0">
+                <div className="w-full max-w-[430px] mx-auto">
+                  <DIPPinoutDiagram ic={selectedIC} />
                 </div>
               </div>
+            </div>
 
-              {/* Truth Table Preview */}
-              {selectedIC.truthTablePreview.length > 0 && (
-                <div className="bg-white border border-[#C9C9C3] rounded p-3.5 space-y-2">
-                  <h2 className="text-sm font-semibold text-[#20252B]">Functional Truth Table</h2>
+            {/* Right: Datasheet Summary + Structured Multi-Column Truth Table + Compact Internal Logic */}
+            <div className="xl:col-span-7 flex flex-col gap-4">
+              {/* Combined Reference Overview & Structured Functional Truth Table */}
+              <div className="bg-white border border-[#C9C9C3] rounded-md overflow-hidden">
+                <div className="px-4 py-3 border-b border-[#E5E5E1] space-y-1">
+                  <h2 className="text-sm font-semibold text-[#20252B]">
+                    Functional Summary &amp; Truth Table
+                  </h2>
+                  <p className="text-xs text-[#4D545C] leading-relaxed">
+                    <LogicText text={selectedIC.datasheetSummary} />
+                  </p>
+                </div>
+
+                {selectedIC.truthTablePreview.length > 0 && (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs font-mono">
+                    <table className="w-full text-center text-xs font-mono border-collapse tabular-nums">
                       <thead>
-                        <tr className="border-b border-[#C9C9C3] text-[#747C82]">
-                          <th className="py-1.5 pr-4">Inputs</th>
-                          <th className="py-1.5">Outputs</th>
+                        <tr className="bg-[#F4F3EF] border-b border-[#D5D4CE] text-[11px] text-[#303840]">
+                          {truthTableSchema.inputKeys.map((k, idx) => (
+                            <th
+                              key={`in-${k}`}
+                              className={`py-2 px-2.5 font-semibold whitespace-nowrap ${
+                                idx === truthTableSchema.inputKeys.length - 1
+                                  ? 'border-r border-[#C9C9C3]'
+                                  : ''
+                              }`}
+                            >
+                              <LogicText text={k} />
+                            </th>
+                          ))}
+                          {truthTableSchema.outputKeys.map((k, idx) => (
+                            <th
+                              key={`out-${k}`}
+                              className={`py-2 px-2.5 font-semibold text-[#2E523D] bg-[#EEF3F0] whitespace-nowrap ${
+                                idx === truthTableSchema.outputKeys.length - 1 &&
+                                truthTableSchema.hasNotes
+                                  ? 'border-r border-[#C9C9C3]'
+                                  : ''
+                              }`}
+                            >
+                              <LogicText text={k} />
+                            </th>
+                          ))}
+                          {truthTableSchema.hasNotes && (
+                            <th className="py-2 px-3 text-left font-sans font-semibold text-[#555C62]">
+                              Behavior
+                            </th>
+                          )}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E5E1]">
+                      <tbody className="divide-y divide-[#ECEBE6]">
                         {selectedIC.truthTablePreview.map((row, idx) => (
-                          <tr key={idx}>
-                            <td className="py-1.5 pr-4 text-[#20252B]">
-                              <LogicText
-                                text={Object.entries(row.inputs)
-                                  .map(([k, v]) => `${k}=${v}`)
-                                  .join('  ')}
-                              />
-                            </td>
-                            <td className="py-1.5 text-[#587965] font-semibold">
-                              <LogicText
-                                text={Object.entries(row.outputs)
-                                  .map(([k, v]) => `${k}=${v}`)
-                                  .join('  ')}
-                              />
-                            </td>
+                          <tr key={idx} className="hover:bg-[#FAF9F6]">
+                            {truthTableSchema.inputKeys.map((k, cIdx) => (
+                              <td
+                                key={`in-v-${k}`}
+                                className={`py-1.5 px-2.5 text-[#20252B] ${
+                                  cIdx === truthTableSchema.inputKeys.length - 1
+                                    ? 'border-r border-[#E5E5E1]'
+                                    : ''
+                                }`}
+                              >
+                                <LogicText text={row.inputs[k] ?? '—'} />
+                              </td>
+                            ))}
+                            {truthTableSchema.outputKeys.map((k, cIdx) => (
+                              <td
+                                key={`out-v-${k}`}
+                                className={`py-1.5 px-2.5 font-semibold text-[#2E523D] bg-[#F8FAF8] ${
+                                  cIdx === truthTableSchema.outputKeys.length - 1 &&
+                                  truthTableSchema.hasNotes
+                                    ? 'border-r border-[#E5E5E1]'
+                                    : ''
+                                }`}
+                              >
+                                <LogicText text={row.outputs[k] ?? '—'} />
+                              </td>
+                            ))}
+                            {truthTableSchema.hasNotes && (
+                              <td className="py-1.5 px-3 text-left font-sans text-[11px] text-[#555C62]">
+                                <LogicText text={row.note ?? ''} />
+                              </td>
+                            )}
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                </div>
-              )}
-            </div>
-
-            {/* Compact Internal Gate-Level / Functional Block Structure Diagram */}
-            <div
-              data-testid="internal-logic-card"
-              className="lg:col-span-7 bg-white border border-[#C9C9C3] rounded p-3.5 space-y-2"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-[#20252B]">
-                  Datasheet Internal Logic &amp; Gate-Level Structure
-                </h2>
-                <span className="text-[11px] font-mono text-[#747C82]">
-                  IEEE/ANSI Schematic
-                </span>
+                )}
               </div>
-              <div className="max-w-[460px] mx-auto">
-                <ICInternalDiagram ic={selectedIC} compact />
+
+              {/* Compact Internal Logic & Gate-Level Structure */}
+              <div
+                data-testid="internal-logic-card"
+                className="bg-white border border-[#C9C9C3] rounded-md p-3.5 flex-1 flex flex-col"
+              >
+                <div className="flex items-baseline justify-between gap-2 pb-2 mb-2 border-b border-[#E5E5E1]">
+                  <h2 className="text-sm font-semibold text-[#20252B]">
+                    Internal Logic &amp; Gate-Level Structure
+                  </h2>
+                  <span className="text-[11px] font-mono text-[#6B727A]">
+                    IEEE/ANSI Schematic
+                  </span>
+                </div>
+                <div className="flex-1 flex items-center justify-center">
+                  <div className="w-full max-w-[460px] mx-auto">
+                    <ICInternalDiagram ic={selectedIC} compact />
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Equal-Height Package Pinout (with Internal Gate/Cascaded Wiring) + Pin Configuration Table */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-            <div
-              data-testid="package-pinout-card"
-              className="xl:col-span-6 bg-white border border-[#C9C9C3] rounded p-3.5 flex flex-col"
-            >
-              <div className="flex items-center justify-between border-b border-[#E5E5E1] pb-2 mb-2 shrink-0">
-                <h2 className="text-sm font-semibold text-[#20252B]">
-                  Package Pinout &amp; Internal Pin Wiring
-                </h2>
-                <span className="text-xs font-mono text-[#555C62]">
-                  {selectedIC.partNumber} ({selectedIC.packageType})
-                </span>
-              </div>
-              <div className="flex-1 flex items-stretch justify-stretch min-h-0">
-                <DIPPinoutDiagram ic={selectedIC} />
-              </div>
+          {/* 3. Compact Dual-Column Pin Configuration Reference (Mirrors Left & Right Sides of the Physical DIP) */}
+          <div
+            data-testid="pin-config-table-card"
+            className="bg-white border border-[#C9C9C3] rounded-md overflow-hidden"
+          >
+            <div className="px-4 py-2.5 bg-[#E8E7E2] border-b border-[#C9C9C3] flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[#20252B]">
+                Pin-by-Pin Function Reference
+              </h2>
+              <span className="text-[11px] font-mono text-[#555C62]">
+                Pins 1–{halfPins} (Left) · Pins {halfPins + 1}–{selectedIC.pinCount} (Right)
+              </span>
             </div>
-
-            <div
-              data-testid="pin-config-table-card"
-              className="xl:col-span-6 bg-white border border-[#C9C9C3] rounded overflow-hidden flex flex-col"
-            >
-              <table className="w-full h-full text-left text-xs">
-                <thead className="bg-[#E5E5E1] text-[#303840] border-b border-[#C9C9C3]">
-                  <tr>
-                    <th className="py-2.5 px-3 font-mono">Pin</th>
-                    <th className="py-2.5 px-3 font-mono">Symbol</th>
-                    <th className="py-2.5 px-3">Type</th>
-                    <th className="py-2.5 px-3">Function</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E5E1]">
-                  {selectedIC.pins.map((pin) => (
-                    <tr key={pin.pin}>
-                      <td className="py-2 px-3 font-mono font-semibold">{pin.pin}</td>
-                      <td className="py-2 px-3 font-mono font-semibold text-[#456A83]">
-                        <LogicText text={pin.name} />
-                      </td>
-                      <td className="py-2 px-3 font-mono text-[#747C82]">{pin.direction}</td>
-                      <td className="py-2 px-3 text-[#303840]">
-                        <LogicText text={pin.description} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x divide-[#D5D4CE]">
+              <div className="overflow-x-auto">{renderPinRows(leftSidePins)}</div>
+              <div className="overflow-x-auto">{renderPinRows(rightSidePins)}</div>
             </div>
           </div>
         </div>

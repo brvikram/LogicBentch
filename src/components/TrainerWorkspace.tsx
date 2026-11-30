@@ -16,6 +16,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { findLoadedExperimentPart } from '../experiments/liveChecker';
 import { canInsertIntoZif, getAllICDefinitions, getICDefinition } from '../ic-library';
 import {
   describeTerminalEndpoint,
@@ -27,6 +28,7 @@ import { useLabStore } from '../store/useLabStore';
 import { BOARD_HEIGHT, BOARD_WIDTH, WIRE_COLOR_HEX } from '../trainer/boardLayout';
 import { ICDefinition, PlacedIC, WireColor, ZIFSocketId } from '../types/circuit';
 import { ICInternalDiagram } from './ICInternalDiagram';
+import { InspectorExperimentPanel } from './InspectorExperimentPanel';
 import { LogicText } from './LogicLabel';
 import { TrainerBoardSVG } from './TrainerBoardSVG';
 
@@ -185,6 +187,9 @@ export const TrainerWorkspace: React.FC = () => {
   const selectedICInstanceId = useLabStore((s) => s.selectedICInstanceId);
   const targetInsertSocketId = useLabStore((s) => s.targetInsertSocketId);
   const placementError = useLabStore((s) => s.placementError);
+  const loadedExperimentId = useLabStore((s) => s.loadedExperimentId);
+  const loadedExperimentPartId = useLabStore((s) => s.loadedExperimentPartId);
+  const loadedExperimentNonce = useLabStore((s) => s.loadedExperimentNonce);
 
   const setSelectedWireColor = useLabStore((s) => s.setSelectedWireColor);
   const setSelectedWireIds = useLabStore((s) => s.setSelectedWireIds);
@@ -226,6 +231,19 @@ export const TrainerWorkspace: React.FC = () => {
   );
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
+
+  const loadedExperiment = useMemo(
+    () => findLoadedExperimentPart(loadedExperimentId, loadedExperimentPartId),
+    [loadedExperimentId, loadedExperimentPartId]
+  );
+
+  // Automatically open the ICs / Experiment Companion tab whenever a prebuilt experiment is loaded
+  useEffect(() => {
+    if (loadedExperimentNonce > 0 && loadedExperiment) {
+      setInspectorTab('ic');
+      setInspectorCollapsed(false);
+    }
+  }, [loadedExperimentNonce, loadedExperiment]);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const [stageBox, setStageBox] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -887,7 +905,7 @@ export const TrainerWorkspace: React.FC = () => {
           className={`shrink-0 border-t lg:border-t-0 lg:border-l border-[#C9C9C3] flex flex-col overflow-hidden transition-all duration-200 ease-out ${
             inspectorCollapsed
               ? 'w-full h-11 lg:w-11 lg:h-full bg-[#DAD9D3]'
-              : 'w-full h-72 lg:w-72 lg:h-full bg-[#E5E5E1]'
+              : 'w-full h-72 lg:w-80 lg:h-full bg-[#E5E5E1]'
           }`}
         >
           {inspectorCollapsed ? (
@@ -921,10 +939,10 @@ export const TrainerWorkspace: React.FC = () => {
                     setInspectorTab('ic');
                     setInspectorCollapsed(false);
                   }}
-                  title={`ICs (${circuit.placedICs.length})`}
+                  title={loadedExperiment ? 'Experiment Truth Table & ICs' : `ICs (${circuit.placedICs.length})`}
                   className="px-1.5 py-1 rounded bg-[#F1F0EB] border border-[#B8B8B1] hover:border-[#456A83] font-semibold cursor-pointer"
                 >
-                  IC:{circuit.placedICs.length}
+                  {loadedExperiment ? 'LAB' : `IC:${circuit.placedICs.length}`}
                 </button>
                 <button
                   type="button"
@@ -951,16 +969,16 @@ export const TrainerWorkspace: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="w-full lg:w-72 h-full flex flex-col">
+            <div className="w-full lg:w-80 h-full flex flex-col">
             {/* Inspector Tabs + Horizontal Collapse Button */}
-            <div className="flex items-center border-b border-[#C9C9C3] bg-[#DAD9D3] text-xs font-medium shrink-0">
+            <div className="flex items-center border-b border-[#C9C9C3] bg-[#DAD9D3] text-[11px] font-medium shrink-0">
               <div className="grid grid-cols-4 flex-1">
                 <button
                   type="button"
                   onClick={() => setInspectorTab('diagnostics')}
-                  className={`py-2 px-1 text-center border-b-2 transition-colors cursor-pointer ${
+                  className={`py-2 px-1 text-center border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                     inspectorTab === 'diagnostics'
-                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B]'
+                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B] font-semibold'
                       : 'border-transparent text-[#555C62] hover:text-[#20252B]'
                   }`}
                 >
@@ -968,10 +986,11 @@ export const TrainerWorkspace: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  data-testid="inspector-tab-ic"
                   onClick={() => setInspectorTab('ic')}
-                  className={`py-2 px-1 text-center border-b-2 transition-colors cursor-pointer ${
+                  className={`py-2 px-1 text-center border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                     inspectorTab === 'ic'
-                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B]'
+                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B] font-semibold'
                       : 'border-transparent text-[#555C62] hover:text-[#20252B]'
                   }`}
                 >
@@ -980,9 +999,9 @@ export const TrainerWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setInspectorTab('wires')}
-                  className={`py-2 px-1 text-center border-b-2 transition-colors cursor-pointer ${
+                  className={`py-2 px-1 text-center border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                     inspectorTab === 'wires'
-                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B]'
+                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B] font-semibold'
                       : 'border-transparent text-[#555C62] hover:text-[#20252B]'
                   }`}
                 >
@@ -991,9 +1010,9 @@ export const TrainerWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setInspectorTab('clock')}
-                  className={`py-2 px-1 text-center border-b-2 transition-colors cursor-pointer ${
+                  className={`py-2 px-1 text-center border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                     inspectorTab === 'clock'
-                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B]'
+                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B] font-semibold'
                       : 'border-transparent text-[#555C62] hover:text-[#20252B]'
                   }`}
                 >
@@ -1007,7 +1026,7 @@ export const TrainerWorkspace: React.FC = () => {
                 onClick={() => setInspectorCollapsed(true)}
                 title="Minimize Inspector Horizontally"
                 aria-label="Minimize Inspector Horizontally"
-                className="px-2 py-2 text-[#303840] hover:bg-[#C9C9C3] hover:text-[#20252B] border-l border-[#C9C9C3] transition-colors cursor-pointer"
+                className="px-2 py-2 text-[#303840] hover:bg-[#C9C9C3] hover:text-[#20252B] border-l border-[#C9C9C3] transition-colors cursor-pointer shrink-0"
               >
                 <PanelRightClose className="w-4 h-4" />
               </button>
@@ -1067,10 +1086,87 @@ export const TrainerWorkspace: React.FC = () => {
                 </div>
               )}
 
-              {/* TAB 2: PLACED ICs & PIN STATES + 6116 MEMORY INSPECTOR */}
+              {/* TAB 2: PREBUILT EXPERIMENT TRUTH TABLE COMPANION OR CUSTOM IC INSPECTOR */}
               {inspectorTab === 'ic' && (
                 <div className="space-y-3">
-                  {circuit.placedICs.length === 0 ? (
+                  {loadedExperiment ? (
+                    <>
+                      {/* Live Experiment Truth Table, Pin Key & Procedure (replaces Internal Logic & Live Pin States) */}
+                      <InspectorExperimentPanel
+                        experiment={loadedExperiment.experiment}
+                        part={loadedExperiment.part}
+                      />
+
+                      {/* Keep live 6116 SRAM contents visible when testing Exp 12 */}
+                      {(() => {
+                        const ramIC = circuit.placedICs.find((ic) => ic.partNumber === '6116');
+                        const ramRt = ramIC ? simulation.icStates[ramIC.instanceId] : undefined;
+                        if (!ramIC || !ramRt?.internalMemory) return null;
+                        return (
+                          <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded overflow-hidden">
+                            <div className="px-3 py-1.5 bg-[#DAD9D3] border-b border-[#C9C9C3] text-[11px] font-mono font-semibold">
+                              6116 SRAM Contents (0x00–0x1F)
+                            </div>
+                            <div className="p-2 font-mono text-[10.5px] grid grid-cols-4 gap-1 tabular-nums">
+                              {Array.from({ length: 32 }).map((_, addr) => {
+                                const val = ramRt.internalMemory![addr] ?? 0;
+                                return (
+                                  <div
+                                    key={addr}
+                                    className={`px-1.5 py-0.5 rounded border ${
+                                      val !== 0
+                                        ? 'bg-[#456A83]/15 border-[#456A83] font-semibold'
+                                        : 'bg-white border-[#E5E5E1] text-[#747C82]'
+                                    }`}
+                                  >
+                                    {addr.toString(16).padStart(2, '0').toUpperCase()}:
+                                    {val.toString(16).padStart(2, '0').toUpperCase()}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {/* Compact Installed ICs Reference Strip */}
+                      {circuit.placedICs.length > 0 && (
+                        <div className="bg-white border border-[#C9C9C3] rounded overflow-hidden">
+                          <div className="px-2.5 py-1.5 bg-[#DAD9D3] border-b border-[#C9C9C3] text-[11px] font-semibold text-[#20252B]">
+                            Installed ICs ({circuit.placedICs.length})
+                          </div>
+                          <div className="divide-y divide-[#ECEBE6]">
+                            {circuit.placedICs.map((ic) => {
+                              const loc =
+                                ic.placement.kind === 'zif'
+                                  ? ic.placement.socketId.replace('ZIF', 'Soc-')
+                                  : `Col ${ic.placement.startCol}`;
+                              return (
+                                <div
+                                  key={ic.instanceId}
+                                  className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] font-mono"
+                                >
+                                  <span className="flex items-center gap-1.5 text-[#20252B] font-semibold">
+                                    <Cpu className="w-3 h-3 text-[#456A83] shrink-0" />
+                                    {ic.partNumber}
+                                    <span className="text-[#6B727A] font-normal">({loc})</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-label={`Remove ${ic.partNumber}`}
+                                    onClick={() => removeIC(ic.instanceId)}
+                                    className="p-0.5 text-[#747C82] hover:text-[#B83A32] rounded cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  ) : circuit.placedICs.length === 0 ? (
                     <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded p-4 text-center text-xs text-[#747C82]">
                       No ICs installed. Click any empty socket on the trainer board to pick an IC, or use
                       the toolbar above (+Soc1..+Soc4 for 14/16-pin, +Soc5 for 14/16/24-pin).
