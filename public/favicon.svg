@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="LogicBench DIP IC Icon">
+  <rect width="64" height="64" rx="12" fill="#20252B"/>
+  <!-- Left DIP Pins -->
+  <rect x="10" y="14" width="8" height="4" rx="1" fill="#C5CCD4"/>
+  <rect x="10" y="24" width="8" height="4" rx="1" fill="#C5CCD4"/>
+  <rect x="10" y="34" width="8" height="4" rx="1" fill="#C5CCD4"/>
+  <rect x="10" y="44" width="8" height="4" rx="1" fill="#C5CCD4"/>
+  <!-- Right DIP Pins -->
+  <rect x="46" y="14" width="8" height="4" rx="1" fill="#8CE0AC"/>
+  <rect x="46" y="24" width="8" height="4" rx="1" fill="#C5CCD4"/>
+  <rect x="46" y="34" width="8" height="4" rx="1" fill="#C5CCD4"/>
+  <rect x="46" y="44" width="8" height="4" rx="1" fill="#C5CCD4"/>
+  <!-- IC Package Body -->
+  <rect x="18" y="8" width="28" height="48" rx="3" fill="#28313A" stroke="#8CE0AC" stroke-width="2"/>
+  <!-- Pin-1 Orientation Notch -->
+  <path d="M 27 8 A 5 5 0 0 0 37 8" fill="#20252B" stroke="#8CE0AC" stroke-width="1.5"/>
+  <!-- Pin-1 Dot -->
+  <circle cx="23" cy="14" r="2" fill="#8CE0AC"/>
+  <!-- Logic Gate Symbol / Monogram -->
+  <text x="32" y="37" text-anchor="middle" font-family="monospace" font-size="12" font-weight="bold" fill="#F1F0EB">LB</text>
+</svg>

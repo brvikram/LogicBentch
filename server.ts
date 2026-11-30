@@ -16,6 +16,10 @@ async function startServer() {
     res.json({ status: 'ok', service: 'logicbench' });
   });
 
+  app.get('/google72a1fb227b1fbca1.html', (_req, res) => {
+    res.type('text/html').send('google-site-verification: google72a1fb227b1fbca1.html');
+  });
+
   // Engineering Diagnostics & Circuit Analysis endpoint using Gemini 4 Carbon High Thinking
   app.post('/api/diagnostics/analyze', async (req, res) => {
     const apiKey = process.env.GEMINI_API_KEY;

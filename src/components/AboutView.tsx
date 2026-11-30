@@ -16,6 +16,15 @@ import { LogicText } from './LogicLabel';
 export const AboutView: React.FC = () => {
   const setActiveView = useLabStore((s) => s.setActiveView);
 
+  const handleNavClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    view: 'workspace' | 'experiments' | 'library'
+  ) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    setActiveView(view);
+  };
+
   return (
     <main
       data-testid="about-us-view"
@@ -43,30 +52,30 @@ export const AboutView: React.FC = () => {
                 faulty lab hardware.
               </p>
               <div className="pt-1 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveView('workspace')}
+                <a
+                  href="/trainer"
+                  onClick={(e) => handleNavClick(e, 'workspace')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#4A708B] hover:bg-[#57809D] text-white text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <span>Open Virtual DKT Lab</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('experiments')}
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+                <a
+                  href="/experiments"
+                  onClick={(e) => handleNavClick(e, 'experiments')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#20272F] hover:bg-[#1A2027] border border-[#3E4956] text-[#F1F0EB] text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <FlaskConical className="w-3.5 h-3.5 text-[#8CE0AC]" />
+                  <FlaskConical className="w-3.5 h-3.5 text-[#8CE0AC]" aria-hidden="true" />
                   <span>Try DKT Experiments</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('library')}
+                </a>
+                <a
+                  href="/ic-library"
+                  onClick={(e) => handleNavClick(e, 'library')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#20272F] hover:bg-[#1A2027] border border-[#3E4956] text-[#F1F0EB] text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-[#C5CCD4]" />
+                  <BookOpen className="w-3.5 h-3.5 text-[#C5CCD4]" aria-hidden="true" />
                   <span>Explore IC Pinouts</span>
-                </button>
+                </a>
               </div>
             </div>
 

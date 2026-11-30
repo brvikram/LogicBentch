@@ -3,27 +3,131 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LogicBench — Virtual Digital Electronics Trainer Laboratory</title>
+    <title>LogicBench — Virtual Digital Electronics Laboratory &amp; IC Simulator</title>
     <meta
       name="description"
-      content="Virtual Digital Electronics Trainer Laboratory created by B R Vikram featuring 25 authentic TTL/CMOS/SRAM ICs, 5 universal IC sockets, physical patch cords, 12 curriculum lab experiments, and real-time digital simulation."
+      content="Explore LogicBench, an interactive virtual digital electronics laboratory. Build and test circuits using TTL, CMOS and SRAM IC models, virtual breadboards, circuit connections and guided experiments."
     />
-    <meta property="og:title" content="LogicBench — Virtual Digital Electronics Trainer Laboratory" />
+    <meta name="author" content="B R Vikram" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#20252B" />
+
+    <!-- GOOGLE_SEARCH_CONSOLE_VERIFICATION: Paste your Google Search Console HTML meta tag immediately below this comment -->
+    <!-- Example: <meta name="google-site-verification" content="YOUR_VERIFICATION_TOKEN" /> -->
+
+    <link rel="canonical" href="https://logicbentch.brvikram07.workers.dev/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Open Graph / Social Sharing Metadata -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="LogicBench" />
+    <meta property="og:locale" content="en_US" />
+    <meta
+      property="og:title"
+      content="LogicBench — Virtual Digital Electronics Laboratory &amp; IC Simulator"
+    />
     <meta
       property="og:description"
-      content="Virtual Digital Electronics Trainer Laboratory created by B R Vikram featuring 25 authentic TTL/CMOS/SRAM ICs, 5 universal IC sockets, physical patch cords, 12 curriculum lab experiments, and real-time digital simulation."
+      content="Explore LogicBench, an interactive virtual digital electronics laboratory. Build and test circuits using TTL, CMOS and SRAM IC models, virtual breadboards, circuit connections and guided experiments."
     />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:url" content="https://logicbentch.brvikram07.workers.dev/" />
+
+    <!-- Twitter Card Metadata -->
+    <meta name="twitter:card" content="summary" />
+    <meta
+      name="twitter:title"
+      content="LogicBench — Virtual Digital Electronics Laboratory &amp; IC Simulator"
+    />
+    <meta
+      name="twitter:description"
+      content="Explore LogicBench, an interactive virtual digital electronics laboratory. Build and test circuits using TTL, CMOS and SRAM IC models, virtual breadboards, circuit connections and guided experiments."
+    />
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Schema.org Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://logicbentch.brvikram07.workers.dev/#website",
+            "name": "LogicBench",
+            "alternateName": "LogicBench — Virtual Digital Electronics Trainer Laboratory",
+            "url": "https://logicbentch.brvikram07.workers.dev/",
+            "inLanguage": "en",
+            "description": "Explore LogicBench, an interactive virtual digital electronics laboratory. Build and test circuits using TTL, CMOS and SRAM IC models, virtual breadboards, circuit connections and guided experiments.",
+            "creator": {
+              "@type": "Person",
+              "name": "B R Vikram",
+              "email": "brvikram07@gmail.com"
+            }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://logicbentch.brvikram07.workers.dev/#application",
+            "name": "LogicBench",
+            "url": "https://logicbentch.brvikram07.workers.dev/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web",
+            "inLanguage": "en",
+            "description": "Interactive virtual digital electronics trainer laboratory featuring 25 datasheet-verified TTL, CMOS, and 6116 SRAM IC models, 5 universal IC sockets, physical patch-cord routing, 12 curriculum lab experiments, and real-time 4-state digital simulation.",
+            "creator": {
+              "@type": "Person",
+              "name": "B R Vikram",
+              "email": "brvikram07@gmail.com"
+            },
+            "author": {
+              "@type": "Person",
+              "name": "B R Vikram"
+            },
+            "featureList": [
+              "Virtual Digital Trainer Kit (DKT) with 5 universal DIP sockets (four 16-pin sockets and one 24-pin static RAM socket)",
+              "Mandatory +5V (VCC) and GND power-rail validation",
+              "25 datasheet-verified TTL 74xx, CMOS 4077, and 6116 2K x 8 Static RAM integrated circuit models",
+              "16 digital input toggle switches (SW0-SW15) and 16 logic output LEDs (L0-L15)",
+              "Manual push-button clock, single-step pulse, and adjustable automatic clock generator",
+              "Onboard common-anode 7-segment display (LTS542)",
+              "12 guided university curriculum lab experiments with 29 prebuilt circuits and live truth-table verification",
+              "Web Worker event-driven 4-state logic simulation engine (0, 1, X, Z)",
+              "Local IndexedDB persistence and portable .logicbench.json project export/import"
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-[#F1F0EB] text-[#20252B] antialiased selection:bg-[#456A83]/20 selection:text-[#20252B]">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width: 960px; margin: 2rem auto; padding: 1.5rem; font-family: sans-serif; color: #20252B;">
+        <h1>LogicBench — Virtual Digital Electronics Laboratory &amp; IC Simulator</h1>
+        <p>
+          LogicBench is an interactive virtual digital electronics trainer laboratory created by
+          <strong>B R Vikram</strong>. Build and verify real digital circuits using 25 authentic
+          TTL (74xx), CMOS (4077), and 6116 Static RAM integrated circuits across 5 DIP sockets
+          with explicit +5V and GND power rails, 16 switches, 16 logic LEDs, clock generators, and
+          a 7-segment display.
+        </p>
+        <nav aria-label="LogicBench Public Sections">
+          <h2>Explore LogicBench Sections</h2>
+          <ul>
+            <li><a href="/">Dashboard — Virtual Digital Electronics Laboratory</a></li>
+            <li><a href="/trainer">Digital Trainer Kit (DKT) Workspace</a></li>
+            <li><a href="/ic-library">25-IC Semiconductor Datasheet &amp; Pinout Library</a></li>
+            <li><a href="/experiments">12 Guided Digital Electronics Lab Experiments</a></li>
+            <li><a href="/about">About LogicBench &amp; Creator B R Vikram</a></li>
+          </ul>
+        </nav>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

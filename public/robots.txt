@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://logicbentch.brvikram07.workers.dev/sitemap.xml

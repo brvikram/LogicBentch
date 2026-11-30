@@ -1,6 +1,6 @@
 {
   "name": "LogicBench",
-  "description": "Virtual Digital Electronics Trainer Laboratory created by B R Vikram featuring 25 authentic TTL/CMOS/SRAM ICs, 5 universal IC sockets, physical patch cords, 12 curriculum lab experiments, and real-time digital simulation.",
+  "description": "Explore LogicBench, an interactive virtual digital electronics laboratory. Build and test circuits using TTL, CMOS and SRAM IC models, virtual breadboards, circuit connections and guided experiments.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
