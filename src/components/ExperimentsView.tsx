@@ -775,7 +775,7 @@ export const ExperimentsView: React.FC = () => {
                                         <button
                                           type="button"
                                           disabled={Boolean(runningTableId) || loadingPreset}
-                                          title="Open this row live on the DT-1004 trainer board"
+                                          title="Open this row live on the Digital Trainer Board"
                                           onClick={() => void handleTryRowOnTrainer(row)}
                                           className="px-2 py-0.5 text-[11px] font-sans font-medium bg-[#F1F0EB] border border-[#C9C9C3] text-[#303840] rounded hover:bg-[#E5EEF5] hover:border-[#456A83] disabled:opacity-50 cursor-pointer"
                                         >
@@ -823,8 +823,8 @@ export const ExperimentsView: React.FC = () => {
             {showWiring && (
               <div className="p-3 space-y-2 border-t border-[#C9C9C3]">
                 <p className="text-[11px] text-[#555C62]">
-                  DT-1004 sockets supply +5V and GND automatically when power is ON — only connect
-                  the signal wires below.
+                  Each socket provides dedicated +5V (top) and GND (bottom) jacks — connect your
+                  IC&apos;s VCC and GND pins along with the signal wires below.
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">

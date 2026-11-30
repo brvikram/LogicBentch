@@ -15,18 +15,21 @@ export const TopNav: React.FC<TopNavProps> = ({ onSaveAndExport }) => {
     { id: 'workspace', label: 'Trainer Lab' },
     { id: 'library', label: 'IC Library' },
     { id: 'experiments', label: 'Experiments' },
+    { id: 'about', label: 'About Us' },
   ];
 
   return (
     <header className="min-h-11 sm:h-11 bg-[#20252B] text-[#F1F0EB] border-b border-[#303840] px-3 sm:px-5 py-1.5 sm:py-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-1.5 shrink-0">
-      {/* Zone 1: Single-line Brand Wordmark */}
-      <button
-        type="button"
-        onClick={() => setActiveView('dashboard')}
-        className="text-sm sm:text-base font-semibold tracking-tight text-[#F1F0EB] whitespace-nowrap shrink-0 hover:text-white transition-colors cursor-pointer"
-      >
-        LogicBench
-      </button>
+      {/* Zone 1: Brand Wordmark */}
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => setActiveView('dashboard')}
+          className="text-sm sm:text-base font-semibold tracking-tight text-[#F1F0EB] whitespace-nowrap hover:text-white transition-colors cursor-pointer"
+        >
+          LogicBench
+        </button>
+      </div>
 
       {/* Zone 2: Concise single-line navigation links */}
       <nav

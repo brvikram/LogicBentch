@@ -606,12 +606,17 @@ function pinStrokeColor(pinStates: Record<number, LogicLevel> | undefined, pin: 
   return '#747C82';
 }
 
-function renderDipPinoutDiagram(ic: ICDefinition, pinStates?: Record<number, LogicLevel>) {
+function renderDipPinoutDiagram(
+  ic: ICDefinition,
+  pinStates: Record<number, LogicLevel> | undefined,
+  targetSvgH: number
+) {
   const half = ic.pinCount / 2;
-  const rowH = 22;
+  const minSvgH = half * 26 + 56;
+  const svgH = Math.max(targetSvgH, minSvgH);
   const bodyTop = 36;
-  const bodyH = half * rowH + 10;
-  const svgH = bodyTop + bodyH + 18;
+  const bodyH = svgH - bodyTop - 16;
+  const rowStep = (bodyH - 24) / Math.max(1, half - 1);
 
   return (
     <svg viewBox={`0 0 460 ${svgH}`} className="w-full h-auto block">
@@ -635,39 +640,62 @@ function renderDipPinoutDiagram(ic: ICDefinition, pinStates?: Record<number, Log
       >
         {ic.partNumber} PHYSICAL {ic.packageType} PINOUT DIAGRAM (PINS 1–{ic.pinCount})
       </text>
+      <text
+        x={446}
+        y={22}
+        textAnchor="end"
+        fill="#587965"
+        fontSize={9}
+        fontWeight={600}
+        fontFamily="IBM Plex Mono, monospace"
+      >
+        TOP VIEW · {ic.pinCount} PINS
+      </text>
 
-      {/* Central DIP Body */}
+      {/* Central DIP Body — Larger, full-proportion package */}
       <rect
-        x={160}
+        x={152}
         y={bodyTop}
-        width={140}
+        width={156}
         height={bodyH}
-        rx={4}
+        rx={5}
         fill="#252B32"
         stroke="#181C20"
-        strokeWidth={1.5}
+        strokeWidth={1.6}
       />
       {/* Pin 1 Notch */}
       <path
-        d={`M 212 ${bodyTop} A 18 14 0 0 0 248 ${bodyTop}`}
+        d={`M 210 ${bodyTop} A 20 15 0 0 0 250 ${bodyTop}`}
         fill="#F7F6F2"
         stroke="#181C20"
-        strokeWidth={1.2}
+        strokeWidth={1.3}
       />
-      <circle cx={174} cy={bodyTop + 14} r={3} fill="#D6D5CE" />
+      <circle cx={168} cy={bodyTop + 14} r={3.4} fill="#D6D5CE" />
 
-      {/* Center Vertical IC Marking */}
+      {/* Center IC Marking */}
       <text
         x={230}
-        y={bodyTop + bodyH / 2}
+        y={bodyTop + bodyH / 2 - 7}
         textAnchor="middle"
         dominantBaseline="middle"
         fill="#F1F0EB"
-        fontSize={12}
+        fontSize={13.5}
         fontWeight={700}
         fontFamily="IBM Plex Mono, monospace"
       >
         IC {ic.partNumber}
+      </text>
+      <text
+        x={230}
+        y={bodyTop + bodyH / 2 + 10}
+        textAnchor="middle"
+        dominantBaseline="middle"
+        fill="#9AA5B1"
+        fontSize={9.5}
+        fontWeight={600}
+        fontFamily="IBM Plex Mono, monospace"
+      >
+        {ic.family} · {ic.packageType}
       </text>
 
       {Array.from({ length: half }).map((_, idx) => {
@@ -675,7 +703,7 @@ function renderDipPinoutDiagram(ic: ICDefinition, pinStates?: Record<number, Log
         const rightPinNum = ic.pinCount - idx;
         const leftPin = ic.pins.find((p) => p.pin === leftPinNum);
         const rightPin = ic.pins.find((p) => p.pin === rightPinNum);
-        const py = bodyTop + 14 + idx * rowH;
+        const py = bodyTop + 12 + idx * rowStep;
 
         const leftDir =
           leftPin?.direction === 'power-vcc'
@@ -702,69 +730,69 @@ function renderDipPinoutDiagram(ic: ICDefinition, pinStates?: Record<number, Log
           <g key={idx}>
             {/* Left Lead Box */}
             <rect
-              x={136}
-              y={py - 7}
-              width={24}
-              height={14}
+              x={124}
+              y={py - 8.5}
+              width={28}
+              height={17}
+              rx={2}
               fill="#E5E5E1"
               stroke="#303840"
-              strokeWidth={1}
+              strokeWidth={1.1}
             />
             <text
-              x={148}
-              y={py + 3}
+              x={138}
+              y={py + 3.5}
               textAnchor="middle"
               fill="#20252B"
-              fontSize={8.8}
+              fontSize={9.8}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
             >
               {leftPinNum}
             </text>
-            <text
-              x={130}
-              y={py + 3}
+            <SvgLogicText
+              x={117}
+              y={py + 3.5}
+              text={`${leftPin?.name ?? ''} (${leftDir})${pinStateBadgeText(pinStates, leftPinNum)}`}
               textAnchor="end"
               fill={leftDir === 'OUT' ? '#3B5746' : leftDir === 'VCC' ? '#B83A32' : '#20252B'}
-              fontSize={9}
-              fontWeight={600}
+              fontSize={10}
+              fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
-            >
-              {leftPin?.name} ({leftDir}){pinStateBadgeText(pinStates, leftPinNum)}
-            </text>
+            />
 
             {/* Right Lead Box */}
             <rect
-              x={300}
-              y={py - 7}
-              width={24}
-              height={14}
+              x={308}
+              y={py - 8.5}
+              width={28}
+              height={17}
+              rx={2}
               fill="#E5E5E1"
               stroke="#303840"
-              strokeWidth={1}
+              strokeWidth={1.1}
             />
             <text
-              x={312}
-              y={py + 3}
+              x={322}
+              y={py + 3.5}
               textAnchor="middle"
               fill="#20252B"
-              fontSize={8.8}
+              fontSize={9.8}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
             >
               {rightPinNum}
             </text>
-            <text
-              x={330}
-              y={py + 3}
+            <SvgLogicText
+              x={343}
+              y={py + 3.5}
+              text={`${rightPin?.name ?? ''} (${rightDir})${pinStateBadgeText(pinStates, rightPinNum)}`}
               textAnchor="start"
               fill={rightDir === 'OUT' ? '#3B5746' : rightDir === 'VCC' ? '#B83A32' : '#20252B'}
-              fontSize={9}
-              fontWeight={600}
+              fontSize={10}
+              fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
-            >
-              {rightPin?.name} ({rightDir}){pinStateBadgeText(pinStates, rightPinNum)}
-            </text>
+            />
           </g>
         );
       })}
@@ -781,6 +809,18 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
   const gateUnits = getGateUnits(ic.partNumber);
   const vccPin = ic.pins.find((p) => p.direction === 'power-vcc');
   const gndPin = ic.pins.find((p) => p.direction === 'power-gnd');
+
+  // Compute a unified SVG height so switching between Internal Logic and DIP Pinout never shrinks or shifts layout
+  const halfPins = ic.pinCount / 2;
+  const minDipSvgH = halfPins * 26 + 56;
+  const baseInternalSvgH = gateUnits
+    ? gateUnits.length * (compact ? 54 : 58) + 46
+    : (() => {
+        const spec = getFunctionalBlockSpec(ic.partNumber);
+        const maxSideRows = Math.max(spec.leftPins.length, spec.rightPins.length);
+        return Math.max(158, maxSideRows * 20 + 26) + 84;
+      })();
+  const sharedSvgH = Math.max(baseInternalSvgH, minDipSvgH);
 
   return (
     <div className="w-full space-y-1.5" data-testid={`internal-diagram-${ic.partNumber}`}>
@@ -816,11 +856,11 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
       </div>
 
       {diagramMode === 'pinout' ? (
-        renderDipPinoutDiagram(ic, pinStates)
+        renderDipPinoutDiagram(ic, pinStates, sharedSvgH)
       ) : gateUnits ? (
         (() => {
-          const rowH = compact ? 54 : 58;
-          const svgH = gateUnits.length * rowH + 46;
+          const svgH = sharedSvgH;
+          const rowH = (svgH - 46) / gateUnits.length;
           return (
             <svg viewBox={`0 0 460 ${svgH}`} className="w-full h-auto block">
               <rect
@@ -857,8 +897,9 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
 
               {gateUnits.map((g, idx) => {
                 const topY = 34 + idx * rowH;
+                const boxH = rowH - 6;
                 const gateX = 196;
-                const gateY = topY + 6;
+                const gateY = topY + (boxH - 32) / 2;
                 const outEndX =
                   g.type === 'AND' || g.type === 'OR' || g.type === 'XOR'
                     ? gateX + 36
@@ -870,7 +911,7 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       x={12}
                       y={topY}
                       width={436}
-                      height={rowH - 6}
+                      height={boxH}
                       rx={3.5}
                       fill="#FFFFFF"
                       stroke="#E0DFD9"
@@ -962,9 +1003,8 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
       ) : (
         (() => {
           const spec = getFunctionalBlockSpec(ic.partNumber);
-          const maxSideRows = Math.max(spec.leftPins.length, spec.rightPins.length);
-          const bodyH = Math.max(158, maxSideRows * 20 + 26);
-          const svgH = bodyH + 84;
+          const svgH = sharedSvgH;
+          const bodyH = svgH - 84;
 
           return (
             <svg viewBox={`0 0 460 ${svgH}`} className="w-full h-auto block">

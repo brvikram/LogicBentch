@@ -1200,13 +1200,13 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
         onContextMenu={handleSvgContextMenu}
         data-testid="trainer-board-svg"
       >
-        {/* Main DT-1004 Chassis */}
+        {/* Main Digital Trainer Chassis */}
         <rect x={4} y={4} width={boardWidth - 8} height={BOARD_HEIGHT - 8} rx={8} fill="#20252B" stroke="#47505A" strokeWidth={1.5} />
         <rect x={16} y={16} width={boardWidth - 32} height={BOARD_HEIGHT - 32} rx={5} fill="#303840" stroke="#47505A" strokeWidth={1} />
 
         {/* Model Plate */}
         <text x={32} y={37} fill="#F1F0EB" fontSize={14.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">
-          LOGICBENCH DT-1004 DIGITAL TRAINER
+          LOGICBENCH DIGITAL ELECTRONICS TRAINER
         </text>
         <text x={boardWidth - 32} y={37} textAnchor="end" fill="#B5BDC4" fontSize={11.2} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
           CLICK EMPTY SOCKET TO INSERT IC · DRAG ACROSS WIRES TO SELECT · DRAG IC TO DUSTBIN

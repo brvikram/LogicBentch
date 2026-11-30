@@ -59,17 +59,17 @@ export const DashboardView: React.FC = () => {
             {/* Left: Title, Description & Primary Actions */}
             <div className="lg:col-span-7 space-y-1.5 lg:pr-4">
               <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#9AA5B1]">
-                DT-1004 UNIVERSAL DIGITAL CIRCUIT TRAINER
+                UNIVERSAL DIGITAL ELECTRONICS VIRTUAL TRAINER
               </div>
               <h1 className="text-xl sm:text-[24px] font-bold text-white tracking-tight leading-tight">
                 LogicBench Virtual Laboratory
               </h1>
               <p className="text-xs sm:text-[13px] text-[#C5CCD4] leading-snug max-w-xl">
                 Build and verify real digital electronics circuits manually. Insert TTL, CMOS, and
-                static RAM packages into the five IC sockets, route physical patch cords, apply
-                clock transitions, and observe authentic IC-level behavior.
+                static RAM packages into the five IC sockets, wire explicit +5V and GND power
+                rails, route physical patch cords, and observe authentic IC-level behavior.
               </p>
-              <div className="pt-1.5 flex flex-wrap items-center gap-2.5">
+              <div className="pt-1.5 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveView('workspace')}
@@ -81,7 +81,7 @@ export const DashboardView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded bg-[#20272F] hover:bg-[#1A2027] border border-[#3E4956] text-[#F1F0EB] text-xs font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-[#20272F] hover:bg-[#1A2027] border border-[#3E4956] text-[#F1F0EB] text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <FolderOpen className="w-3.5 h-3.5 text-[#C5CCD4]" />
                   <span>Open Project File</span>
@@ -185,7 +185,7 @@ export const DashboardView: React.FC = () => {
                 Active Session Tip
               </div>
               <p className="text-[11.5px] text-[#555C64] leading-snug">
-                Click any empty socket on the DT-1004 board to browse and insert an IC. Use{' '}
+                Click any empty socket on the Digital Trainer Board to browse and insert an IC. Use{' '}
                 <span className="font-mono font-semibold text-[#1A1E24]">Save Project</span> in the
                 top bar anytime to save your circuit locally as JSON.
               </p>
@@ -213,10 +213,14 @@ export const DashboardView: React.FC = () => {
                     </h2>
                   </div>
                 </div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#D5D4CE] bg-[#F8F7F4] text-[11px] font-mono text-[#38414B]">
+                <button
+                  type="button"
+                  onClick={() => setActiveView('about')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#D5D4CE] bg-[#F8F7F4] hover:border-[#4A708B] text-[11px] font-mono text-[#38414B] transition-colors cursor-pointer"
+                >
                   <HeartHandshake className="w-3.5 h-3.5 text-[#587965]" />
-                  <span>Made for Stress-Free Learning</span>
-                </div>
+                  <span>About Us &amp; Platform Guide →</span>
+                </button>
               </div>
 
               {/* Feel-Good Encouraging Message */}
@@ -276,7 +280,7 @@ export const DashboardView: React.FC = () => {
                     <Cpu className="w-4 h-4 text-[#242B33]" />
                     <ArrowRight className="w-3.5 h-3.5 text-[#8A9199] group-hover:text-[#1A1E24] transition-colors" />
                   </div>
-                  <div className="text-xs font-semibold text-[#1A1E24]">DT-1004 Bench</div>
+                  <div className="text-xs font-semibold text-[#1A1E24]">Digital Trainer Bench</div>
                   <div className="text-[11px] text-[#5B636B] mt-0.5 leading-snug">
                     Wire custom designs freely with live input &amp; output pin labeling.
                   </div>

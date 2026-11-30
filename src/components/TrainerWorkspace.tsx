@@ -4,14 +4,12 @@ import {
   CheckCircle2,
   ChevronDown,
   Cpu,
-  Download,
   Info,
   PanelRightClose,
   PanelRightOpen,
   RotateCcw,
   Redo2,
   Search,
-  Sparkles,
   Trash2,
   Undo2,
   X,
@@ -23,7 +21,6 @@ import {
   formatDirectionTag,
   getDisplayedZifPinInfo,
 } from '../simulation/netlist';
-import { saveProjectFileToDisk } from '../storage/projectStorage';
 import { useLabStore } from '../store/useLabStore';
 import { BOARD_HEIGHT, BOARD_WIDTH, WIRE_COLOR_HEX } from '../trainer/boardLayout';
 import { ICDefinition, PlacedIC, WireColor, ZIFSocketId } from '../types/circuit';
@@ -206,7 +203,6 @@ export const TrainerWorkspace: React.FC = () => {
   const redo = useLabStore((s) => s.redo);
   const resetCircuit = useLabStore((s) => s.resetCircuit);
   const renameProject = useLabStore((s) => s.renameProject);
-  const setAdvisorOpen = useLabStore((s) => s.setAdvisorOpen);
 
   const setClockFrequency = useLabStore((s) => s.setClockFrequency);
   const setClockDutyCycle = useLabStore((s) => s.setClockDutyCycle);
@@ -502,11 +498,6 @@ export const TrainerWorkspace: React.FC = () => {
     circuit.pulse.level,
     tickPulseLevel,
   ]);
-
-  const handleExportJson = async () => {
-    await useLabStore.getState().saveCurrentProject();
-    await saveProjectFileToDisk(useLabStore.getState().project);
-  };
 
   const quickCompat16 = canInsertIntoZif(quickICPart, 'ZIF1');
   const quickCompat24 = canInsertIntoZif(quickICPart, 'ZIF5');
@@ -832,16 +823,6 @@ export const TrainerWorkspace: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={handleExportJson}
-            aria-label="Export project JSON"
-            title="Export Project JSON"
-            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] whitespace-nowrap cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden xl:inline">Export</span>
-          </button>
-          <button
-            type="button"
             onClick={() => setShowResetConfirmModal(true)}
             aria-label="Reset trainer circuit"
             title="Reset Trainer Circuit"
@@ -850,20 +831,12 @@ export const TrainerWorkspace: React.FC = () => {
             <RotateCcw className="w-3.5 h-3.5" />
             Reset
           </button>
-          <button
-            type="button"
-            onClick={() => setAdvisorOpen(true)}
-            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] whitespace-nowrap cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            Advisor
-          </button>
         </div>
       </div>
 
       {/* Main Split: Zero-Scroll Exact-Aspect Trainer Canvas + Minimizable Right Inspector */}
       <div className="flex-1 min-h-0 overflow-hidden flex flex-col lg:flex-row">
-        {/* DT-1004 Hardware Board Stage — fits 100% inside viewport with tight side margins and zero stretching */}
+        {/* Hardware Board Stage — fits 100% inside viewport with tight side margins and zero stretching */}
         <div
           ref={stageRef}
           data-testid="trainer-board-stage"
@@ -1523,7 +1496,7 @@ export const TrainerWorkspace: React.FC = () => {
 
             <div className="p-4 space-y-3 text-xs text-[#303840]">
               <p className="leading-relaxed">
-                Are you sure you want to reset the <strong>DT-1004 Digital Trainer Kit</strong>? This
+                Are you sure you want to reset the <strong>LogicBench Digital Trainer Kit</strong>? This
                 action will clear all inserted ICs from sockets <strong>Soc-1..Soc-5</strong>,
                 disconnect all patch cords, and return all input switches and clock generators to
                 their default laboratory state.

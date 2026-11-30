@@ -29,7 +29,7 @@ export function createEmptyCircuit(): CircuitSnapshot {
 
 export function createNewProject(
   name = 'Untitled Trainer Circuit',
-  description = 'DT-1004 digital laboratory workspace'
+  description = 'LogicBench digital electronics laboratory workspace'
 ): ProjectDocument {
   const now = new Date().toISOString();
   return {

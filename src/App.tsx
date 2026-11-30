@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { AboutView } from './components/AboutView';
 import { DashboardView } from './components/DashboardView';
-import { DiagnosticsAdvisorModal } from './components/DiagnosticsAdvisorModal';
 import { ExperimentsView } from './components/ExperimentsView';
 import { ICLibraryView } from './components/ICLibraryView';
 import { TopNav } from './components/TopNav';
@@ -47,8 +47,7 @@ export default function App() {
       {activeView === 'workspace' && <TrainerWorkspace />}
       {activeView === 'library' && <ICLibraryView />}
       {activeView === 'experiments' && <ExperimentsView />}
-
-      <DiagnosticsAdvisorModal />
+      {activeView === 'about' && <AboutView />}
 
       {saveToast && (
         <div

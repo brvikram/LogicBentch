@@ -27,7 +27,7 @@ import {
   ZIFSocketId,
 } from '../types/circuit';
 
-export type AppView = 'dashboard' | 'workspace' | 'library' | 'experiments';
+export type AppView = 'dashboard' | 'workspace' | 'library' | 'experiments' | 'about';
 
 interface LabState {
   activeView: AppView;
@@ -140,7 +140,7 @@ function cloneCircuit(c: CircuitSnapshot): CircuitSnapshot {
   };
 }
 
-const initialProject = createNewProject('Lab Bench 01', 'DT-1004 Digital Trainer Circuit');
+const initialProject = createNewProject('Lab Bench 01', 'LogicBench Digital Trainer Circuit');
 
 const emptySimulation: SimulationSnapshot = {
   simTimeNs: 0,
