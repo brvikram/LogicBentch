@@ -92,7 +92,7 @@ describe('LogicBench SEO, Routing, Sitemap, Robots & JSON-LD Validation', () => 
     const xml = fs.readFileSync(sitemapPath, 'utf8');
 
     assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
-    assert.match(xml, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+    assert.match(xml, /<urlset\s+xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
 
     const locMatches = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     const expectedUrls = PUBLIC_INDEXABLE_ROUTES.map((r) => r.metadata.canonicalUrl);
