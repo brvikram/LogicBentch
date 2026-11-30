@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Cpu,
+  Download,
   Info,
   PanelRightClose,
   PanelRightOpen,
@@ -21,6 +22,7 @@ import {
   formatDirectionTag,
   getDisplayedZifPinInfo,
 } from '../simulation/netlist';
+import { saveProjectFileToDisk } from '../storage/projectStorage';
 import { useLabStore } from '../store/useLabStore';
 import { BOARD_HEIGHT, BOARD_WIDTH, WIRE_COLOR_HEX } from '../trainer/boardLayout';
 import { ICDefinition, PlacedIC, WireColor, ZIFSocketId } from '../types/circuit';
@@ -172,7 +174,11 @@ function formatTerminalDisplay(terminalId: string, placedICs: PlacedIC[]): strin
   return terminalId;
 }
 
-export const TrainerWorkspace: React.FC = () => {
+interface TrainerWorkspaceProps {
+  onSaveAndExport?: () => void;
+}
+
+export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExport }) => {
   const project = useLabStore((s) => s.project);
   const simulation = useLabStore((s) => s.simulation);
   const undoStack = useLabStore((s) => s.undoStack);
@@ -611,10 +617,10 @@ export const TrainerWorkspace: React.FC = () => {
 
   return (
     <main className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#F1F0EB] text-[#20252B]">
-      {/* Compact Single-Row Instrument Bench Toolbar */}
+      {/* Compact Single-Row Instrument Bench Toolbar — comfortably inset from edges */}
       <div
         data-testid="bench-toolbar"
-        className="bg-[#E5E5E1] border-b border-[#C9C9C3] px-3 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 shrink-0"
+        className="bg-[#E5E5E1] border-b border-[#C9C9C3] px-6 sm:px-12 lg:px-20 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 shrink-0"
       >
         {/* Project & IC Search + Insertion Controls */}
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 min-w-0">
@@ -826,10 +832,29 @@ export const TrainerWorkspace: React.FC = () => {
             onClick={() => setShowResetConfirmModal(true)}
             aria-label="Reset trainer circuit"
             title="Reset Trainer Circuit"
-            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] whitespace-nowrap cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (onSaveAndExport) {
+                onSaveAndExport();
+              } else {
+                void (async () => {
+                  await useLabStore.getState().saveCurrentProject();
+                  await saveProjectFileToDisk(useLabStore.getState().project);
+                })();
+              }
+            }}
+            aria-label="Save project locally and download JSON"
+            title="Save project locally & download .logicbench.json file to your computer"
+            className="inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Save Project</span>
           </button>
         </div>
       </div>

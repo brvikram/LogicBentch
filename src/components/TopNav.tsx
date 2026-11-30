@@ -1,12 +1,7 @@
 import React from 'react';
-import { Download } from 'lucide-react';
 import { AppView, useLabStore } from '../store/useLabStore';
 
-interface TopNavProps {
-  onSaveAndExport: () => void;
-}
-
-export const TopNav: React.FC<TopNavProps> = ({ onSaveAndExport }) => {
+export const TopNav: React.FC = () => {
   const activeView = useLabStore((s) => s.activeView);
   const setActiveView = useLabStore((s) => s.setActiveView);
 
@@ -19,8 +14,8 @@ export const TopNav: React.FC<TopNavProps> = ({ onSaveAndExport }) => {
   ];
 
   return (
-    <header className="min-h-11 sm:h-11 bg-[#20252B] text-[#F1F0EB] border-b border-[#303840] px-3 sm:px-5 py-1.5 sm:py-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-1.5 shrink-0">
-      {/* Zone 1: Brand Wordmark */}
+    <header className="min-h-11 sm:h-11 bg-[#20252B] text-[#F1F0EB] border-b border-[#303840] px-6 sm:px-12 lg:px-20 py-1.5 sm:py-0 flex flex-wrap sm:grid sm:grid-cols-3 items-center justify-between gap-x-4 gap-y-1.5 shrink-0">
+      {/* Zone 1: Brand Wordmark (comfortably inset from left corner) */}
       <div className="flex items-center gap-2 shrink-0">
         <button
           type="button"
@@ -31,10 +26,10 @@ export const TopNav: React.FC<TopNavProps> = ({ onSaveAndExport }) => {
         </button>
       </div>
 
-      {/* Zone 2: Concise single-line navigation links */}
+      {/* Zone 2: Centered single-line navigation links */}
       <nav
         aria-label="Primary navigation"
-        className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-between sm:justify-center gap-3 sm:gap-6 border-t sm:border-t-0 border-[#303840] pt-1 sm:pt-0"
+        className="w-full sm:w-auto flex items-center justify-between sm:justify-center gap-4 sm:gap-7 border-t sm:border-t-0 border-[#303840] pt-1 sm:pt-0"
       >
         {links.map((link) => {
           const isActive = activeView === link.id;
@@ -55,18 +50,8 @@ export const TopNav: React.FC<TopNavProps> = ({ onSaveAndExport }) => {
         })}
       </nav>
 
-      {/* Zone 3: Primary Local Save & Computer File Download */}
-      <div className="order-2 sm:order-3 flex items-center gap-2 shrink-0">
-        <button
-          type="button"
-          onClick={onSaveAndExport}
-          title="Save project locally & download .logicbench.json file to your computer"
-          className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          Save Project
-        </button>
-      </div>
+      {/* Zone 3: Empty balance column so navigation stays centered */}
+      <div className="hidden sm:block" />
     </header>
   );
 };

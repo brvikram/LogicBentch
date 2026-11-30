@@ -41,10 +41,10 @@ export default function App() {
 
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#F1F0EB] text-[#20252B]">
-      <TopNav onSaveAndExport={() => void handleSave()} />
+      <TopNav />
 
       {activeView === 'dashboard' && <DashboardView />}
-      {activeView === 'workspace' && <TrainerWorkspace />}
+      {activeView === 'workspace' && <TrainerWorkspace onSaveAndExport={() => void handleSave()} />}
       {activeView === 'library' && <ICLibraryView />}
       {activeView === 'experiments' && <ExperimentsView />}
       {activeView === 'about' && <AboutView />}

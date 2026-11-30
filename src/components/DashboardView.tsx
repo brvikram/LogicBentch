@@ -187,7 +187,7 @@ export const DashboardView: React.FC = () => {
               <p className="text-[11.5px] text-[#555C64] leading-snug">
                 Click any empty socket on the Digital Trainer Board to browse and insert an IC. Use{' '}
                 <span className="font-mono font-semibold text-[#1A1E24]">Save Project</span> in the
-                top bar anytime to save your circuit locally as JSON.
+                trainer toolbar anytime to save your circuit locally as JSON.
               </p>
             </div>
           </div>
