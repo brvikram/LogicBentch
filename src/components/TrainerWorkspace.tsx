@@ -620,7 +620,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
       {/* Compact Single-Row Instrument Bench Toolbar — comfortably inset from edges */}
       <div
         data-testid="bench-toolbar"
-        className="bg-[#E5E5E1] border-b border-[#C9C9C3] px-6 sm:px-12 lg:px-20 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 shrink-0"
+        className="bg-[#E5E5E1] border-b border-[#C9C9C3] px-5 sm:px-7 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 shrink-0"
       >
         {/* Project & IC Search + Insertion Controls */}
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 min-w-0">

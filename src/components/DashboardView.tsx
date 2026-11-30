@@ -49,31 +49,31 @@ export const DashboardView: React.FC = () => {
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto">
-      <div className="max-w-7xl mx-auto min-h-full px-4 sm:px-6 py-2.5 sm:py-3 flex flex-col justify-center gap-3">
-        {/* OG Dark Slate Hero Banner with 2×2 Hardware Spec Cards */}
+      <div className="w-full max-w-[1304px] mx-auto min-h-full px-4 sm:px-5 py-2.5 sm:py-3 flex flex-col justify-center gap-3">
+        {/* OG Dark Slate Hero Banner with 2×2 Hardware Spec Cards — kept as requested */}
         <section
           data-testid="dashboard-og-hero"
-          className="bg-[#28313A] border border-[#1E252C] rounded-md px-5 py-3.5 sm:px-6 sm:py-4 text-[#F1F0EB] shadow-sm"
+          className="bg-[#28313A] border border-[#1E252C] rounded-md px-6 py-5 sm:px-7 sm:py-5.5 text-[#F1F0EB] shadow-sm"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
             {/* Left: Title, Description & Primary Actions */}
-            <div className="lg:col-span-7 space-y-1.5 lg:pr-4">
-              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#9AA5B1]">
+            <div className="lg:col-span-7 space-y-2 lg:pr-4">
+              <div className="text-[10.5px] font-mono uppercase tracking-[0.14em] text-[#9AA5B1]">
                 UNIVERSAL DIGITAL ELECTRONICS VIRTUAL TRAINER
               </div>
-              <h1 className="text-xl sm:text-[24px] font-bold text-white tracking-tight leading-tight">
+              <h1 className="text-xl sm:text-[25px] font-bold text-white tracking-tight leading-tight">
                 LogicBench Virtual Laboratory
               </h1>
-              <p className="text-xs sm:text-[13px] text-[#C5CCD4] leading-snug max-w-xl">
+              <p className="text-xs sm:text-[13px] text-[#C5CCD4] leading-relaxed max-w-xl">
                 Build and verify real digital electronics circuits manually. Insert TTL, CMOS, and
                 static RAM packages into the five IC sockets, wire explicit +5V and GND power
                 rails, route physical patch cords, and observe authentic IC-level behavior.
               </p>
-              <div className="pt-1.5 flex flex-wrap items-center gap-2">
+              <div className="pt-1.5 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setActiveView('workspace')}
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded bg-[#4A708B] hover:bg-[#57809D] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded bg-[#4A708B] hover:bg-[#57809D] text-white text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <span>Open Virtual Laboratory</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -81,7 +81,7 @@ export const DashboardView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-[#20272F] hover:bg-[#1A2027] border border-[#3E4956] text-[#F1F0EB] text-xs font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded bg-[#20272F] hover:bg-[#1A2027] border border-[#3E4956] text-[#F1F0EB] text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <FolderOpen className="w-3.5 h-3.5 text-[#C5CCD4]" />
                   <span>Open Project File</span>
@@ -90,45 +90,45 @@ export const DashboardView: React.FC = () => {
             </div>
 
             {/* Right: Vertical Divider + 2×2 Dark Hardware Stat Cards */}
-            <div className="lg:col-span-5 lg:border-l lg:border-[#3A4551] lg:pl-5">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="bg-[#20272F] border border-[#36404B] rounded-md px-3 py-2">
+            <div className="lg:col-span-5 lg:border-l lg:border-[#3A4551] lg:pl-6">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="bg-[#20272F] border border-[#36404B] rounded-md px-3.5 py-2.5">
                   <div className="text-[10.5px] text-[#A3ADB8]">IC Library</div>
-                  <div className="text-lg font-mono font-bold text-white tracking-tight leading-snug">
+                  <div className="text-lg font-mono font-bold text-white tracking-tight leading-snug mt-0.5">
                     {icCount} ICs
                   </div>
-                  <div className="text-[10.5px] text-[#8D97A3]">74xx · 4077 · 6116</div>
+                  <div className="text-[10.5px] text-[#8D97A3] mt-0.5">74xx · 4077 · 6116</div>
                 </div>
 
-                <div className="bg-[#20272F] border border-[#36404B] rounded-md px-3 py-2">
+                <div className="bg-[#20272F] border border-[#36404B] rounded-md px-3.5 py-2.5">
                   <div className="text-[10.5px] text-[#A3ADB8]">Digital I/O</div>
-                  <div className="text-lg font-mono font-bold text-white tracking-tight leading-snug">
+                  <div className="text-lg font-mono font-bold text-white tracking-tight leading-snug mt-0.5">
                     16 / 16
                   </div>
-                  <div className="text-[10.5px] text-[#8D97A3]">Switches · LEDs</div>
+                  <div className="text-[10.5px] text-[#8D97A3] mt-0.5">Switches · LEDs</div>
                 </div>
 
-                <div className="bg-[#20272F] border border-[#36404B] rounded-md px-3 py-2">
+                <div className="bg-[#20272F] border border-[#36404B] rounded-md px-3.5 py-2.5">
                   <div className="text-[10.5px] text-[#A3ADB8]">Display Hardware</div>
-                  <div className="text-lg font-mono font-bold text-white tracking-tight leading-snug">
+                  <div className="text-lg font-mono font-bold text-white tracking-tight leading-snug mt-0.5">
                     1 × CA
                   </div>
-                  <div className="text-[10.5px] text-[#8D97A3]">Onboard LTS542</div>
+                  <div className="text-[10.5px] text-[#8D97A3] mt-0.5">Onboard LTS542</div>
                 </div>
 
-                <div className="bg-[#20272F] border border-[#36404B] rounded-md px-3 py-2">
+                <div className="bg-[#20272F] border border-[#36404B] rounded-md px-3.5 py-2.5">
                   <div className="text-[10.5px] text-[#A3ADB8]">IC Sockets</div>
-                  <div className="text-lg font-mono font-bold text-white tracking-tight leading-snug">
+                  <div className="text-lg font-mono font-bold text-white tracking-tight leading-snug mt-0.5">
                     5 Soc
                   </div>
-                  <div className="text-[10.5px] text-[#8D97A3]">4×16-pin + 1×24-pin RAM</div>
+                  <div className="text-[10.5px] text-[#8D97A3] mt-0.5">4×16-pin + 1×24-pin RAM</div>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Main Grid: New Project / Import + Personal Welcome & Creator Panel (Equal-Height Bottom Alignment) */}
+        {/* Main Grid: Compact Lower Elements (Restored to Before so Zero Scrolling is Needed) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
           {/* Left: Start / Import + Tip */}
           <div className="lg:col-span-4 flex flex-col gap-2.5">

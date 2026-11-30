@@ -14,7 +14,7 @@ export const TopNav: React.FC = () => {
   ];
 
   return (
-    <header className="min-h-11 sm:h-11 bg-[#20252B] text-[#F1F0EB] border-b border-[#303840] px-6 sm:px-12 lg:px-20 py-1.5 sm:py-0 flex flex-wrap sm:grid sm:grid-cols-3 items-center justify-between gap-x-4 gap-y-1.5 shrink-0">
+    <header className="min-h-11 sm:h-11 bg-[#20252B] text-[#F1F0EB] border-b border-[#303840] px-5 sm:px-7 py-1.5 sm:py-0 flex flex-wrap sm:grid sm:grid-cols-3 items-center justify-between gap-x-4 gap-y-1.5 shrink-0">
       {/* Zone 1: Brand Wordmark (comfortably inset from left corner) */}
       <div className="flex items-center gap-2 shrink-0">
         <button
