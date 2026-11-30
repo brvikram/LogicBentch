@@ -171,14 +171,12 @@ export class DigitalSimulationEngine {
     }
 
     // Resolve power status for each placed IC.
-    // ZIF sockets (ZIF1..ZIF5) integrate internal +5V and GND supply routing automatically
-    // when Main Trainer Power is ON, unless the user explicitly shorts/reverses polarity on the pins.
+    // Every IC must have its VCC pin wired to +5V and its GND pin wired to GND to operate.
     for (const placed of circuit.placedICs) {
       const def = getICDefinition(placed.partNumber);
       const rt = this.icRuntime.get(placed.instanceId)!;
       if (!def) continue;
 
-      const isZifSocket = placed.placement.kind === 'zif';
       let hasVcc = false;
       let hasGnd = false;
       let reversed = false;
@@ -191,14 +189,14 @@ export class DigitalSimulationEngine {
           if (pin.direction === 'power-vcc') {
             if (pinNet === gndNetId) {
               reversed = true;
-            } else if (pinNet === vccNetId || isZifSocket) {
+            } else if (pinNet === vccNetId) {
               hasVcc = true;
               addFixedDriver(term, 1);
             }
           } else if (pin.direction === 'power-gnd') {
             if (pinNet === vccNetId) {
               reversed = true;
-            } else if (pinNet === gndNetId || isZifSocket) {
+            } else if (pinNet === gndNetId) {
               hasGnd = true;
               addFixedDriver(term, 0);
             }

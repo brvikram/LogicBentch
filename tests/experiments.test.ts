@@ -93,21 +93,34 @@ test('Manual Catalog Integrity: exact 12 experiments (23 prebuilt circuits), val
       for (const icPart of part.requiredICs) {
         assert.ok(getICDefinition(icPart), `Unknown IC ${icPart} in ${part.id}`);
       }
-      // Verify no prebuilt wire connects PWR rails directly to IC VCC/GND pins
-      for (const wire of part.preset.wires) {
-        if (wire.from.startsWith('PWR:') && wire.to.startsWith('ZIF')) {
-          const [sock, pinStr] = wire.to.split(':');
-          const placed = part.preset.placedICs.find((p) => p.socketId === sock);
-          assert.ok(placed, `${part.id}: wire targets empty socket ${sock}`);
-          const def = getICDefinition(placed.partNumber)!;
-          const physPin = Number(pinStr);
-          const icPin =
-            def.pinCount === 14 ? (physPin <= 7 ? physPin : physPin - 2) : physPin;
-          const pinDef = def.pins.find((p) => p.pin === icPin);
-          assert.ok(
-            pinDef && pinDef.direction !== 'power-vcc' && pinDef.direction !== 'power-gnd',
-            `${part.id}: redundant power jumper to ${placed.partNumber} pin ${icPin} (${pinDef?.name})`
+      // Verify every placed IC in the preset explicitly wires its VCC pin to +5V and GND pin to GND
+      for (const placed of part.preset.placedICs) {
+        const def = getICDefinition(placed.partNumber)!;
+        const sockIdx = Number(placed.socketId.replace('ZIF', '')) - 1;
+        const cap = placed.socketId === 'ZIF5' ? 24 : 16;
+        const shift = cap - def.pinCount;
+        const toZifPin = (icPin: number) =>
+          `${placed.socketId}:${icPin <= def.pinCount / 2 ? icPin : icPin + shift}`;
+
+        const vccPin = def.pins.find((p) => p.direction === 'power-vcc');
+        const gndPin = def.pins.find((p) => p.direction === 'power-gnd');
+        if (vccPin) {
+          const target = toZifPin(vccPin.pin);
+          const hasVcc = part.preset.wires.some(
+            (w) =>
+              (w.from === `PWR:+5V:${sockIdx}` && w.to === target) ||
+              (w.to === `PWR:+5V:${sockIdx}` && w.from === target)
           );
+          assert.ok(hasVcc, `${part.id}: missing explicit +5V wire to ${placed.partNumber} VCC (${target})`);
+        }
+        if (gndPin) {
+          const target = toZifPin(gndPin.pin);
+          const hasGnd = part.preset.wires.some(
+            (w) =>
+              (w.from === `PWR:GND:${sockIdx}` && w.to === target) ||
+              (w.to === `PWR:GND:${sockIdx}` && w.from === target)
+          );
+          assert.ok(hasGnd, `${part.id}: missing explicit GND wire to ${placed.partNumber} GND (${target})`);
         }
       }
     }
@@ -321,10 +334,10 @@ test('Exp 11 Shift Registers (Right, Left, Ring) & Exp 12 6116 RAM prebuilt circ
     }
   }
 
-  // 12: 6116 Static RAM Write & Read across all 4 locations (simplified 13-wire preset, zero warnings/errors)
+  // 12: 6116 Static RAM Write & Read across all 4 locations (13 signal wires + 2 explicit VCC/GND wires = 15 wires, zero warnings/errors)
   {
     const ramPart = getPartById('exp-12-ram');
-    assert.equal(ramPart.preset.wires.length, 13, 'Exp 12 RAM preset should use only 13 clean wires (no A2..A10 GND clutter)');
+    assert.equal(ramPart.preset.wires.length, 15, 'Exp 12 RAM preset should use 15 clean wires (13 signal/control + 2 explicit VCC/GND)');
     const engine = new DigitalSimulationEngine();
     const c = buildCircuitFromExperimentPreset(ramPart.preset);
     const values = [0b1111, 0b0001, 0b0100, 0b0111];

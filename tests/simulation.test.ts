@@ -39,7 +39,7 @@ function wire(from: string, to: string, color: Wire['color'] = 'yellow'): Wire {
   return { id: `w_${wid++}`, from, to, color, kind: 'patch-cord' };
 }
 
-test('Test 1: 7400 Quad NAND gate verifies full truth table, integrated ZIF socket power, and reverse-polarity protection', () => {
+test('Test 1: 7400 Quad NAND gate verifies mandatory VCC/GND wiring, full truth table, and reverse-polarity protection', () => {
   const engine = new DigitalSimulationEngine();
   const c = baseCircuit();
   c.placedICs = [{ instanceId: 'ic1', partNumber: '7400', placement: { kind: 'zif', socketId: 'ZIF1' } }];
@@ -55,8 +55,15 @@ test('Test 1: 7400 Quad NAND gate verifies full truth table, integrated ZIF sock
   assert.equal(snap.ledStates[0], 'Z');
   assert.ok(snap.diagnostics.some((d) => d.code === 'POWER_OFF'));
 
-  // Switch main trainer power ON -> ZIF1 automatically supplies internal +5V (Pin 14) and GND (Pin 7)
+  // Switch main trainer power ON without VCC/GND wires -> IC remains unpowered (MISSING_VCC & MISSING_GND)
   c.powerOn = true;
+  snap = engine.step(c);
+  assert.equal(snap.ledStates[0], 'Z');
+  assert.ok(snap.diagnostics.some((d) => d.code === 'MISSING_VCC'));
+  assert.ok(snap.diagnostics.some((d) => d.code === 'MISSING_GND'));
+
+  // Connect explicit +5V (Pin 14 -> ZIF1:16) and GND (Pin 7 -> ZIF1:7) wires -> IC operates normally
+  c.wires.push(wire('PWR:+5V:0', 'ZIF1:16', 'red'), wire('PWR:GND:0', 'ZIF1:7', 'black'));
   const combos: Array<[0 | 1, 0 | 1, 0 | 1]> = [
     [0, 0, 1],
     [0, 1, 1],
@@ -70,7 +77,8 @@ test('Test 1: 7400 Quad NAND gate verifies full truth table, integrated ZIF sock
     assert.equal(snap.ledStates[0], expected, `7400 NAND(${a},${b})`);
   }
 
-  // Reversed polarity on VCC pin (wiring GND to ZIF1:16) disables IC and reports POWER_REVERSED
+  // Reversed polarity on VCC pin (replacing +5V with GND on ZIF1:16) disables IC and reports POWER_REVERSED
+  c.wires = c.wires.filter((w) => !(w.from === 'PWR:+5V:0' && w.to === 'ZIF1:16'));
   c.wires.push(wire('PWR:GND:0', 'ZIF1:16', 'black'));
   snap = engine.step(c);
   assert.equal(snap.ledStates[0], 'Z');
@@ -564,6 +572,8 @@ test('Test 6: 6116 2K x 8 Static RAM (~CE=18, ~RD=20, ~WR=21, D0..D7) strictly g
   const c = baseCircuit();
   c.placedICs = [{ instanceId: 'ram1', partNumber: '6116', placement: { kind: 'zif', socketId: 'ZIF5' } }];
   c.wires = [
+    wire('PWR:+5V:4', 'ZIF5:24', 'red'),   // VCC (pin 24)
+    wire('PWR:GND:4', 'ZIF5:12', 'black'), // GND (pin 12)
     // Address A0, A1 from SW0, SW1; A2..A10 tied to GND
     wire('SW:0', 'ZIF5:8'), // A0 (pin 8)
     wire('SW:1', 'ZIF5:7'), // A1 (pin 7)
@@ -667,6 +677,10 @@ test('Test 8: Multi-IC Experiments across ZIF-1..ZIF-4 (4-IC Gate Chain & 7490 C
       { instanceId: 'ic4', partNumber: '7404', placement: { kind: 'zif', socketId: 'ZIF4' } },
     ];
     c.wires = [
+      wire('PWR:+5V:0', 'ZIF1:16', 'red'), wire('PWR:GND:0', 'ZIF1:7', 'black'),
+      wire('PWR:+5V:1', 'ZIF2:16', 'red'), wire('PWR:GND:1', 'ZIF2:7', 'black'),
+      wire('PWR:+5V:2', 'ZIF3:16', 'red'), wire('PWR:GND:2', 'ZIF3:7', 'black'),
+      wire('PWR:+5V:3', 'ZIF4:16', 'red'), wire('PWR:GND:3', 'ZIF4:7', 'black'),
       // ZIF1 (7400): NAND(SW0, SW1) -> Pin 3
       wire('SW:0', 'ZIF1:1'),
       wire('SW:1', 'ZIF1:2'),
@@ -699,6 +713,8 @@ test('Test 8: Multi-IC Experiments across ZIF-1..ZIF-4 (4-IC Gate Chain & 7490 C
       { instanceId: 'dec', partNumber: '7447', placement: { kind: 'zif', socketId: 'ZIF2' } },
     ];
     c.wires = [
+      wire('PWR:+5V:0', 'ZIF1:5', 'red'), wire('PWR:GND:0', 'ZIF1:12', 'black'),
+      wire('PWR:+5V:1', 'ZIF2:16', 'red'), wire('PWR:GND:1', 'ZIF2:8', 'black'),
       // Clock -> 7490 CKA (IC pin 14 -> ZIF1:16)
       wire('CLK:OUT', 'ZIF1:16'),
       // 7490 outputs QA(12->ZIF1:14), QB(9->ZIF1:11), QC(8->ZIF1:10), QD(11->ZIF1:13)
@@ -813,6 +829,7 @@ test('Test 11: End-to-end simulation of manual circuits — Exp 1(ii), 5(i), 7(i
     const c = baseCircuit();
     c.placedICs = [{ instanceId: 'u1', partNumber: '7402', placement: { kind: 'zif', socketId: 'ZIF1' } }];
     c.wires = [
+      wire('PWR:+5V:0', z14('ZIF1', 14), 'red'), wire('PWR:GND:0', z14('ZIF1', 7), 'black'),
       wire('SW:3', z14('ZIF1', 2)), wire('SW:3', z14('ZIF1', 3)), // Pin 1 = D'
       wire('SW:0', z14('ZIF1', 5)), wire('SW:1', z14('ZIF1', 6)), // Pin 4 = (A+B)'
       wire(z14('ZIF1', 1), z14('ZIF1', 8)),
@@ -839,6 +856,8 @@ test('Test 11: End-to-end simulation of manual circuits — Exp 1(ii), 5(i), 7(i
       { instanceId: 'u2', partNumber: '7420', placement: { kind: 'zif', socketId: 'ZIF2' } },
     ];
     c.wires = [
+      wire('PWR:+5V:0', 'ZIF1:16', 'red'), wire('PWR:GND:0', 'ZIF1:8', 'black'),
+      wire('PWR:+5V:1', z14('ZIF2', 14), 'red'), wire('PWR:GND:1', z14('ZIF2', 7), 'black'),
       wire('SW:0', 'ZIF1:1'), wire('SW:1', 'ZIF1:2'), wire('SW:2', 'ZIF1:3'),
       wire('PWR:GND:0', 'ZIF1:4'), wire('PWR:GND:0', 'ZIF1:5'), wire('PWR:+5V:0', 'ZIF1:6'),
       // Sum: ~Y1(14), ~Y2(13), ~Y4(11), ~Y7(7) -> 7420 Gate 1 (1,2,4,5 -> 6)
@@ -869,6 +888,8 @@ test('Test 11: End-to-end simulation of manual circuits — Exp 1(ii), 5(i), 7(i
       { instanceId: 'u2', partNumber: '7404', placement: { kind: 'zif', socketId: 'ZIF2' } },
     ];
     c.wires = [
+      wire('PWR:+5V:0', 'ZIF1:16', 'red'), wire('PWR:GND:0', 'ZIF1:8', 'black'),
+      wire('PWR:+5V:1', z14('ZIF2', 14), 'red'), wire('PWR:GND:1', z14('ZIF2', 7), 'black'),
       wire('PWR:GND:0', 'ZIF1:7'), // ~G = 0
       wire('PWR:GND:0', 'ZIF1:2'), // D2 = 0
       wire('PWR:+5V:0', 'ZIF1:1'), // D3 = 1
@@ -899,6 +920,9 @@ test('Test 11: End-to-end simulation of manual circuits — Exp 1(ii), 5(i), 7(i
       { instanceId: 'u3', partNumber: '7420', placement: { kind: 'zif', socketId: 'ZIF3' } },
     ];
     c.wires = [
+      wire('PWR:+5V:0', 'ZIF1:16', 'red'), wire('PWR:GND:0', 'ZIF1:8', 'black'),
+      wire('PWR:+5V:1', z14('ZIF2', 14), 'red'), wire('PWR:GND:1', z14('ZIF2', 7), 'black'),
+      wire('PWR:+5V:2', z14('ZIF3', 14), 'red'), wire('PWR:GND:2', z14('ZIF3', 7), 'black'),
       // Preset 0101 (5): A(15)=1, B(1)=0, C(10)=1, D(9)=0; CLR(14)=0; DOWN(4)=1; CLK -> UP(5)
       wire('PWR:+5V:0', 'ZIF1:15'), wire('PWR:+5V:0', 'ZIF1:10'), wire('PWR:+5V:0', 'ZIF1:4'),
       wire('PWR:GND:0', 'ZIF1:1'), wire('PWR:GND:0', 'ZIF1:9'), wire('PWR:GND:0', 'ZIF1:14'),
@@ -942,6 +966,9 @@ test('Test 11: End-to-end simulation of manual circuits — Exp 1(ii), 5(i), 7(i
       { instanceId: 'u3', partNumber: '7420', placement: { kind: 'zif', socketId: 'ZIF3' } },
     ];
     c.wires = [
+      wire('PWR:+5V:0', 'ZIF1:16', 'red'), wire('PWR:GND:0', 'ZIF1:8', 'black'),
+      wire('PWR:+5V:1', z14('ZIF2', 14), 'red'), wire('PWR:GND:1', z14('ZIF2', 7), 'black'),
+      wire('PWR:+5V:2', z14('ZIF3', 14), 'red'), wire('PWR:GND:2', z14('ZIF3', 7), 'black'),
       // Preset 1000 (8): D(9)=1, A=B=C=0; CLR(14)=0; UP(5)=1; CLK -> DOWN(4)
       wire('PWR:+5V:0', 'ZIF1:9'), wire('PWR:+5V:0', 'ZIF1:5'),
       wire('PWR:GND:0', 'ZIF1:15'), wire('PWR:GND:0', 'ZIF1:1'), wire('PWR:GND:0', 'ZIF1:10'), wire('PWR:GND:0', 'ZIF1:14'),
@@ -981,6 +1008,7 @@ test('Test 11: End-to-end simulation of manual circuits — Exp 1(ii), 5(i), 7(i
     const c = baseCircuit();
     c.placedICs = [{ instanceId: 'u1', partNumber: '7495', placement: { kind: 'zif', socketId: 'ZIF1' } }];
     c.wires = [
+      wire('PWR:+5V:0', z14('ZIF1', 14), 'red'), wire('PWR:GND:0', z14('ZIF1', 7), 'black'),
       wire(z14('ZIF1', 10), z14('ZIF1', 1)), // QD(10) -> SER(1)
       wire('PWR:GND:0', z14('ZIF1', 2)),
       wire('PWR:GND:0', z14('ZIF1', 3)),
@@ -1046,6 +1074,8 @@ test('Test 12: 24-pin ZIF5 accepts and accurately simulates 14-pin (7400) and 16
     const c = baseCircuit();
     c.placedICs = placed14;
     c.wires = [
+      wire('PWR:+5V:4', 'ZIF5:24', 'red'),
+      wire('PWR:GND:4', 'ZIF5:7', 'black'),
       // Gate 1 (left side: pins 1,2 -> 3) and Gate 3 (right side shifted +10: pins 9,10 -> 8 => ZIF5:19,20 -> ZIF5:18)
       wire('SW:0', 'ZIF5:1'),
       wire('SW:1', 'ZIF5:2'),
@@ -1084,6 +1114,8 @@ test('Test 12: 24-pin ZIF5 accepts and accurately simulates 14-pin (7400) and 16
     const c = baseCircuit();
     c.placedICs = placed16;
     c.wires = [
+      wire('PWR:+5V:4', 'ZIF5:5', 'red'),
+      wire('PWR:GND:4', 'ZIF5:21', 'black'),
       wire('CLK:OUT', 'ZIF5:1'),   // 1CLK (pin 1)
       wire('PWR:+5V:4', 'ZIF5:2'), // ~1PRE (pin 2) = 1
       wire('PWR:+5V:4', 'ZIF5:3'), // ~1CLR (pin 3) = 1

@@ -8,6 +8,7 @@ import {
   WireColor,
   ZIFSocketId,
 } from '../types/circuit';
+import { getICDefinition } from '../ic-library';
 
 /**
  * Maps a 14-pin DIP IC pin (1..14) to its physical 16-pin ZIF socket terminal ID.
@@ -16,6 +17,14 @@ import {
  */
 function z14(socket: ZIFSocketId, icPin: number): TerminalId {
   const socketPin = icPin <= 7 ? icPin : icPin + 2;
+  return `${socket}:${socketPin}`;
+}
+
+function getSocketPinTerminal(socket: ZIFSocketId, pinCount: number, icPin: number): TerminalId {
+  const maxPins = socket === 'ZIF5' ? 24 : 16;
+  const halfIC = pinCount / 2;
+  const shift = maxPins - pinCount;
+  const socketPin = icPin <= halfIC ? icPin : icPin + shift;
   return `${socket}:${socketPin}`;
 }
 
@@ -34,25 +43,79 @@ function defaultWireColor(from: TerminalId, to: TerminalId): WireColor {
 }
 
 /**
- * Converts a manual experiment preset into a ready-to-simulate DT-1004 CircuitSnapshot.
- * Uses DT-1004's built-in ZIF socket power rails (+5V / GND) so no redundant supply jumpers are created.
+ * Normalizes socket power rails so each socket uses its own top +5V (PWR:+5V:k) and bottom GND (PWR:GND:k)
+ * jacks, and ensures every placed IC has explicit +5V -> VCC and GND -> GND wires connected.
+ */
+export function ensurePresetPowerWires(preset: ExperimentPresetCircuit): ExperimentPresetCircuit {
+  const normalizedWires = preset.wires.map((entry) => {
+    let { from, to } = entry;
+    if (from.startsWith('PWR:+5V:') && to.startsWith('ZIF')) {
+      const sockNum = Number(to.split(':')[0].replace('ZIF', ''));
+      if (sockNum >= 1 && sockNum <= 5) from = `PWR:+5V:${sockNum - 1}`;
+    } else if (to.startsWith('PWR:+5V:') && from.startsWith('ZIF')) {
+      const sockNum = Number(from.split(':')[0].replace('ZIF', ''));
+      if (sockNum >= 1 && sockNum <= 5) to = `PWR:+5V:${sockNum - 1}`;
+    } else if (from.startsWith('PWR:GND:') && to.startsWith('ZIF')) {
+      const sockNum = Number(to.split(':')[0].replace('ZIF', ''));
+      if (sockNum >= 1 && sockNum <= 5) from = `PWR:GND:${sockNum - 1}`;
+    } else if (to.startsWith('PWR:GND:') && from.startsWith('ZIF')) {
+      const sockNum = Number(from.split(':')[0].replace('ZIF', ''));
+      if (sockNum >= 1 && sockNum <= 5) to = `PWR:GND:${sockNum - 1}`;
+    }
+    return { ...entry, from, to };
+  });
+
+  const hasTerminalConnection = (term: TerminalId) =>
+    normalizedWires.some((wire) => wire.from === term || wire.to === term);
+
+  for (const placed of preset.placedICs) {
+    const def = getICDefinition(placed.partNumber);
+    if (!def) continue;
+    const sockNum = Number(placed.socketId.replace('ZIF', ''));
+    const sockIdx = sockNum >= 1 && sockNum <= 5 ? sockNum - 1 : 0;
+
+    for (const pin of def.pins) {
+      if (pin.direction === 'power-vcc') {
+        const vccTerm = getSocketPinTerminal(placed.socketId, def.pinCount, pin.pin);
+        if (!hasTerminalConnection(vccTerm)) {
+          normalizedWires.push(w(`PWR:+5V:${sockIdx}`, vccTerm, 'red'));
+        }
+      } else if (pin.direction === 'power-gnd') {
+        const gndTerm = getSocketPinTerminal(placed.socketId, def.pinCount, pin.pin);
+        if (!hasTerminalConnection(gndTerm)) {
+          normalizedWires.push(w(`PWR:GND:${sockIdx}`, gndTerm, 'black'));
+        }
+      }
+    }
+  }
+
+  return {
+    ...preset,
+    wires: normalizedWires,
+  };
+}
+
+/**
+ * Converts a manual experiment preset into a ready-to-simulate DT-1004 CircuitSnapshot
+ * with explicit +5V (VCC) and GND supply wires connected on every IC.
  */
 export function buildCircuitFromExperimentPreset(preset: ExperimentPresetCircuit): CircuitSnapshot {
+  const enrichedPreset = ensurePresetPowerWires(preset);
   const switches: (0 | 1)[] = Array(16).fill(0);
-  if (preset.initialSwitches) {
-    for (const [k, v] of Object.entries(preset.initialSwitches)) {
+  if (enrichedPreset.initialSwitches) {
+    for (const [k, v] of Object.entries(enrichedPreset.initialSwitches)) {
       const idx = Number(k);
       if (idx >= 0 && idx < 16) switches[idx] = v;
     }
   }
 
-  const placedICs: PlacedIC[] = preset.placedICs.map((item, idx) => ({
+  const placedICs: PlacedIC[] = enrichedPreset.placedICs.map((item, idx) => ({
     instanceId: `preset_ic_${idx + 1}_${item.partNumber}`,
     partNumber: item.partNumber,
     placement: { kind: 'zif', socketId: item.socketId },
   }));
 
-  const wires: Wire[] = preset.wires.map((entry, idx) => ({
+  const wires: Wire[] = enrichedPreset.wires.map((entry, idx) => ({
     id: `preset_w_${idx + 1}`,
     from: entry.from,
     to: entry.to,
@@ -85,7 +148,7 @@ export function buildCircuitFromExperimentPreset(preset: ExperimentPresetCircuit
  * Exact 12 Digital Design Hardware (DDH) Lab Manual Experiments (pp. 5–48).
  * Written in plain, clear language for college students, with one-click prebuilt manual circuits.
  */
-export const MANUAL_EXPERIMENTS: ManualExperiment[] = [
+const RAW_MANUAL_EXPERIMENTS: ManualExperiment[] = [
   // =========================================================================
   // EXP 1 — LOGIC GATES (Manual pp. 5–8)
   // =========================================================================
@@ -2149,3 +2212,32 @@ export const MANUAL_EXPERIMENTS: ManualExperiment[] = [
     ],
   },
 ];
+
+export const MANUAL_EXPERIMENTS: ManualExperiment[] = RAW_MANUAL_EXPERIMENTS.map((exp) => ({
+  ...exp,
+  parts: exp.parts.map((part) => {
+    const enrichedPreset = ensurePresetPowerWires(part.preset);
+    const powerPinRows = part.preset.placedICs
+      .map((placed) => {
+        const def = getICDefinition(placed.partNumber);
+        if (!def) return null;
+        const vccPin = def.pins.find((p) => p.direction === 'power-vcc');
+        const gndPin = def.pins.find((p) => p.direction === 'power-gnd');
+        if (!vccPin || !gndPin) return null;
+        const prettySock = placed.socketId.replace('ZIF', 'Soc-');
+        return {
+          from: `${prettySock} +5V & GND`,
+          to: `${prettySock} Pin ${vccPin.pin} (${vccPin.name}) & Pin ${gndPin.pin} (${gndPin.name})`,
+          signal: `IC ${placed.partNumber} power supply (+5V and Ground)`,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null);
+
+    return {
+      ...part,
+      pinConnections: [...part.pinConnections, ...powerPinRows],
+      preset: enrichedPreset,
+    };
+  }),
+}));
+

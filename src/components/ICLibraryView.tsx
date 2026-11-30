@@ -2189,9 +2189,9 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
   return (
     <svg
       viewBox={`34 2 480 ${svgH - 4}`}
-      preserveAspectRatio="none"
+      preserveAspectRatio="xMidYMid meet"
       data-testid="package-pinout-svg"
-      className="w-full h-full block"
+      className="w-full h-auto block"
     >
       {/* Top Package Header */}
       <text
@@ -2409,19 +2409,25 @@ export const ICLibraryView: React.FC = () => {
     return { inputKeys, outputKeys, hasNotes };
   }, [selectedIC]);
 
-  // Split physical pins into Left Side (1..half) and Right Side (half+1..N) for compact dual-column reference
-  const halfPins = Math.ceil(selectedIC.pins.length / 2);
-  const leftSidePins = selectedIC.pins.slice(0, halfPins);
-  const rightSidePins = selectedIC.pins.slice(halfPins);
+  const vccPin = selectedIC.pins.find((p) => p.direction === 'power-vcc');
+  const gndPin = selectedIC.pins.find((p) => p.direction === 'power-gnd');
+  const inputPinsList = selectedIC.pins.filter((p) => p.direction === 'input');
+  const outputPinsList = selectedIC.pins.filter(
+    (p) =>
+      p.direction === 'output' ||
+      p.direction === 'open-collector' ||
+      p.direction === 'bidirectional'
+  );
+  const pinRowPadClass = selectedIC.pinCount >= 24 ? 'py-[4.5px]' : 'py-1.5';
 
   const renderPinRows = (pins: typeof selectedIC.pins) => (
-    <table className="w-full text-left text-xs border-collapse tabular-nums">
+    <table className="w-full flex-1 h-full text-left text-xs border-collapse tabular-nums">
       <thead className="bg-[#F4F3EF] text-[#555C62] border-b border-[#D5D4CE] font-mono text-[10.5px]">
         <tr>
-          <th className="py-2 px-2.5 w-11">Pin</th>
-          <th className="py-2 px-2.5 w-20">Symbol</th>
-          <th className="py-2 px-2.5 w-16">Type</th>
-          <th className="py-2 px-2.5 font-sans font-semibold">Function</th>
+          <th className="py-1.5 px-3 w-12">Pin</th>
+          <th className="py-1.5 px-2.5 w-24">Symbol</th>
+          <th className="py-1.5 px-2.5 w-18">Type</th>
+          <th className="py-1.5 px-3 font-sans font-semibold">Function</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-[#ECEBE6]">
@@ -2429,14 +2435,20 @@ export const ICLibraryView: React.FC = () => {
           const dirMeta = formatPinDirectionLabel(pin.direction);
           return (
             <tr key={pin.pin} className="hover:bg-[#FAF9F6]">
-              <td className="py-1.5 px-2.5 font-mono font-bold text-[#20252B]">{pin.pin}</td>
-              <td className="py-1.5 px-2.5 font-mono font-semibold text-[#34546B]">
+              <td className={`${pinRowPadClass} px-3 font-mono font-bold text-[#20252B]`}>
+                {pin.pin}
+              </td>
+              <td
+                className={`${pinRowPadClass} px-2.5 font-mono font-semibold text-[#34546B] whitespace-nowrap`}
+              >
                 <LogicText text={pin.name} />
               </td>
-              <td className={`py-1.5 px-2.5 font-mono text-[11px] font-semibold ${dirMeta.colorClass}`}>
+              <td
+                className={`${pinRowPadClass} px-2.5 font-mono text-[11px] font-semibold whitespace-nowrap ${dirMeta.colorClass}`}
+              >
                 {dirMeta.text}
               </td>
-              <td className="py-1.5 px-2.5 text-[#303840] leading-snug">
+              <td className={`${pinRowPadClass} px-3 text-[#303840] leading-snug`}>
                 <LogicText text={pin.description} />
               </td>
             </tr>
@@ -2612,157 +2624,182 @@ export const ICLibraryView: React.FC = () => {
             </div>
           </header>
 
-          {/* 2. Balanced Two-Column Engineering Workspace: DIP Pinout (Left) + Truth Table & Internal Logic (Right) */}
+          {/* 2. Row 1: Naturally Height-Matched Pair — Physical DIP Pinout (Left) + Pin-by-Pin Reference (Right) */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-            {/* Left: Physical DIP Package Pinout & Internal Wiring */}
+            {/* Left: Physical DIP Package Pinout & Internal Wiring (Hugs SVG tightly — zero top/bottom void) */}
             <div
               data-testid="package-pinout-card"
-              className="xl:col-span-5 bg-white border border-[#C9C9C3] rounded-md p-3.5 flex flex-col"
+              className="xl:col-span-5 bg-white border border-[#C9C9C3] rounded-md overflow-hidden flex flex-col"
             >
-              <div className="flex items-baseline justify-between gap-2 pb-2.5 mb-2 border-b border-[#E5E5E1] shrink-0">
+              <div className="px-4 py-2.5 bg-[#E8E7E2] border-b border-[#C9C9C3] flex items-baseline justify-between gap-2 shrink-0">
                 <h2 className="text-sm font-semibold text-[#20252B]">
                   Package Pinout &amp; Internal Wiring
                 </h2>
-                <span className="text-[11px] font-mono text-[#6B727A]">
+                <span className="text-[11px] font-mono text-[#555C62] whitespace-nowrap">
                   Top View · {selectedIC.pinCount} Pins
                 </span>
               </div>
-              <div className="flex-1 flex items-center justify-center min-h-0">
-                <div className="w-full max-w-[430px] mx-auto">
-                  <DIPPinoutDiagram ic={selectedIC} />
-                </div>
+              <div className="p-2.5 flex-1 flex items-center justify-center">
+                <DIPPinoutDiagram ic={selectedIC} />
               </div>
             </div>
 
-            {/* Right: Datasheet Summary + Structured Multi-Column Truth Table + Compact Internal Logic */}
-            <div className="xl:col-span-7 flex flex-col gap-4">
-              {/* Combined Reference Overview & Structured Functional Truth Table */}
-              <div className="bg-white border border-[#C9C9C3] rounded-md overflow-hidden">
-                <div className="px-4 py-3 border-b border-[#E5E5E1] space-y-1">
-                  <h2 className="text-sm font-semibold text-[#20252B]">
-                    Functional Summary &amp; Truth Table
-                  </h2>
-                  <p className="text-xs text-[#4D545C] leading-relaxed">
-                    <LogicText text={selectedIC.datasheetSummary} />
-                  </p>
-                </div>
-
-                {selectedIC.truthTablePreview.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-center text-xs font-mono border-collapse tabular-nums">
-                      <thead>
-                        <tr className="bg-[#F4F3EF] border-b border-[#D5D4CE] text-[11px] text-[#303840]">
-                          {truthTableSchema.inputKeys.map((k, idx) => (
-                            <th
-                              key={`in-${k}`}
-                              className={`py-2 px-2.5 font-semibold whitespace-nowrap ${
-                                idx === truthTableSchema.inputKeys.length - 1
-                                  ? 'border-r border-[#C9C9C3]'
-                                  : ''
-                              }`}
-                            >
-                              <LogicText text={k} />
-                            </th>
-                          ))}
-                          {truthTableSchema.outputKeys.map((k, idx) => (
-                            <th
-                              key={`out-${k}`}
-                              className={`py-2 px-2.5 font-semibold text-[#2E523D] bg-[#EEF3F0] whitespace-nowrap ${
-                                idx === truthTableSchema.outputKeys.length - 1 &&
-                                truthTableSchema.hasNotes
-                                  ? 'border-r border-[#C9C9C3]'
-                                  : ''
-                              }`}
-                            >
-                              <LogicText text={k} />
-                            </th>
-                          ))}
-                          {truthTableSchema.hasNotes && (
-                            <th className="py-2 px-3 text-left font-sans font-semibold text-[#555C62]">
-                              Behavior
-                            </th>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#ECEBE6]">
-                        {selectedIC.truthTablePreview.map((row, idx) => (
-                          <tr key={idx} className="hover:bg-[#FAF9F6]">
-                            {truthTableSchema.inputKeys.map((k, cIdx) => (
-                              <td
-                                key={`in-v-${k}`}
-                                className={`py-1.5 px-2.5 text-[#20252B] ${
-                                  cIdx === truthTableSchema.inputKeys.length - 1
-                                    ? 'border-r border-[#E5E5E1]'
-                                    : ''
-                                }`}
-                              >
-                                <LogicText text={row.inputs[k] ?? '—'} />
-                              </td>
-                            ))}
-                            {truthTableSchema.outputKeys.map((k, cIdx) => (
-                              <td
-                                key={`out-v-${k}`}
-                                className={`py-1.5 px-2.5 font-semibold text-[#2E523D] bg-[#F8FAF8] ${
-                                  cIdx === truthTableSchema.outputKeys.length - 1 &&
-                                  truthTableSchema.hasNotes
-                                    ? 'border-r border-[#E5E5E1]'
-                                    : ''
-                                }`}
-                              >
-                                <LogicText text={row.outputs[k] ?? '—'} />
-                              </td>
-                            ))}
-                            {truthTableSchema.hasNotes && (
-                              <td className="py-1.5 px-3 text-left font-sans text-[11px] text-[#555C62]">
-                                <LogicText text={row.note ?? ''} />
-                              </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+            {/* Right: Pin-by-Pin Function Reference (Scales linearly with pin count alongside DIP diagram) */}
+            <div
+              data-testid="pin-config-table-card"
+              className="xl:col-span-7 bg-white border border-[#C9C9C3] rounded-md overflow-hidden flex flex-col"
+            >
+              <div className="px-4 py-2.5 bg-[#E8E7E2] border-b border-[#C9C9C3] flex items-baseline justify-between gap-2 shrink-0">
+                <h2 className="text-sm font-semibold text-[#20252B]">
+                  Pin-by-Pin Function Reference
+                </h2>
+                <span className="text-[11px] font-mono text-[#555C62] whitespace-nowrap">
+                  VCC: Pin {vccPin?.pin ?? '—'} · GND: Pin {gndPin?.pin ?? '—'}
+                </span>
               </div>
-
-              {/* Compact Internal Logic & Gate-Level Structure */}
-              <div
-                data-testid="internal-logic-card"
-                className="bg-white border border-[#C9C9C3] rounded-md p-3.5 flex-1 flex flex-col"
-              >
-                <div className="flex items-baseline justify-between gap-2 pb-2 mb-2 border-b border-[#E5E5E1]">
-                  <h2 className="text-sm font-semibold text-[#20252B]">
-                    Internal Logic &amp; Gate-Level Structure
-                  </h2>
-                  <span className="text-[11px] font-mono text-[#6B727A]">
-                    IEEE/ANSI Schematic
-                  </span>
-                </div>
-                <div className="flex-1 flex items-center justify-center">
-                  <div className="w-full max-w-[460px] mx-auto">
-                    <ICInternalDiagram ic={selectedIC} compact />
-                  </div>
-                </div>
+              <div className="overflow-x-auto flex-1 flex flex-col">
+                {renderPinRows(selectedIC.pins)}
               </div>
             </div>
           </div>
 
-          {/* 3. Compact Dual-Column Pin Configuration Reference (Mirrors Left & Right Sides of the Physical DIP) */}
-          <div
-            data-testid="pin-config-table-card"
-            className="bg-white border border-[#C9C9C3] rounded-md overflow-hidden"
-          >
-            <div className="px-4 py-2.5 bg-[#E8E7E2] border-b border-[#C9C9C3] flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[#20252B]">
-                Pin-by-Pin Function Reference
-              </h2>
-              <span className="text-[11px] font-mono text-[#555C62]">
-                Pins 1–{halfPins} (Left) · Pins {halfPins + 1}–{selectedIC.pinCount} (Right)
-              </span>
+          {/* 3. Row 2: Height-Matched Pair — Functional Summary & Truth Table (Left) + Internal Logic & Gate-Level Structure (Right) */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+            {/* Left: Reference Overview, Structured Multi-Column Truth Table & Hardware Wiring Summary */}
+            <div
+              data-testid="functional-truth-table-card"
+              className="xl:col-span-6 bg-white border border-[#C9C9C3] rounded-md overflow-hidden flex flex-col"
+            >
+              <div className="px-4 py-2.5 bg-[#E8E7E2] border-b border-[#C9C9C3] flex items-baseline justify-between gap-2 shrink-0">
+                <h2 className="text-sm font-semibold text-[#20252B]">
+                  Functional Summary &amp; Truth Table
+                </h2>
+                <span className="text-[11px] font-mono text-[#555C62] whitespace-nowrap">
+                  {selectedIC.family} · {selectedIC.packageType}
+                </span>
+              </div>
+              <div className="px-4 py-2.5 border-b border-[#E5E5E1] bg-[#FAF9F6] shrink-0">
+                <p className="text-xs text-[#3F464D] leading-relaxed">
+                  <LogicText text={selectedIC.datasheetSummary} />
+                </p>
+              </div>
+
+              {selectedIC.truthTablePreview.length > 0 && (
+                <div className="overflow-x-auto flex-1 flex flex-col">
+                  <table className="w-full flex-1 h-full text-center text-xs font-mono border-collapse tabular-nums">
+                    <thead>
+                      <tr className="bg-[#F4F3EF] border-b border-[#D5D4CE] text-[11px] text-[#303840]">
+                        {truthTableSchema.inputKeys.map((k, idx) => (
+                          <th
+                            key={`in-${k}`}
+                            className={`py-2 px-2.5 font-semibold whitespace-nowrap ${
+                              idx === truthTableSchema.inputKeys.length - 1
+                                ? 'border-r border-[#C9C9C3]'
+                                : ''
+                            }`}
+                          >
+                            <LogicText text={k} />
+                          </th>
+                        ))}
+                        {truthTableSchema.outputKeys.map((k, idx) => (
+                          <th
+                            key={`out-${k}`}
+                            className={`py-2 px-2.5 font-semibold text-[#2E523D] bg-[#EEF3F0] whitespace-nowrap ${
+                              idx === truthTableSchema.outputKeys.length - 1 &&
+                              truthTableSchema.hasNotes
+                                ? 'border-r border-[#C9C9C3]'
+                                : ''
+                            }`}
+                          >
+                            <LogicText text={k} />
+                          </th>
+                        ))}
+                        {truthTableSchema.hasNotes && (
+                          <th className="py-2 px-3 text-left font-sans font-semibold text-[#555C62]">
+                            Behavior
+                          </th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#ECEBE6]">
+                      {selectedIC.truthTablePreview.map((row, idx) => (
+                        <tr key={idx} className="hover:bg-[#FAF9F6]">
+                          {truthTableSchema.inputKeys.map((k, cIdx) => (
+                            <td
+                              key={`in-v-${k}`}
+                              className={`py-2 px-2.5 text-[#20252B] ${
+                                cIdx === truthTableSchema.inputKeys.length - 1
+                                  ? 'border-r border-[#E5E5E1]'
+                                  : ''
+                              }`}
+                            >
+                              <LogicText text={row.inputs[k] ?? '—'} />
+                            </td>
+                          ))}
+                          {truthTableSchema.outputKeys.map((k, cIdx) => (
+                            <td
+                              key={`out-v-${k}`}
+                              className={`py-2 px-2.5 font-semibold text-[#2E523D] bg-[#F8FAF8] ${
+                                cIdx === truthTableSchema.outputKeys.length - 1 &&
+                                truthTableSchema.hasNotes
+                                  ? 'border-r border-[#E5E5E1]'
+                                  : ''
+                              }`}
+                            >
+                              <LogicText text={row.outputs[k] ?? '—'} />
+                            </td>
+                          ))}
+                          {truthTableSchema.hasNotes && (
+                            <td className="py-2 px-3 text-left font-sans text-[11px] text-[#555C62]">
+                              <LogicText text={row.note ?? ''} />
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Hardware & Bench Wiring Quick-Reference Strip (Clean 3-Column Single-Line Footer) */}
+              <div className="border-t border-[#D5D4CE] bg-[#F4F3EF] grid grid-cols-3 divide-x divide-[#D5D4CE] text-[11px] shrink-0">
+                <div className="px-3 py-2">
+                  <div className="text-[10px] text-[#6B727A]">Supply &amp; Ground</div>
+                  <div className="font-mono font-semibold text-[#20252B] mt-0.5 whitespace-nowrap">
+                    VCC: {vccPin?.pin ?? '—'} · GND: {gndPin?.pin ?? '—'}
+                  </div>
+                </div>
+                <div className="px-3 py-2">
+                  <div className="text-[10px] text-[#6B727A]">Signal Pins</div>
+                  <div className="font-mono font-semibold text-[#2C5E8A] mt-0.5 whitespace-nowrap">
+                    {inputPinsList.length} IN · {outputPinsList.length} OUT
+                  </div>
+                </div>
+                <div className="px-3 py-2">
+                  <div className="text-[10px] text-[#6B727A]">Bench Power</div>
+                  <div className="font-mono font-semibold text-[#2E523D] mt-0.5 whitespace-nowrap">
+                    +5V &amp; GND ({fits16PinSocket ? 'Soc-1..5' : 'Soc-5'})
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x divide-[#D5D4CE]">
-              <div className="overflow-x-auto">{renderPinRows(leftSidePins)}</div>
-              <div className="overflow-x-auto">{renderPinRows(rightSidePins)}</div>
+
+            {/* Right: Internal Logic & Gate-Level Structure with Internal Logic | DIP Pinout Toggle */}
+            <div
+              data-testid="internal-logic-card"
+              className="xl:col-span-6 bg-white border border-[#C9C9C3] rounded-md overflow-hidden flex flex-col"
+            >
+              <div className="px-4 py-2.5 bg-[#E8E7E2] border-b border-[#C9C9C3] flex items-baseline justify-between gap-2 shrink-0">
+                <h2 className="text-sm font-semibold text-[#20252B]">
+                  Internal Logic &amp; Gate-Level Structure
+                </h2>
+                <span className="text-[11px] font-mono text-[#555C62] whitespace-nowrap">
+                  IEEE/ANSI Schematic
+                </span>
+              </div>
+              <div className="p-3 flex-1 flex items-center justify-center">
+                <ICInternalDiagram ic={selectedIC} compact />
+              </div>
             </div>
           </div>
         </div>

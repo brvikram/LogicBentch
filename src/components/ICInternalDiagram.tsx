@@ -6,6 +6,7 @@ interface ICInternalDiagramProps {
   ic: ICDefinition;
   pinStates?: Record<number, LogicLevel>;
   compact?: boolean;
+  hideModeToggle?: boolean;
 }
 
 interface GateUnitSpec {
