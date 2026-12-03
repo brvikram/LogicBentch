@@ -107,25 +107,27 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
   return (
     <div className="space-y-2.5" data-testid="inspector-experiment-panel">
       {/* Compact Experiment Identity Card */}
-      <div className="bg-[#28313A] text-[#F1F0EB] border border-[#1E252C] rounded overflow-hidden">
-        <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-[#3A4551]">
-          <div className="text-[10.5px] font-mono text-[#A3ADB8] truncate">
-            <span className="text-[#8CE0AC] font-semibold">{experiment.expLabel}</span>
+      <div className="bg-canvas text-ink border border-ink/15 rounded-[4px] overflow-hidden">
+        <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-ink/10">
+          <div className="text-[10.5px] font-mono text-ink/65 truncate">
+            <span className="text-accent font-semibold">{experiment.expLabel}</span>
             <span className="mx-1.5">·</span>
             <span>{experiment.manualPages}</span>
           </div>
           <button
             type="button"
             onClick={handleOpenFullSheet}
-            className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#9CD0F5] hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1 text-[10.5px] font-mono font-semibold text-accent hover:text-ink whitespace-nowrap shrink-0 cursor-pointer"
           >
             <BookOpen className="w-3 h-3" />
             Full Guide
           </button>
         </div>
         <div className="px-3 py-2 space-y-1">
-          <div className="text-xs font-semibold text-white leading-snug">{part.shortTitle}</div>
-          <p className="text-[11px] text-[#C5CCD4] leading-snug">
+          <div className="text-xs font-display font-bold text-ink leading-snug">
+            {part.shortTitle}
+          </div>
+          <p className="text-[11px] text-ink/75 leading-snug">
             <LogicText text={part.aim} />
           </p>
         </div>
@@ -156,23 +158,23 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
           <div
             key={table.id}
             data-testid={`inspector-truth-table-${table.id}`}
-            className="bg-white border border-[#C9C9C3] rounded overflow-hidden"
+            className="bg-canvas border border-ink/15 rounded-[4px] overflow-hidden"
           >
             {/* Table Header */}
-            <div className="px-2.5 py-2 bg-[#DAD9D3] border-b border-[#C9C9C3] flex items-center justify-between gap-1.5">
+            <div className="px-2.5 py-2 bg-surface border-b border-ink/10 flex items-center justify-between gap-1.5">
               <div className="min-w-0">
-                <div className="text-[11.5px] font-semibold text-[#20252B] truncate" title={table.title}>
+                <div className="text-[11.5px] font-semibold text-ink truncate" title={table.title}>
                   {table.title}
                 </div>
                 {hasTestableRows && testedCount > 0 ? (
                   <div
                     data-testid={`inspector-table-score-${table.id}`}
-                    className="text-[10px] font-mono font-semibold text-[#2E523D]"
+                    className="text-[10px] font-mono font-semibold text-sig-out"
                   >
                     Passed {passedCount}/{testedCount}
                   </div>
                 ) : (
-                  <div className="text-[10px] text-[#555C62]">
+                  <div className="text-[10px] text-ink/55">
                     {hasTestableRows
                       ? 'Click any row to apply on board'
                       : 'Pulse clock & match outputs'}
@@ -186,7 +188,7 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
                   disabled={Boolean(runningTableId)}
                   data-testid={`inspector-test-all-${table.id}`}
                   onClick={() => void handleTestAllRows(table)}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-semibold bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-mono font-bold uppercase bg-accent text-white rounded-[2px] hover:bg-accent-hover disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Play className="w-2.5 h-2.5" />
                   {isRunning ? 'Testing...' : 'Test All'}
@@ -196,7 +198,7 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
                   type="button"
                   data-testid={`inspector-pulse-clk-${table.id}`}
                   onClick={handlePulseClock}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-semibold bg-[#303840] text-[#F1F0EB] rounded hover:bg-[#456A83] whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-mono font-bold uppercase bg-accent text-white rounded-[2px] hover:bg-accent-hover whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Zap className="w-2.5 h-2.5" />
                   Pulse CLK
@@ -206,9 +208,9 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
 
             {/* Live LED Readout Strip for Sequential Tables */}
             {!hasTestableRows && (
-              <div className="px-2.5 py-1.5 bg-[#F8F7F4] border-b border-[#E5E5E1] flex items-center justify-between text-[10.5px] font-mono text-[#303840]">
+              <div className="px-2.5 py-1.5 bg-canvas border-b border-ink/10 flex items-center justify-between text-[10.5px] font-mono text-ink/80">
                 <span>Live Q3..Q0:</span>
-                <span className="font-bold tracking-wider text-[#20252B] tabular-nums">
+                <span className="font-bold tracking-wider text-accent tabular-nums">
                   {[3, 2, 1, 0].map((idx) => simulation.ledStates[idx] ?? 'Z').join(' ')}
                 </span>
               </div>
@@ -223,14 +225,14 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
               }
             >
               <table className="w-full text-center text-[11px] border-collapse tabular-nums">
-                <thead className="sticky top-0 z-10 bg-[#F4F3EF] border-b border-[#C9C9C3] font-mono text-[10px] text-[#303840]">
+                <thead className="sticky top-0 z-10 bg-surface border-b border-ink/10 font-mono text-[10px] text-ink/75">
                   <tr>
                     {table.inputColumns.map((col, idx) => (
                       <th
                         key={col.key}
                         className={`py-1.5 px-1.5 font-semibold whitespace-nowrap ${
                           idx === table.inputColumns.length - 1
-                            ? 'border-r border-[#C9C9C3]'
+                            ? 'border-r border-ink/10'
                             : ''
                         }`}
                       >
@@ -240,9 +242,9 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
                     {table.outputColumns.map((col, idx) => (
                       <th
                         key={col.key}
-                        className={`py-1.5 px-1.5 font-semibold text-[#20252B] bg-[#ECEBE6] whitespace-nowrap ${
+                        className={`py-1.5 px-1.5 font-semibold text-accent bg-surface-subtle dark:bg-canvas whitespace-nowrap ${
                           idx === table.outputColumns.length - 1 && hasTestableRows
-                            ? 'border-r border-[#C9C9C3]'
+                            ? 'border-r border-ink/10'
                             : ''
                         }`}
                       >
@@ -250,13 +252,13 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
                       </th>
                     ))}
                     {hasTestableRows && (
-                      <th className="py-1.5 px-1.5 font-sans font-semibold text-[#555C62] text-right whitespace-nowrap">
+                      <th className="py-1.5 px-1.5 font-sans font-semibold text-ink/65 text-right whitespace-nowrap">
                         Try
                       </th>
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E5E1] font-mono text-[11px]">
+                <tbody className="divide-y divide-ink/10 font-mono text-[11px]">
                   {table.rows.map((row) => {
                     const isActiveLive = activeRowId === row.id;
                     const liveEval =
@@ -278,16 +280,16 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
                           row.testInputs ? 'cursor-pointer' : ''
                         } ${
                           isActiveLive
-                            ? 'bg-[#E5EEF5]'
-                            : 'hover:bg-[#F8F7F4]'
+                            ? 'bg-accent/15'
+                            : 'hover:bg-surface'
                         }`}
                       >
                         {table.inputColumns.map((col, idx) => (
                           <td
                             key={col.key}
-                            className={`py-1 px-1.5 text-[#303840] ${
+                            className={`py-1 px-1.5 text-ink/85 ${
                               idx === table.inputColumns.length - 1
-                                ? 'border-r border-[#E5E5E1]'
+                                ? 'border-r border-ink/10'
                                 : ''
                             }`}
                           >
@@ -297,11 +299,11 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
                         {table.outputColumns.map((col, idx) => (
                           <td
                             key={col.key}
-                            className={`py-1 px-1.5 font-semibold text-[#20252B] ${
-                              isActiveLive ? 'bg-[#DCE8F2]' : 'bg-[#F8F7F4]/70'
+                            className={`py-1 px-1.5 font-semibold text-ink ${
+                              isActiveLive ? 'bg-accent/20' : 'bg-surface/60'
                             } ${
                               idx === table.outputColumns.length - 1 && hasTestableRows
-                                ? 'border-r border-[#E5E5E1]'
+                                ? 'border-r border-ink/10'
                                 : ''
                             }`}
                           >
@@ -316,12 +318,12 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
                                   (status.passed ? (
                                     <CheckCircle2
                                       aria-label="Row passed"
-                                      className="w-3.5 h-3.5 text-[#3C6850] shrink-0"
+                                      className="w-3.5 h-3.5 text-sig-out shrink-0"
                                     />
                                   ) : (
                                     <AlertCircle
                                       aria-label="Row mismatch"
-                                      className="w-3.5 h-3.5 text-[#BD8B43] shrink-0"
+                                      className="w-3.5 h-3.5 text-accent shrink-0"
                                     />
                                   ))}
                                 <button
@@ -331,17 +333,17 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
                                     e.stopPropagation();
                                     handleTryRow(table, row);
                                   }}
-                                  className={`px-1.5 py-0.5 text-[10px] font-sans font-medium rounded border transition-colors cursor-pointer ${
+                                  className={`px-1.5 py-0.5 text-[10px] font-mono font-medium rounded-[2px] border transition-colors cursor-pointer ${
                                     isActiveLive
-                                      ? 'bg-[#456A83] text-white border-[#456A83]'
-                                      : 'bg-[#F1F0EB] text-[#303840] border-[#C9C9C3] hover:bg-[#303840] hover:text-white hover:border-[#303840]'
+                                      ? 'bg-accent text-white border-accent'
+                                      : 'bg-surface text-ink/85 border-ink/20 hover:border-accent hover:text-accent'
                                   }`}
                                 >
                                   Try
                                 </button>
                               </div>
                             ) : (
-                              <span className="text-[#8A9199]">—</span>
+                              <span className="text-ink/40">—</span>
                             )}
                           </td>
                         )}
@@ -356,21 +358,21 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
       })}
 
       {/* Inputs, Clock & Outputs Pin Reference */}
-      <div className="bg-white border border-[#C9C9C3] rounded overflow-hidden">
+      <div className="bg-canvas border border-ink/15 rounded-[4px] overflow-hidden">
         <button
           type="button"
           onClick={() => setShowPinKey((v) => !v)}
-          className="w-full px-2.5 py-1.5 bg-[#DAD9D3] hover:bg-[#D1D0C9] flex items-center justify-between text-[11px] font-semibold text-[#20252B] transition-colors cursor-pointer"
+          className="w-full px-2.5 py-1.5 bg-surface hover:bg-surface/80 flex items-center justify-between text-[11px] font-semibold text-ink transition-colors cursor-pointer"
         >
           <span>Inputs, Clock &amp; Outputs</span>
           {showPinKey ? (
-            <ChevronDown className="w-3.5 h-3.5 text-[#555C62]" />
+            <ChevronDown className="w-3.5 h-3.5 text-ink/60" />
           ) : (
-            <ChevronRight className="w-3.5 h-3.5 text-[#555C62]" />
+            <ChevronRight className="w-3.5 h-3.5 text-ink/60" />
           )}
         </button>
         {showPinKey && (
-          <div className="divide-y divide-[#ECEBE6]">
+          <div className="divide-y divide-ink/10">
             {part.controlKey.map((item, idx) => {
               const roleLabel =
                 item.role === 'output'
@@ -382,10 +384,10 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
                   : 'IN';
               const roleColor =
                 item.role === 'output' || item.role === 'display'
-                  ? 'text-[#2E523D]'
+                  ? 'text-sig-out'
                   : item.role === 'clock'
-                  ? 'text-[#8A6121]'
-                  : 'text-[#34546B]';
+                  ? 'text-accent'
+                  : 'text-sig-in';
 
               return (
                 <div
@@ -396,11 +398,11 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
                     <span className={`text-[9.5px] font-bold tracking-wider ${roleColor}`}>
                       {roleLabel}
                     </span>
-                    <span className="font-semibold text-[#20252B]">
+                    <span className="font-semibold text-ink">
                       <LogicText text={item.control} />
                     </span>
                   </div>
-                  <span className="text-[#4D545C] text-right leading-snug">
+                  <span className="text-ink/65 text-right leading-snug">
                     <LogicText text={item.label} />
                   </span>
                 </div>
@@ -411,25 +413,25 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
       </div>
 
       {/* Compact Step-by-Step Procedure & Student Tip */}
-      <div className="bg-white border border-[#C9C9C3] rounded overflow-hidden">
+      <div className="bg-canvas border border-ink/15 rounded-[4px] overflow-hidden">
         <button
           type="button"
           onClick={() => setShowSteps((v) => !v)}
-          className="w-full px-2.5 py-1.5 bg-[#DAD9D3] hover:bg-[#D1D0C9] flex items-center justify-between text-[11px] font-semibold text-[#20252B] transition-colors cursor-pointer"
+          className="w-full px-2.5 py-1.5 bg-surface hover:bg-surface/80 flex items-center justify-between text-[11px] font-semibold text-ink transition-colors cursor-pointer"
         >
           <span>Step-by-Step Procedure</span>
           {showSteps ? (
-            <ChevronDown className="w-3.5 h-3.5 text-[#555C62]" />
+            <ChevronDown className="w-3.5 h-3.5 text-ink/60" />
           ) : (
-            <ChevronRight className="w-3.5 h-3.5 text-[#555C62]" />
+            <ChevronRight className="w-3.5 h-3.5 text-ink/60" />
           )}
         </button>
         {showSteps && (
           <div className="p-2.5 space-y-2">
-            <ol className="space-y-1.5 text-[11px] text-[#303840] leading-snug">
+            <ol className="space-y-1.5 text-[11px] text-ink/85 leading-snug">
               {part.steps.map((step, idx) => (
                 <li key={idx} className="flex items-start gap-2">
-                  <span className="w-4 h-4 rounded bg-[#E5E5E1] text-[#20252B] font-mono text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="w-4 h-4 rounded-[2px] bg-surface border border-ink/15 text-accent font-mono text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                     {idx + 1}
                   </span>
                   <span className="flex-1">
@@ -439,8 +441,8 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
               ))}
             </ol>
             {part.tip && (
-              <div className="pt-2 border-t border-[#E5E5E1] flex items-start gap-1.5 text-[10.5px] text-[#4D545C] leading-snug">
-                <Info className="w-3.5 h-3.5 text-[#456A83] shrink-0 mt-0.5" />
+              <div className="pt-2 border-t border-ink/10 flex items-start gap-1.5 text-[10.5px] text-ink/65 leading-snug">
+                <Info className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
                 <span>
                   <LogicText text={part.tip} />
                 </span>

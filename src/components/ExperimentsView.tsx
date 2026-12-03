@@ -235,22 +235,24 @@ export const ExperimentsView: React.FC = () => {
   };
 
   return (
-    <main className="flex-1 min-h-0 overflow-hidden bg-[#F1F0EB] text-[#20252B] flex flex-col lg:flex-row">
+    <main className="flex-1 min-h-0 overflow-hidden bg-canvas text-ink flex flex-col lg:flex-row transition-colors duration-200">
       {/* Left Sidebar: Clean 12-Experiment Manual Index */}
-      <aside className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r border-[#C9C9C3] bg-[#E5E5E1] flex flex-col shrink-0 max-h-64 lg:max-h-none">
-        <div className="p-3 border-b border-[#C9C9C3] space-y-2">
+      <aside className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r border-ink/10 bg-surface flex flex-col shrink-0 max-h-64 lg:max-h-none">
+        <div className="p-3.5 border-b border-ink/10 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <BookOpen className="w-4 h-4 text-[#456A83]" />
-              <h2 className="text-sm font-semibold text-[#20252B]">Lab Manual (12 Exp)</h2>
+              <BookOpen className="w-4 h-4 text-accent" />
+              <h2 className="text-sm font-display font-bold uppercase tracking-tight text-ink">
+                Lab Manual (12 Exp)
+              </h2>
             </div>
-            <span className="text-[11px] font-mono text-[#555C62]">
+            <span className="text-[11px] font-mono text-ink/60">
               {filteredExperiments.length}/{MANUAL_EXPERIMENTS.length}
             </span>
           </div>
 
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#747C82] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-ink/50 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
@@ -258,14 +260,14 @@ export const ExperimentsView: React.FC = () => {
               placeholder="Search experiment or IC (7483, RAM)..."
               aria-label="Search lab manual experiments"
               data-testid="experiment-search-input"
-              className="w-full pl-8 pr-7 py-1.5 text-xs bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] focus:outline-none focus:border-[#456A83]"
+              className="w-full pl-8 pr-7 py-1.5 text-xs bg-canvas border border-ink/15 rounded-[4px] text-ink placeholder-ink/40 focus:outline-none focus:border-accent"
             />
             {searchQuery && (
               <button
                 type="button"
                 aria-label="Clear experiment search"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#747C82] hover:text-[#20252B] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -280,10 +282,10 @@ export const ExperimentsView: React.FC = () => {
                   key={g.id}
                   type="button"
                   onClick={() => setGroupFilter(g.id)}
-                  className={`py-0.5 px-2 text-[11px] font-medium rounded border transition-colors cursor-pointer ${
+                  className={`py-1 px-2 text-[11px] font-mono uppercase tracking-wider rounded-[2px] border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#303840] text-[#F1F0EB] border-[#20252B]'
-                      : 'bg-[#F1F0EB] text-[#303840] border-[#C9C9C3] hover:bg-[#DAD9D3]'
+                      ? 'bg-accent text-white border-accent font-bold'
+                      : 'bg-canvas text-ink/70 border-ink/15 hover:border-accent'
                   }`}
                 >
                   {g.label}
@@ -293,9 +295,9 @@ export const ExperimentsView: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-[#C9C9C3]" data-testid="experiment-list">
+        <div className="flex-1 overflow-y-auto divide-y divide-ink/10" data-testid="experiment-list">
           {filteredExperiments.length === 0 ? (
-            <div className="p-4 text-xs text-[#555C62] text-center">
+            <div className="p-4 text-xs text-ink/60 text-center">
               No experiments match &ldquo;{searchQuery}&rdquo;.
             </div>
           ) : (
@@ -309,20 +311,20 @@ export const ExperimentsView: React.FC = () => {
                   data-testid={`exp-item-${item.id}`}
                   onClick={() => setActiveExperimentId(item.id)}
                   className={`w-full text-left px-3.5 py-2.5 transition-colors cursor-pointer ${
-                    active ? 'bg-[#303840] text-[#F1F0EB]' : 'hover:bg-[#DAD9D3] text-[#20252B]'
+                    active ? 'bg-canvas text-ink' : 'hover:bg-canvas/60 text-ink/85'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className={`text-[11px] font-mono font-semibold ${
-                        active ? 'text-[#86C49D]' : 'text-[#456A83]'
+                        active ? 'text-accent' : 'text-accent/80'
                       }`}
                     >
                       {item.expLabel}
                     </span>
                     <span
                       className={`text-[10px] font-mono ${
-                        active ? 'text-[#A5ACB2]' : 'text-[#747C82]'
+                        active ? 'text-ink/70' : 'text-ink/50'
                       }`}
                     >
                       {item.manualPages}
@@ -331,7 +333,7 @@ export const ExperimentsView: React.FC = () => {
                   <div className="text-xs font-semibold mt-0.5 leading-snug">{item.title}</div>
                   <div
                     className={`text-[11px] font-mono mt-0.5 truncate ${
-                      active ? 'text-[#D6D5CE]' : 'text-[#555C62]'
+                      active ? 'text-ink/70' : 'text-ink/55'
                     }`}
                   >
                     ICs: {uniqueICs.join(', ')}
@@ -344,20 +346,22 @@ export const ExperimentsView: React.FC = () => {
       </aside>
 
       {/* Main Panel: Simple Student Guide + One-Click Prebuilt Circuit */}
-      <section className="flex-1 overflow-y-auto p-4 lg:p-6" data-testid="experiment-sheet">
+      <section className="flex-1 overflow-y-auto p-4 lg:p-6 bg-canvas" data-testid="experiment-sheet">
         <div className="max-w-4xl mx-auto space-y-4">
           {/* Header + One-Click Load Button */}
-          <div className="bg-white border border-[#C9C9C3] rounded-md p-4 space-y-3">
+          <div className="bg-surface border border-ink/10 rounded-[4px] p-4 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-0.5">
-                <div className="flex items-center gap-2 text-xs font-mono text-[#555C62]">
-                  <span className="font-semibold text-[#456A83]">{exp.expLabel}</span>
+                <div className="flex items-center gap-2 text-xs font-mono text-ink/60">
+                  <span className="font-semibold text-accent">{exp.expLabel}</span>
                   <span>·</span>
                   <span>Manual {exp.manualPages}</span>
                   <span>·</span>
                   <span>{exp.group}</span>
                 </div>
-                <h1 className="text-lg sm:text-xl font-semibold text-[#20252B]">{part.title}</h1>
+                <h1 className="text-lg sm:text-xl font-display font-bold text-ink tracking-tight">
+                  {part.title}
+                </h1>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -365,7 +369,7 @@ export const ExperimentsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveView('workspace')}
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-[#E9F1EC] border border-[#587965]/40 text-[#2E523D] rounded hover:bg-[#DCE9E1] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-mono font-semibold bg-sig-out/15 border border-sig-out/40 text-sig-out rounded-[4px] hover:bg-sig-out/25 transition-colors cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Loaded — Open Bench
@@ -376,7 +380,7 @@ export const ExperimentsView: React.FC = () => {
                   disabled={loadingPreset}
                   data-testid="load-circuit-btn"
                   onClick={() => void handleLoadCircuit()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-50 transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider bg-accent text-white rounded-[4px] hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer shadow-xs"
                 >
                   <Zap className="w-3.5 h-3.5" />
                   {loadingPreset
@@ -393,7 +397,7 @@ export const ExperimentsView: React.FC = () => {
               <div
                 role="tablist"
                 aria-label={`${exp.expLabel} circuit parts`}
-                className="flex flex-wrap gap-1.5 pt-2 border-t border-[#E5E5E1]"
+                className="flex flex-wrap gap-1.5 pt-2 border-t border-ink/10"
               >
                 {exp.parts.map((p) => {
                   const isSelected = p.id === part.id;
@@ -405,10 +409,10 @@ export const ExperimentsView: React.FC = () => {
                       aria-selected={isSelected}
                       data-testid={`part-tab-${p.id}`}
                       onClick={() => setActiveExperimentPartId(p.id)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded border transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 text-xs font-mono rounded-[4px] border transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-[#303840] text-[#F1F0EB] border-[#20252B]'
-                          : 'bg-[#F1F0EB] text-[#303840] border-[#C9C9C3] hover:bg-[#DAD9D3]'
+                          ? 'bg-accent text-white border-accent font-bold'
+                          : 'bg-canvas text-ink/75 border-ink/15 hover:border-accent hover:text-ink'
                       }`}
                     >
                       {p.shortTitle}
@@ -419,29 +423,29 @@ export const ExperimentsView: React.FC = () => {
             )}
 
             {/* Plain-English Objective + Chips Used */}
-            <div className="pt-2.5 border-t border-[#E5E5E1] flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="pt-2.5 border-t border-ink/10 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div className="space-y-0.5">
-                <div className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#555C62]">
+                <div className="text-[11px] font-mono uppercase tracking-wider font-semibold text-ink/55">
                   What You Will Build
                 </div>
-                <p className="text-sm text-[#20252B] leading-relaxed">
+                <p className="text-sm text-ink/90 leading-relaxed">
                   <LogicText text={part.aim} />
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 shrink-0 pt-0.5">
-                <span className="text-[11px] font-mono text-[#6B727A]">ICs:</span>
+                <span className="text-[11px] font-mono text-ink/55">ICs:</span>
                 {part.requiredICs.map((icPart) => {
                   const count = installedPartCounts.get(icPart) ?? 0;
                   return (
                     <span
                       key={icPart}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border ${
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-xs font-mono border ${
                         count > 0
-                          ? 'bg-[#E9F1EC] border-[#587965]/40 text-[#2E523D] font-semibold'
-                          : 'bg-[#F1F0EB] border-[#C9C9C3] text-[#303840]'
+                          ? 'bg-sig-out/15 border-sig-out/40 text-sig-out font-semibold'
+                          : 'bg-canvas border-ink/15 text-ink/85'
                       }`}
                     >
-                      <Cpu className="w-3 h-3" />
+                      <Cpu className="w-3 h-3 text-accent" />
                       {icPart}
                     </span>
                   );
@@ -453,12 +457,12 @@ export const ExperimentsView: React.FC = () => {
           {/* Switches, Clock & Outputs + Simple Step-by-Step Procedure linked directly to Prebuilt Circuit */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Controls & Outputs Key */}
-            <div className="bg-white border border-[#C9C9C3] rounded-md p-4 space-y-2.5">
+            <div className="bg-surface border border-ink/10 rounded-[4px] p-4 space-y-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-[#20252B]">
+                <h2 className="text-sm font-display font-bold uppercase tracking-tight text-ink">
                   Inputs, Clock &amp; Outputs
                 </h2>
-                <span className="text-[10px] font-mono text-[#6B727A]">Pin names on trainer</span>
+                <span className="text-[10px] font-mono text-ink/55">Pin names on trainer</span>
               </div>
               <div className="space-y-1.5">
                 {part.controlKey.map((item, idx) => {
@@ -473,16 +477,16 @@ export const ExperimentsView: React.FC = () => {
                   return (
                     <div
                       key={idx}
-                      className="flex items-center justify-between gap-2 text-xs bg-[#F8F7F4] border border-[#E5E5E1] rounded px-2.5 py-1.5"
+                      className="flex items-center justify-between gap-2 text-xs bg-canvas border border-ink/10 rounded-[4px] px-2.5 py-1.5"
                     >
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span
-                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-[2px] border ${
                             item.role === 'output' || item.role === 'display'
-                              ? 'bg-[#E9F1EC] border-[#587965]/30 text-[#2E523D]'
+                              ? 'bg-sig-out/15 border-sig-out/35 text-sig-out'
                               : item.role === 'clock'
-                              ? 'bg-[#F5EFE3] border-[#BD8B43]/35 text-[#8A6121]'
-                              : 'bg-[#E8F0F5] border-[#456A83]/30 text-[#34546B]'
+                              ? 'bg-accent/15 border-accent/40 text-accent'
+                              : 'bg-sig-in/15 border-sig-in/35 text-sig-in'
                           }`}
                         >
                           {roleTag}
@@ -490,16 +494,16 @@ export const ExperimentsView: React.FC = () => {
                         <span
                           className={`font-mono font-semibold whitespace-nowrap ${
                             item.role === 'output' || item.role === 'display'
-                              ? 'text-[#3C6850]'
+                              ? 'text-sig-out'
                               : item.role === 'clock'
-                              ? 'text-[#9A6E28]'
-                              : 'text-[#456A83]'
+                              ? 'text-accent'
+                              : 'text-sig-in'
                           }`}
                         >
                           <LogicText text={item.control} />
                         </span>
                       </div>
-                      <span className="text-[#303840] text-right">
+                      <span className="text-ink/80 text-right">
                         <LogicText text={item.label} />
                       </span>
                     </div>
@@ -509,24 +513,26 @@ export const ExperimentsView: React.FC = () => {
             </div>
 
             {/* Step-by-Step Student Procedure with Direct Prebuilt Circuit Links */}
-            <div className="bg-white border border-[#C9C9C3] rounded-md p-4 flex flex-col justify-between gap-3">
+            <div className="bg-surface border border-ink/10 rounded-[4px] p-4 flex flex-col justify-between gap-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none">
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-[#20252B]">Step-by-Step Procedure</h2>
+                  <h2 className="text-sm font-display font-bold uppercase tracking-tight text-ink">
+                    Step-by-Step Procedure
+                  </h2>
                   <button
                     type="button"
                     data-testid="step-load-circuit-link"
                     onClick={() => void handleLoadCircuit()}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#456A83] hover:text-[#20252B] underline underline-offset-2 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-accent hover:text-ink underline underline-offset-2 cursor-pointer"
                   >
                     Open prebuilt circuit
                     <ArrowUpRight className="w-3 h-3" />
                   </button>
                 </div>
-                <ol className="space-y-2 text-xs text-[#303840] leading-relaxed">
+                <ol className="space-y-2 text-xs text-ink/85 leading-relaxed">
                   {part.steps.map((step, idx) => (
                     <li key={idx} className="flex items-start gap-2">
-                      <span className="w-5 h-5 rounded bg-[#E5E5E1] text-[#20252B] font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="w-5 h-5 rounded-[2px] bg-canvas border border-ink/15 text-accent font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
                       <div className="flex-1 space-y-1">
@@ -538,7 +544,7 @@ export const ExperimentsView: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => void handleLoadCircuit()}
-                              className="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 text-[11px] font-medium rounded bg-[#E8F0F5] border border-[#456A83]/35 text-[#34546B] hover:bg-[#DCE8F0] cursor-pointer"
+                              className="inline-flex items-center gap-1 mt-0.5 px-2.5 py-1 text-[11px] font-mono font-medium rounded-[4px] bg-canvas border border-accent/50 text-accent hover:bg-accent hover:text-white transition-colors cursor-pointer"
                             >
                               <Zap className="w-3 h-3" />
                               {isCircuitLoaded
@@ -553,8 +559,8 @@ export const ExperimentsView: React.FC = () => {
                 </ol>
               </div>
               {part.tip && (
-                <div className="pt-2.5 border-t border-[#E5E5E1] flex items-start gap-2 text-xs text-[#4D545C]">
-                  <Info className="w-3.5 h-3.5 text-[#456A83] shrink-0 mt-0.5" />
+                <div className="pt-2.5 border-t border-ink/10 flex items-start gap-2 text-xs text-ink/65">
+                  <Info className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
                   <span>
                     <LogicText text={part.tip} />
                   </span>
@@ -587,12 +593,14 @@ export const ExperimentsView: React.FC = () => {
                 <div
                   key={table.id}
                   data-testid={`truth-table-${table.id}`}
-                  className="bg-white border border-[#C9C9C3] rounded-md overflow-hidden"
+                  className="bg-surface border border-ink/10 rounded-[4px] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none"
                 >
-                  <div className="px-4 py-2.5 bg-[#E5E5E1] border-b border-[#C9C9C3] flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-4 py-2.5 bg-surface-subtle dark:bg-canvas border-b border-ink/10 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="text-sm font-semibold text-[#20252B]">{table.title}</h2>
-                      <p className="text-[11px] text-[#555C62]">
+                      <h2 className="text-sm font-display font-bold uppercase tracking-tight text-ink">
+                        {table.title}
+                      </h2>
+                      <p className="text-[11px] text-ink/60">
                         {hasTestableRows
                           ? 'Click Test or Test All Rows to automatically load this circuit and check every expected output.'
                           : 'Load the prebuilt circuit on the trainer bench and pulse the clock to verify each state.'}
@@ -600,7 +608,7 @@ export const ExperimentsView: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-2.5">
                       {hasTestableRows && testedCount > 0 && (
-                        <span className="text-[11px] font-mono text-[#3C6850] font-semibold">
+                        <span className="text-[11px] font-mono text-sig-out font-semibold">
                           Passed {passedCount}/{testedCount}
                         </span>
                       )}
@@ -610,7 +618,7 @@ export const ExperimentsView: React.FC = () => {
                           disabled={Boolean(runningTableId)}
                           data-testid={`test-all-${table.id}`}
                           onClick={() => void handleRunEntireTable(table)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-mono font-bold uppercase tracking-wider bg-accent text-white rounded-[4px] hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
                         >
                           <Play className="w-3 h-3" />
                           {isRunning ? 'Testing...' : 'Test All Rows'}
@@ -620,7 +628,7 @@ export const ExperimentsView: React.FC = () => {
                           type="button"
                           disabled={loadingPreset}
                           onClick={() => void handleLoadCircuit()}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-mono font-bold uppercase tracking-wider bg-accent text-white rounded-[4px] hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
                         >
                           <Zap className="w-3 h-3" />
                           Load &amp; Practice on Trainer
@@ -630,14 +638,14 @@ export const ExperimentsView: React.FC = () => {
                   </div>
 
                   {!hasTestableRows && (
-                    <div className="px-4 py-2 bg-[#F8F7F4] border-b border-[#E5E5E1] flex flex-wrap items-center justify-between gap-2 text-xs text-[#303840]">
+                    <div className="px-4 py-2 bg-canvas/60 border-b border-ink/10 flex flex-wrap items-center justify-between gap-2 text-xs text-ink/85">
                       <span className="font-mono">
                         Live Outputs (Q3..Q0):{' '}
-                        <strong>
+                        <strong className="text-accent">
                           {[3, 2, 1, 0].map((idx) => simulation.ledStates[idx] ?? 'Z').join(' ')}
                         </strong>
                       </span>
-                      <span className="text-[11px] text-[#555C62]">
+                      <span className="text-[11px] text-ink/60">
                         {isCircuitLoaded
                           ? 'Circuit is ready on the Trainer Bench.'
                           : 'Click "Load & Practice on Trainer" to open this wired circuit.'}
@@ -648,13 +656,13 @@ export const ExperimentsView: React.FC = () => {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
-                        <tr className="border-b border-[#C9C9C3] bg-[#F8F7F4] font-mono text-[11px] text-[#303840]">
+                        <tr className="border-b border-ink/10 bg-surface-subtle/80 dark:bg-canvas/80 font-mono text-[11px] text-ink/80">
                           {table.inputColumns.map((col, idx) => (
                             <th
                               key={col.key}
                               className={`py-2 px-2.5 text-center ${
                                 idx === table.inputColumns.length - 1
-                                  ? 'border-r border-[#D4D3CD]'
+                                  ? 'border-r border-ink/10'
                                   : ''
                               }`}
                             >
@@ -662,7 +670,7 @@ export const ExperimentsView: React.FC = () => {
                                 <LogicText text={col.label} />
                               </div>
                               {col.sublabel && (
-                                <div className="text-[10px] font-normal text-[#747C82]">
+                                <div className="text-[10px] font-normal text-ink/55">
                                   <LogicText text={col.sublabel} />
                                 </div>
                               )}
@@ -671,9 +679,9 @@ export const ExperimentsView: React.FC = () => {
                           {table.outputColumns.map((col, idx) => (
                             <th
                               key={col.key}
-                              className={`py-2 px-2.5 text-center text-[#20252B] ${
+                              className={`py-2 px-2.5 text-center text-accent ${
                                 idx === table.outputColumns.length - 1
-                                  ? 'border-r border-[#D4D3CD]'
+                                  ? 'border-r border-ink/10'
                                   : ''
                               }`}
                             >
@@ -681,40 +689,40 @@ export const ExperimentsView: React.FC = () => {
                                 <LogicText text={col.label} />
                               </div>
                               {col.sublabel && (
-                                <div className="text-[10px] font-normal text-[#456A83]">
+                                <div className="text-[10px] font-normal text-ink/60">
                                   <LogicText text={col.sublabel} />
                                 </div>
                               )}
                             </th>
                           ))}
                           {hasRemarks && (
-                            <th className="py-2 px-3 font-sans font-medium text-[#555C62] border-r border-[#D4D3CD]">
+                            <th className="py-2 px-3 font-sans font-medium text-ink/65 border-r border-ink/10">
                               Note
                             </th>
                           )}
                           {hasTestableRows && (
                             <>
-                              <th className="py-2 px-3 font-sans font-medium text-[#555C62] border-r border-[#D4D3CD]">
+                              <th className="py-2 px-3 font-sans font-medium text-ink/65 border-r border-ink/10">
                                 Live Result
                               </th>
-                              <th className="py-2 px-3 text-right font-sans font-medium text-[#555C62]">
+                              <th className="py-2 px-3 text-right font-sans font-medium text-ink/65">
                                 Check
                               </th>
                             </>
                           )}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E5E1] font-mono text-xs">
+                      <tbody className="divide-y divide-ink/10 font-mono text-xs">
                         {table.rows.map((row) => {
                           const rec = recordedRows[`${part.id}:${table.id}:${row.id}`];
                           return (
-                            <tr key={row.id} className="hover:bg-[#F8F7F4]">
+                            <tr key={row.id} className="hover:bg-canvas/60">
                               {table.inputColumns.map((col, idx) => (
                                 <td
                                   key={col.key}
-                                  className={`py-1.5 px-2.5 text-center text-[#303840] ${
+                                  className={`py-1.5 px-2.5 text-center text-ink/85 ${
                                     idx === table.inputColumns.length - 1
-                                      ? 'border-r border-[#E5E5E1]'
+                                      ? 'border-r border-ink/10'
                                       : ''
                                   }`}
                                 >
@@ -724,9 +732,9 @@ export const ExperimentsView: React.FC = () => {
                               {table.outputColumns.map((col, idx) => (
                                 <td
                                   key={col.key}
-                                  className={`py-1.5 px-2.5 text-center font-semibold text-[#20252B] bg-[#F8F7F4]/60 ${
+                                  className={`py-1.5 px-2.5 text-center font-semibold text-ink bg-canvas/45 ${
                                     idx === table.outputColumns.length - 1
-                                      ? 'border-r border-[#E5E5E1]'
+                                      ? 'border-r border-ink/10'
                                       : ''
                                   }`}
                                 >
@@ -734,19 +742,19 @@ export const ExperimentsView: React.FC = () => {
                                 </td>
                               ))}
                               {hasRemarks && (
-                                <td className="py-1.5 px-3 font-sans text-[11px] text-[#555C62] border-r border-[#E5E5E1]">
+                                <td className="py-1.5 px-3 font-sans text-[11px] text-ink/65 border-r border-ink/10">
                                   <LogicText text={row.note ?? ''} />
                                 </td>
                               )}
                               {hasTestableRows && (
                                 <>
-                                  <td className="py-1.5 px-3 text-[11px] border-r border-[#E5E5E1]">
+                                  <td className="py-1.5 px-3 text-[11px] border-r border-ink/10">
                                     {!row.testInputs ? (
-                                      <span className="font-sans text-[#747C82]">—</span>
+                                      <span className="font-sans text-ink/40">—</span>
                                     ) : rec ? (
                                       <span
                                         className={`inline-flex items-center gap-1 font-semibold ${
-                                          rec.passed ? 'text-[#3C6850]' : 'text-[#BD8B43]'
+                                          rec.passed ? 'text-sig-out' : 'text-accent'
                                         }`}
                                       >
                                         {rec.passed ? (
@@ -757,7 +765,7 @@ export const ExperimentsView: React.FC = () => {
                                         {rec.observedSummary}
                                       </span>
                                     ) : (
-                                      <span className="font-sans text-[#747C82]">—</span>
+                                      <span className="font-sans text-ink/40">—</span>
                                     )}
                                   </td>
                                   <td className="py-1.5 px-3 text-right whitespace-nowrap">
@@ -768,7 +776,7 @@ export const ExperimentsView: React.FC = () => {
                                           disabled={Boolean(runningTableId)}
                                           data-testid={`test-row-${table.id}-${row.id}`}
                                           onClick={() => void sampleSingleRow(table.id, row)}
-                                          className="px-2 py-0.5 text-[11px] font-sans font-medium bg-[#303840] text-[#F1F0EB] rounded hover:bg-[#456A83] disabled:opacity-50 cursor-pointer"
+                                          className="px-2.5 py-0.5 text-[11px] font-mono font-semibold bg-accent text-white rounded-[2px] hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
                                         >
                                           Test
                                         </button>
@@ -777,7 +785,7 @@ export const ExperimentsView: React.FC = () => {
                                           disabled={Boolean(runningTableId) || loadingPreset}
                                           title="Open this row live on the Digital Trainer Board"
                                           onClick={() => void handleTryRowOnTrainer(row)}
-                                          className="px-2 py-0.5 text-[11px] font-sans font-medium bg-[#F1F0EB] border border-[#C9C9C3] text-[#303840] rounded hover:bg-[#E5EEF5] hover:border-[#456A83] disabled:opacity-50 cursor-pointer"
+                                          className="px-2.5 py-0.5 text-[11px] font-mono font-medium bg-canvas border border-ink/20 text-ink/85 rounded-[2px] hover:border-accent hover:text-accent disabled:opacity-50 cursor-pointer"
                                         >
                                           Try
                                         </button>
@@ -798,19 +806,19 @@ export const ExperimentsView: React.FC = () => {
           </div>
 
           {/* Optional Collapsible Pin-by-Pin Wiring Guide (hidden by default to keep page clean) */}
-          <div className="bg-white border border-[#C9C9C3] rounded-md overflow-hidden">
+          <div className="bg-surface border border-ink/10 rounded-[4px] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none">
             <button
               type="button"
               data-testid="toggle-wiring-btn"
               aria-expanded={showWiring}
               onClick={() => setShowWiring((v) => !v)}
-              className="w-full px-4 py-2.5 bg-[#E5E5E1] hover:bg-[#DAD9D3] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+              className="w-full px-4 py-2.5 bg-surface-subtle dark:bg-canvas hover:bg-surface-subtle/80 dark:hover:bg-canvas/70 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
             >
-              <span className="flex items-center gap-2 text-xs font-semibold text-[#20252B]">
-                <Wrench className="w-3.5 h-3.5 text-[#456A83]" />
+              <span className="flex items-center gap-2 text-xs font-display font-bold uppercase tracking-tight text-ink">
+                <Wrench className="w-3.5 h-3.5 text-accent" />
                 Pin-by-Pin Wiring Guide (Optional — if wiring manually)
               </span>
-              <span className="flex items-center gap-1 text-[11px] font-mono text-[#555C62]">
+              <span className="flex items-center gap-1 text-[11px] font-mono text-ink/60">
                 {part.pinConnections.length} wires
                 {showWiring ? (
                   <ChevronDown className="w-4 h-4" />
@@ -821,30 +829,30 @@ export const ExperimentsView: React.FC = () => {
             </button>
 
             {showWiring && (
-              <div className="p-3 space-y-2 border-t border-[#C9C9C3]">
-                <p className="text-[11px] text-[#555C62]">
+              <div className="p-3 space-y-2 border-t border-ink/10">
+                <p className="text-[11px] text-ink/60">
                   Each socket provides dedicated +5V (top) and GND (bottom) jacks — connect your
                   IC&apos;s VCC and GND pins along with the signal wires below.
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#E5E5E1] text-[#747C82] font-mono bg-[#F8F7F4]">
+                    <thead className="border-b border-ink/10 text-ink/60 font-mono bg-surface-subtle dark:bg-canvas">
                       <tr>
                         <th className="py-1.5 px-3">From</th>
                         <th className="py-1.5 px-3">To</th>
                         <th className="py-1.5 px-3">What It Does</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5E5E1] font-mono text-[11px]">
+                    <tbody className="divide-y divide-ink/10 font-mono text-[11px]">
                       {part.pinConnections.map((pc, i) => (
-                        <tr key={i}>
-                          <td className="py-1.5 px-3 font-medium text-[#20252B]">
+                        <tr key={i} className="hover:bg-canvas/50">
+                          <td className="py-1.5 px-3 font-medium text-ink">
                             <LogicText text={pc.from} />
                           </td>
-                          <td className="py-1.5 px-3 font-medium text-[#456A83]">
+                          <td className="py-1.5 px-3 font-medium text-accent">
                             <LogicText text={pc.to} />
                           </td>
-                          <td className="py-1.5 px-3 font-sans text-[#555C62]">
+                          <td className="py-1.5 px-3 font-sans text-ink/65">
                             <LogicText text={pc.signal} />
                           </td>
                         </tr>
@@ -857,8 +865,8 @@ export const ExperimentsView: React.FC = () => {
           </div>
 
           {/* Student Lab Notes */}
-          <div className="bg-white border border-[#C9C9C3] rounded-md p-4">
-            <label htmlFor="exp-notes" className="block text-xs font-semibold text-[#20252B] mb-1.5">
+          <div className="bg-surface border border-ink/10 rounded-[4px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none">
+            <label htmlFor="exp-notes" className="block text-xs font-display font-bold uppercase tracking-tight text-ink mb-1.5">
               My Lab Observations (saved with project)
             </label>
             <textarea
@@ -869,7 +877,7 @@ export const ExperimentsView: React.FC = () => {
                 updateExperimentNotes(part.id, e.target.value, savedNote.finalResult)
               }
               placeholder="Write down your observed outputs..."
-              className="w-full px-3 py-2 text-xs bg-[#F1F0EB] border border-[#B8B8B1] rounded focus:outline-none focus:border-[#456A83]"
+              className="w-full px-3 py-2 text-xs bg-canvas border border-ink/15 rounded-[4px] text-ink placeholder-ink/40 focus:outline-none focus:border-accent"
             />
           </div>
         </div>

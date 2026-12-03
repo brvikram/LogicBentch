@@ -40,8 +40,6 @@ const MiniDipChipIcon: React.FC<{ pinCount: number; selected?: boolean }> = ({
   selected = false,
 }) => {
   const pinsPerSide = Math.min(8, Math.floor(pinCount / 2));
-  const bodyColor = selected ? '#303840' : '#6D747B';
-  const pinColor = selected ? '#456A83' : '#8A9199';
 
   return (
     <svg
@@ -55,13 +53,36 @@ const MiniDipChipIcon: React.FC<{ pinCount: number; selected?: boolean }> = ({
         const y = 4 + idx * (26 / Math.max(1, pinsPerSide - 1)) - 1.2;
         return (
           <g key={idx}>
-            <rect x={2} y={y} width={5} height={2.4} rx={0.6} fill={pinColor} />
-            <rect x={21} y={y} width={5} height={2.4} rx={0.6} fill={pinColor} />
+            <rect
+              x={2}
+              y={y}
+              width={5}
+              height={2.4}
+              rx={0.6}
+              fill={selected ? 'var(--accent)' : '#8A9199'}
+            />
+            <rect
+              x={21}
+              y={y}
+              width={5}
+              height={2.4}
+              rx={0.6}
+              fill={selected ? 'var(--accent)' : '#8A9199'}
+            />
           </g>
         );
       })}
-      <rect x={6.5} y={2} width={15} height={30} rx={2} fill={bodyColor} />
-      <path d="M 11.5 2 A 2.5 2.5 0 0 0 16.5 2" fill="#EAE9E3" />
+      <rect
+        x={6.5}
+        y={2}
+        width={15}
+        height={30}
+        rx={2}
+        fill={selected ? '#1A1C20' : '#2B2F36'}
+        stroke={selected ? 'var(--accent)' : 'rgba(138,145,153,0.45)'}
+        strokeWidth={1.1}
+      />
+      <path d="M 11.5 2 A 2.5 2.5 0 0 0 16.5 2" fill="var(--surface)" />
     </svg>
   );
 };
@@ -276,7 +297,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
     };
   }, []);
 
-  // Adaptive proportional DT-1004 board width: fills horizontal stage with tight balanced side margins
+  // Adaptive proportional trainer board width: fills horizontal stage with tight balanced side margins
   // while keeping DIP IC bodies, switches, LEDs, and text at their true unstretched physical aspect ratio.
   const { adaptiveBoardWidth, boardContainerStyle } = useMemo<{
     adaptiveBoardWidth: number;
@@ -531,25 +552,29 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
           setQuickICPart(ic.partNumber);
           setIcSearchOpen(false);
         }}
-        className={`flex items-center gap-2.5 px-3 py-2 rounded-md border text-left transition-all cursor-pointer ${
+        className={`flex items-center gap-2.5 px-3 py-2 rounded-[4px] border text-left transition-all cursor-pointer ${
           isSelected
-            ? 'bg-[#E5EEF5] border-[#456A83] ring-1 ring-[#456A83] shadow-xs'
+            ? 'bg-accent/15 border-accent ring-1 ring-accent'
             : isRelated
-            ? 'bg-[#F4F3EE]/80 border-[#D4D3CD] hover:border-[#8A9199] hover:bg-white'
-            : 'bg-[#F8F7F4] border-[#C9C9C3] hover:border-[#456A83] hover:bg-white'
+            ? 'bg-canvas/70 border-ink/10 hover:border-accent/60 hover:bg-canvas'
+            : 'bg-canvas border-ink/15 hover:border-accent hover:bg-surface-canvas'
         }`}
       >
         <MiniDipChipIcon pinCount={ic.pinCount} selected={isSelected} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-xs font-mono font-bold text-[#20252B] truncate">
+            <span
+              className={`text-xs font-mono font-bold truncate ${
+                isSelected ? 'text-accent' : 'text-ink'
+              }`}
+            >
               {ic.partNumber}
             </span>
-            <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-[#E5E5E1] text-[#555C62] shrink-0">
+            <span className="text-[10px] font-mono px-1 py-0.2 rounded-[2px] bg-surface border border-ink/10 text-ink/65 shrink-0">
               {ic.pinCount}P
             </span>
           </div>
-          <div className="text-[11px] text-[#555C62] truncate mt-0.5" title={ic.name}>
+          <div className="text-[11px] text-ink/60 truncate mt-0.5" title={ic.name}>
             {ic.name}
           </div>
         </div>
@@ -581,33 +606,37 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
         onClick={() => setSocketPickerSelectedPart(ic.partNumber)}
         onDoubleClick={() => handleConfirmSocketInsert(ic.partNumber)}
         title={!compat.ok ? `${ic.partNumber} requires 24-pin Soc-5 socket` : `${ic.partNumber} — ${ic.name}`}
-        className={`flex items-center gap-2.5 px-3 py-2 rounded-md border text-left transition-all ${
+        className={`flex items-center gap-2.5 px-3 py-2 rounded-[4px] border text-left transition-all ${
           !compat.ok
-            ? 'bg-[#ECEBE6]/60 border-[#D8D7D1] opacity-45 cursor-not-allowed'
+            ? 'bg-canvas/40 border-ink/5 opacity-40 cursor-not-allowed'
             : isSelected
-            ? 'bg-[#E5EEF5] border-[#456A83] ring-1 ring-[#456A83] shadow-xs cursor-pointer'
+            ? 'bg-accent/15 border-accent ring-1 ring-accent cursor-pointer'
             : isRelated
-            ? 'bg-[#F4F3EE]/80 border-[#D4D3CD] hover:border-[#8A9199] hover:bg-white cursor-pointer'
-            : 'bg-[#F8F7F4] border-[#C9C9C3] hover:border-[#456A83] hover:bg-white cursor-pointer'
+            ? 'bg-canvas/70 border-ink/10 hover:border-accent/60 hover:bg-canvas cursor-pointer'
+            : 'bg-canvas border-ink/15 hover:border-accent hover:bg-surface-canvas cursor-pointer'
         }`}
       >
         <MiniDipChipIcon pinCount={ic.pinCount} selected={isSelected} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-xs font-mono font-bold text-[#20252B] truncate">
+            <span
+              className={`text-xs font-mono font-bold truncate ${
+                isSelected ? 'text-accent' : 'text-ink'
+              }`}
+            >
               {ic.partNumber}
             </span>
             <span
-              className={`text-[10px] font-mono px-1 py-0.2 rounded shrink-0 ${
+              className={`text-[10px] font-mono px-1 py-0.2 rounded-[2px] border shrink-0 ${
                 !compat.ok
-                  ? 'bg-[#E2DFD7] text-[#7A5D3B]'
-                  : 'bg-[#E5E5E1] text-[#555C62]'
+                  ? 'bg-accent/15 border-accent/30 text-accent'
+                  : 'bg-surface border-ink/10 text-ink/65'
               }`}
             >
               {!compat.ok ? 'Soc-5 only' : `${ic.pinCount}P`}
             </span>
           </div>
-          <div className="text-[11px] text-[#555C62] truncate mt-0.5" title={ic.name}>
+          <div className="text-[11px] text-ink/60 truncate mt-0.5" title={ic.name}>
             {ic.name}
           </div>
         </div>
@@ -616,11 +645,11 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
   };
 
   return (
-    <main className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#F1F0EB] text-[#20252B]">
+    <main className="flex-1 min-h-0 flex flex-col overflow-hidden bg-canvas text-ink transition-colors duration-200">
       {/* Compact Single-Row Instrument Bench Toolbar — comfortably inset from edges */}
       <div
         data-testid="bench-toolbar"
-        className="bg-[#E5E5E1] border-b border-[#C9C9C3] px-5 sm:px-7 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 shrink-0"
+        className="bg-surface border-b border-ink/10 px-5 sm:px-7 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 shrink-0"
       >
         {/* Project & IC Search + Insertion Controls */}
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 min-w-0">
@@ -629,10 +658,10 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             aria-label="Current project name"
             value={project.name}
             onChange={(e) => renameProject(e.target.value)}
-            className="px-2 py-1 text-xs font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] w-28 xl:w-36 shrink-0 focus:outline-none focus:border-[#456A83]"
+            className="px-2 py-1 text-xs font-mono font-medium bg-canvas border border-ink/15 rounded-[4px] text-ink w-28 xl:w-36 shrink-0 focus:outline-none focus:border-accent"
           />
 
-          <div className="h-4 w-px bg-[#C9C9C3] shrink-0" />
+          <div className="h-4 w-px bg-ink/15 shrink-0" />
 
           {/* Interactive IC Search Bar + Visual DIP Card Popover */}
           <div ref={icSearchContainerRef} className="relative shrink-0" data-testid="ic-search-container">
@@ -641,13 +670,13 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                 setIcSearchOpen(true);
                 setTimeout(() => icSearchInputRef.current?.focus(), 10);
               }}
-              className={`flex items-center gap-1.5 px-2 py-1 bg-[#F1F0EB] border rounded text-xs cursor-pointer transition-colors w-[180px] sm:w-[210px] xl:w-[235px] ${
+              className={`flex items-center gap-1.5 px-2 py-1 bg-canvas border rounded-[4px] text-xs cursor-pointer transition-colors w-[180px] sm:w-[210px] xl:w-[235px] ${
                 icSearchOpen
-                  ? 'border-[#456A83] ring-1 ring-[#456A83]'
-                  : 'border-[#B8B8B1] hover:border-[#456A83]'
+                  ? 'border-accent ring-1 ring-accent'
+                  : 'border-ink/15 hover:border-accent'
               }`}
             >
-              <Search className="w-3.5 h-3.5 text-[#555C62] shrink-0" />
+              <Search className="w-3.5 h-3.5 text-ink/60 shrink-0" />
               {icSearchOpen ? (
                 <input
                   ref={icSearchInputRef}
@@ -668,18 +697,18 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     }
                   }}
                   placeholder="Search 7400, NAND, Adder, 6116..."
-                  className="w-full bg-transparent text-xs font-mono text-[#20252B] focus:outline-none"
+                  className="w-full bg-transparent text-xs font-mono text-ink placeholder-ink/40 focus:outline-none"
                 />
               ) : (
                 <button
                   type="button"
                   data-testid="ic-search-trigger"
-                  className="flex items-center justify-between gap-1.5 w-full text-left font-mono text-xs text-[#20252B] truncate cursor-pointer"
+                  className="flex items-center justify-between gap-1.5 w-full text-left font-mono text-xs text-ink truncate cursor-pointer"
                 >
                   <span className="truncate">
-                    <strong>{selectedQuickICDef.partNumber}</strong> — {selectedQuickICDef.name}
+                    <strong className="text-accent">{selectedQuickICDef.partNumber}</strong> — {selectedQuickICDef.name}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#555C62] shrink-0" />
+                  <ChevronDown className="w-3.5 h-3.5 text-ink/60 shrink-0" />
                 </button>
               )}
               {icSearchOpen && icSearchQuery && (
@@ -691,7 +720,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     setIcSearchQuery('');
                     icSearchInputRef.current?.focus();
                   }}
-                  className="p-0.5 text-[#747C82] hover:text-[#20252B] cursor-pointer"
+                  className="p-0.5 text-ink/60 hover:text-ink cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -701,16 +730,16 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             {icSearchOpen && (
               <div
                 data-testid="ic-search-popover"
-                className="absolute left-0 top-full mt-1.5 z-50 w-[92vw] max-w-[760px] max-h-[440px] overflow-y-auto bg-[#EAE9E3] border border-[#303840] rounded-md shadow-xl p-3.5 space-y-3"
+                className="absolute left-0 top-full mt-1.5 z-50 w-[92vw] max-w-[760px] max-h-[440px] overflow-y-auto bg-surface border border-ink/20 rounded-[4px] shadow-2xl p-3.5 space-y-3"
               >
                 {searchResults.mode === 'default' ? (
                   <>
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between border-b border-[#C9C9C3] pb-1">
-                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#303840]">
+                      <div className="flex items-center justify-between border-b border-ink/10 pb-1">
+                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-accent">
                           Essential Basic Logic Gates (Default)
                         </span>
-                        <span className="text-[10px] font-mono text-[#555C62]">
+                        <span className="text-[10px] font-mono text-ink/55">
                           Click any IC card to select, then click +Soc1..Soc5
                         </span>
                       </div>
@@ -720,11 +749,11 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     </div>
 
                     <div className="space-y-2 pt-1">
-                      <div className="flex items-center justify-between border-b border-[#C9C9C3] pb-1">
-                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#303840]">
+                      <div className="flex items-center justify-between border-b border-ink/10 pb-1">
+                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-ink">
                           Combinational, Sequential &amp; Static RAM ICs
                         </span>
-                        <span className="text-[10px] font-mono text-[#555C62]">
+                        <span className="text-[10px] font-mono text-ink/55">
                           Adders · Decoders · MUX · Flip-Flops · Counters · 6116 RAM
                         </span>
                       </div>
@@ -734,17 +763,17 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     </div>
                   </>
                 ) : searchResults.ranked.length === 0 ? (
-                  <div className="py-6 text-center text-xs font-mono text-[#555C62]">
+                  <div className="py-6 text-center text-xs font-mono text-ink/60">
                     No matching IC found for &ldquo;{icSearchQuery}&rdquo;. Try searching 7400, NAND,
                     Adder, Counter, Decoder, MUX, or 6116.
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between border-b border-[#C9C9C3] pb-1">
-                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#303840]">
+                    <div className="flex items-center justify-between border-b border-ink/10 pb-1">
+                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-accent">
                         Top Search Matches &amp; Related ICs ({searchResults.ranked.length})
                       </span>
-                      <span className="text-[10px] font-mono text-[#555C62]">
+                      <span className="text-[10px] font-mono text-ink/55">
                         Press Enter to select top match
                       </span>
                     </div>
@@ -767,7 +796,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
               title={`Insert IC ${quickICPart} into Soc-${idx + 1}`}
               aria-label={`Insert ${quickICPart} into Soc-${idx + 1}`}
               onClick={() => insertIC(quickICPart, { kind: 'zif', socketId: sockId })}
-              className="px-2 py-1 text-[11px] font-mono font-semibold bg-[#303840] text-[#F1F0EB] rounded hover:bg-[#414B56] disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-2 py-1 text-[11px] font-mono font-semibold bg-canvas border border-ink/20 text-ink rounded-[4px] hover:border-accent disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
             >
               +Soc{idx + 1}
             </button>
@@ -779,7 +808,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             title={`Insert IC ${quickICPart} into Soc-5 (14/16/24-pin)`}
             aria-label={`Insert ${quickICPart} into Soc-5`}
             onClick={() => insertIC(quickICPart, { kind: 'zif', socketId: 'ZIF5' })}
-            className="px-2 py-1 text-[11px] font-mono font-semibold bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-2 py-1 text-[11px] font-mono font-semibold bg-accent text-white rounded-[4px] hover:bg-accent-hover disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
           >
             +Soc5
           </button>
@@ -787,8 +816,8 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
 
         {/* Patch Cord Color & Bench Actions */}
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
-          <div className="flex items-center gap-1 bg-[#F1F0EB] border border-[#C9C9C3] rounded px-1.5 py-1">
-            <span className="text-[11px] font-medium text-[#555C62] mr-0.5 hidden xl:inline">Cord:</span>
+          <div className="flex items-center gap-1 bg-canvas border border-ink/15 rounded-[4px] px-1.5 py-1">
+            <span className="text-[11px] font-mono text-ink/60 mr-0.5 hidden xl:inline">Cord:</span>
             {wireColors.map((c) => {
               const active = selectedWireColor === c;
               return (
@@ -799,7 +828,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                   aria-label={`Select ${WIRE_COLOR_HEX[c].label} patch cord`}
                   onClick={() => setSelectedWireColor(c)}
                   className={`w-3.5 h-3.5 rounded-full border transition-transform cursor-pointer ${
-                    active ? 'scale-115 ring-2 ring-[#456A83] border-white' : 'border-[#20252B]/40'
+                    active ? 'scale-115 ring-2 ring-accent border-white' : 'border-ink/30'
                   }`}
                   style={{ backgroundColor: WIRE_COLOR_HEX[c].stroke }}
                 />
@@ -813,7 +842,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             disabled={undoStack.length === 0}
             aria-label="Undo circuit edit"
             title="Undo (Ctrl+Z)"
-            className="p-1.5 bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] disabled:opacity-40 cursor-pointer"
+            className="p-1.5 bg-canvas border border-ink/15 rounded-[4px] text-ink hover:border-accent disabled:opacity-40 cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -823,7 +852,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             disabled={redoStack.length === 0}
             aria-label="Redo circuit edit"
             title="Redo (Ctrl+Shift+Z)"
-            className="p-1.5 bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] disabled:opacity-40 cursor-pointer"
+            className="p-1.5 bg-canvas border border-ink/15 rounded-[4px] text-ink hover:border-accent disabled:opacity-40 cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" />
           </button>
@@ -832,7 +861,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             onClick={() => setShowResetConfirmModal(true)}
             aria-label="Reset trainer circuit"
             title="Reset Trainer Circuit"
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono uppercase bg-canvas border border-ink/15 rounded-[4px] text-ink hover:border-accent whitespace-nowrap cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset
@@ -851,7 +880,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             }}
             aria-label="Save project locally and download JSON"
             title="Save project locally & download .logicbench.json file to your computer"
-            className="inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-mono font-bold uppercase bg-accent text-white rounded-[4px] hover:bg-accent-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Save Project</span>
@@ -865,13 +894,13 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
         <div
           ref={stageRef}
           data-testid="trainer-board-stage"
-          className="relative flex-1 min-w-0 min-h-0 overflow-auto lg:overflow-hidden p-1 flex items-start lg:items-center justify-center bg-[#DFDDD6]"
+          className="relative flex-1 min-w-0 min-h-0 overflow-auto lg:overflow-hidden p-1 flex items-start lg:items-center justify-center bg-canvas"
         >
           {/* Floating non-shifting placement error notice (never pushes board down) */}
           {placementError && (
             <div
               role="alert"
-              className="absolute top-3 right-3 z-20 max-w-md bg-[#303840] text-[#E8A45C] border border-[#20252B] rounded px-3 py-1.5 text-xs font-mono shadow-lg flex items-center gap-2"
+              className="absolute top-3 right-3 z-20 max-w-md bg-surface text-accent border border-accent/50 rounded-[4px] px-3 py-1.5 text-xs font-mono shadow-lg flex items-center gap-2"
             >
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               <span>{placementError}</span>
@@ -879,7 +908,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                 type="button"
                 onClick={clearPlacementError}
                 aria-label="Dismiss error"
-                className="p-0.5 text-[#A5ACB2] hover:text-white cursor-pointer"
+                className="p-0.5 text-ink/60 hover:text-ink cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -900,10 +929,10 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
           data-testid="inspector-panel"
           data-collapsed={inspectorCollapsed ? 'true' : 'false'}
           aria-label={inspectorCollapsed ? 'Minimized Engineering Inspector' : 'Engineering Inspector'}
-          className={`shrink-0 border-t lg:border-t-0 lg:border-l border-[#C9C9C3] flex flex-col overflow-hidden transition-all duration-200 ease-out ${
+          className={`shrink-0 border-t lg:border-t-0 lg:border-l border-ink/10 flex flex-col overflow-hidden transition-all duration-200 ease-out text-ink ${
             inspectorCollapsed
-              ? 'w-full h-11 lg:w-11 lg:h-full bg-[#DAD9D3]'
-              : 'w-full h-72 lg:w-80 lg:h-full bg-[#E5E5E1]'
+              ? 'w-full h-11 lg:w-11 lg:h-full bg-canvas'
+              : 'w-full h-72 lg:w-80 lg:h-full bg-surface'
           }`}
         >
           {inspectorCollapsed ? (
@@ -914,12 +943,12 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                 onClick={() => setInspectorCollapsed(false)}
                 title="Expand Utility Panel"
                 aria-label="Expand Inspector Panel"
-                className="p-1.5 rounded bg-[#303840] text-[#F1F0EB] hover:bg-[#456A83] transition-colors cursor-pointer shrink-0"
+                className="p-1.5 rounded-[4px] bg-accent text-white hover:bg-accent-hover transition-colors cursor-pointer shrink-0"
               >
                 <PanelRightOpen className="w-4 h-4" />
               </button>
 
-              <div className="flex lg:flex-col items-center gap-1.5 text-[10px] font-mono text-[#303840]">
+              <div className="flex lg:flex-col items-center gap-1.5 text-[10px] font-mono text-ink">
                 <button
                   type="button"
                   onClick={() => {
@@ -927,7 +956,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     setInspectorCollapsed(false);
                   }}
                   title={`Checks (${errorCount + warnCount})`}
-                  className="px-1.5 py-1 rounded bg-[#F1F0EB] border border-[#B8B8B1] hover:border-[#456A83] font-semibold cursor-pointer"
+                  className="px-1.5 py-1 rounded-[2px] bg-surface border border-ink/15 hover:border-accent font-semibold cursor-pointer"
                 >
                   C:{errorCount + warnCount}
                 </button>
@@ -938,7 +967,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     setInspectorCollapsed(false);
                   }}
                   title={loadedExperiment ? 'Experiment Truth Table & ICs' : `ICs (${circuit.placedICs.length})`}
-                  className="px-1.5 py-1 rounded bg-[#F1F0EB] border border-[#B8B8B1] hover:border-[#456A83] font-semibold cursor-pointer"
+                  className="px-1.5 py-1 rounded-[2px] bg-surface border border-ink/15 hover:border-accent font-semibold cursor-pointer"
                 >
                   {loadedExperiment ? 'LAB' : `IC:${circuit.placedICs.length}`}
                 </button>
@@ -949,7 +978,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     setInspectorCollapsed(false);
                   }}
                   title={`Wires (${circuit.wires.length})`}
-                  className="px-1.5 py-1 rounded bg-[#F1F0EB] border border-[#B8B8B1] hover:border-[#456A83] font-semibold cursor-pointer"
+                  className="px-1.5 py-1 rounded-[2px] bg-surface border border-ink/15 hover:border-accent font-semibold cursor-pointer"
                 >
                   W:{circuit.wires.length}
                 </button>
@@ -960,7 +989,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     setInspectorCollapsed(false);
                   }}
                   title="Timing Parameters"
-                  className="px-1.5 py-1 rounded bg-[#F1F0EB] border border-[#B8B8B1] hover:border-[#456A83] font-semibold cursor-pointer"
+                  className="px-1.5 py-1 rounded-[2px] bg-surface border border-ink/15 hover:border-accent font-semibold cursor-pointer"
                 >
                   CLK
                 </button>
@@ -969,15 +998,15 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
           ) : (
             <div className="w-full lg:w-80 h-full flex flex-col">
             {/* Inspector Tabs + Horizontal Collapse Button */}
-            <div className="flex items-center border-b border-[#C9C9C3] bg-[#DAD9D3] text-[11px] font-medium shrink-0">
+            <div className="flex items-center border-b border-ink/10 bg-surface-subtle dark:bg-canvas text-[11px] font-mono shrink-0">
               <div className="grid grid-cols-4 flex-1">
                 <button
                   type="button"
                   onClick={() => setInspectorTab('diagnostics')}
                   className={`py-2 px-1 text-center border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                     inspectorTab === 'diagnostics'
-                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B] font-semibold'
-                      : 'border-transparent text-[#555C62] hover:text-[#20252B]'
+                      ? 'border-accent bg-surface text-accent font-bold'
+                      : 'border-transparent text-ink/60 hover:text-ink'
                   }`}
                 >
                   Checks ({errorCount + warnCount})
@@ -988,8 +1017,8 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                   onClick={() => setInspectorTab('ic')}
                   className={`py-2 px-1 text-center border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                     inspectorTab === 'ic'
-                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B] font-semibold'
-                      : 'border-transparent text-[#555C62] hover:text-[#20252B]'
+                      ? 'border-accent bg-surface text-accent font-bold'
+                      : 'border-transparent text-ink/60 hover:text-ink'
                   }`}
                 >
                   ICs ({circuit.placedICs.length})
@@ -999,8 +1028,8 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                   onClick={() => setInspectorTab('wires')}
                   className={`py-2 px-1 text-center border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                     inspectorTab === 'wires'
-                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B] font-semibold'
-                      : 'border-transparent text-[#555C62] hover:text-[#20252B]'
+                      ? 'border-accent bg-surface text-accent font-bold'
+                      : 'border-transparent text-ink/60 hover:text-ink'
                   }`}
                 >
                   Wires ({circuit.wires.length})
@@ -1010,8 +1039,8 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                   onClick={() => setInspectorTab('clock')}
                   className={`py-2 px-1 text-center border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                     inspectorTab === 'clock'
-                      ? 'border-[#456A83] bg-[#E5E5E1] text-[#20252B] font-semibold'
-                      : 'border-transparent text-[#555C62] hover:text-[#20252B]'
+                      ? 'border-accent bg-surface text-accent font-bold'
+                      : 'border-transparent text-ink/60 hover:text-ink'
                   }`}
                 >
                   Timing
@@ -1024,7 +1053,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                 onClick={() => setInspectorCollapsed(true)}
                 title="Minimize Inspector Horizontally"
                 aria-label="Minimize Inspector Horizontally"
-                className="px-2 py-2 text-[#303840] hover:bg-[#C9C9C3] hover:text-[#20252B] border-l border-[#C9C9C3] transition-colors cursor-pointer shrink-0"
+                className="px-2 py-2 text-ink/60 hover:bg-surface hover:text-accent border-l border-ink/10 transition-colors cursor-pointer shrink-0"
               >
                 <PanelRightClose className="w-4 h-4" />
               </button>
@@ -1034,17 +1063,17 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
               {/* TAB 1: DIAGNOSTICS */}
               {inspectorTab === 'diagnostics' && (
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between text-xs font-mono text-[#555C62]">
+                  <div className="flex items-center justify-between text-xs font-mono text-ink/60">
                     <span>Sim Time: {simulation.simTimeNs} ns</span>
                     <span>Nets: {simulation.netCount}</span>
                   </div>
 
                   {simulation.diagnostics.length === 0 ? (
-                    <div className="bg-[#F1F0EB] border border-[#587965]/40 rounded p-3 flex items-start gap-2.5 text-xs">
-                      <CheckCircle2 className="w-4 h-4 text-[#587965] shrink-0 mt-0.5" />
+                    <div className="bg-canvas border border-sig-out/35 rounded-[4px] p-3 flex items-start gap-2.5 text-xs">
+                      <CheckCircle2 className="w-4 h-4 text-sig-out shrink-0 mt-0.5" />
                       <div>
-                        <div className="font-medium text-[#20252B]">Electrical Checks Nominal</div>
-                        <div className="text-[#555C62] mt-0.5">
+                        <div className="font-semibold text-ink">Electrical Checks Nominal</div>
+                        <div className="text-ink/65 mt-0.5">
                           All placed ICs have valid +5V/GND rails and no bus conflicts detected.
                         </div>
                       </div>
@@ -1053,28 +1082,28 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     simulation.diagnostics.map((d) => (
                       <div
                         key={d.id}
-                        className={`bg-[#F1F0EB] border rounded p-2.5 flex items-start gap-2 text-xs ${
+                        className={`bg-canvas border rounded-[4px] p-2.5 flex items-start gap-2 text-xs ${
                           d.severity === 'error'
-                            ? 'border-[#B83A32]'
+                            ? 'border-accent'
                             : d.severity === 'warning'
-                            ? 'border-[#BD8B43]'
-                            : 'border-[#C9C9C3]'
+                            ? 'border-sig-warn'
+                            : 'border-ink/15'
                         }`}
                       >
                         {d.severity === 'error' || d.severity === 'warning' ? (
                           <AlertTriangle
                             className={`w-4 h-4 shrink-0 mt-0.5 ${
-                              d.severity === 'error' ? 'text-[#B83A32]' : 'text-[#BD8B43]'
+                              d.severity === 'error' ? 'text-accent' : 'text-sig-warn'
                             }`}
                           />
                         ) : (
-                          <Info className="w-4 h-4 text-[#456A83] shrink-0 mt-0.5" />
+                          <Info className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                         )}
                         <div className="min-w-0">
-                          <div className="font-semibold text-[#20252B]">
+                          <div className="font-semibold text-ink">
                             <LogicText text={d.title} />
                           </div>
-                          <div className="text-[#555C62] mt-0.5 leading-snug">
+                          <div className="text-ink/65 mt-0.5 leading-snug">
                             <LogicText text={d.detail} />
                           </div>
                         </div>
@@ -1101,8 +1130,8 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                         const ramRt = ramIC ? simulation.icStates[ramIC.instanceId] : undefined;
                         if (!ramIC || !ramRt?.internalMemory) return null;
                         return (
-                          <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded overflow-hidden">
-                            <div className="px-3 py-1.5 bg-[#DAD9D3] border-b border-[#C9C9C3] text-[11px] font-mono font-semibold">
+                          <div className="bg-canvas border border-ink/15 rounded-[4px] overflow-hidden">
+                            <div className="px-3 py-1.5 bg-surface border-b border-ink/10 text-[11px] font-mono font-semibold text-ink">
                               6116 SRAM Contents (0x00–0x1F)
                             </div>
                             <div className="p-2 font-mono text-[10.5px] grid grid-cols-4 gap-1 tabular-nums">
@@ -1111,10 +1140,10 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                                 return (
                                   <div
                                     key={addr}
-                                    className={`px-1.5 py-0.5 rounded border ${
+                                    className={`px-1.5 py-0.5 rounded-[2px] border ${
                                       val !== 0
-                                        ? 'bg-[#456A83]/15 border-[#456A83] font-semibold'
-                                        : 'bg-white border-[#E5E5E1] text-[#747C82]'
+                                        ? 'bg-accent/15 border-accent text-accent font-semibold'
+                                        : 'bg-surface border-ink/10 text-ink/55'
                                     }`}
                                   >
                                     {addr.toString(16).padStart(2, '0').toUpperCase()}:
@@ -1129,11 +1158,11 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
 
                       {/* Compact Installed ICs Reference Strip */}
                       {circuit.placedICs.length > 0 && (
-                        <div className="bg-white border border-[#C9C9C3] rounded overflow-hidden">
-                          <div className="px-2.5 py-1.5 bg-[#DAD9D3] border-b border-[#C9C9C3] text-[11px] font-semibold text-[#20252B]">
+                        <div className="bg-canvas border border-ink/15 rounded-[4px] overflow-hidden">
+                          <div className="px-2.5 py-1.5 bg-surface border-b border-ink/10 text-[11px] font-semibold text-ink">
                             Installed ICs ({circuit.placedICs.length})
                           </div>
-                          <div className="divide-y divide-[#ECEBE6]">
+                          <div className="divide-y divide-ink/10">
                             {circuit.placedICs.map((ic) => {
                               const loc =
                                 ic.placement.kind === 'zif'
@@ -1144,16 +1173,16 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                                   key={ic.instanceId}
                                   className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] font-mono"
                                 >
-                                  <span className="flex items-center gap-1.5 text-[#20252B] font-semibold">
-                                    <Cpu className="w-3 h-3 text-[#456A83] shrink-0" />
+                                  <span className="flex items-center gap-1.5 text-ink font-semibold">
+                                    <Cpu className="w-3 h-3 text-accent shrink-0" />
                                     {ic.partNumber}
-                                    <span className="text-[#6B727A] font-normal">({loc})</span>
+                                    <span className="text-ink/55 font-normal">({loc})</span>
                                   </span>
                                   <button
                                     type="button"
                                     aria-label={`Remove ${ic.partNumber}`}
                                     onClick={() => removeIC(ic.instanceId)}
-                                    className="p-0.5 text-[#747C82] hover:text-[#B83A32] rounded cursor-pointer"
+                                    className="p-0.5 text-ink/50 hover:text-accent rounded cursor-pointer"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -1165,7 +1194,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                       )}
                     </>
                   ) : circuit.placedICs.length === 0 ? (
-                    <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded p-4 text-center text-xs text-[#747C82]">
+                    <div className="bg-canvas border border-ink/15 rounded-[4px] p-4 text-center text-xs text-ink/60">
                       No ICs installed. Click any empty socket on the trainer board to pick an IC, or use
                       the toolbar above (+Soc1..+Soc4 for 14/16-pin, +Soc5 for 14/16/24-pin).
                     </div>
@@ -1182,10 +1211,10 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                           return (
                             <div
                               key={ic.instanceId}
-                              className={`p-2.5 rounded border flex items-center justify-between gap-2 text-xs ${
+                              className={`p-2.5 rounded-[4px] border flex items-center justify-between gap-2 text-xs ${
                                 active
-                                  ? 'bg-[#303840] text-[#F1F0EB] border-[#20252B]'
-                                  : 'bg-[#F1F0EB] text-[#20252B] border-[#C9C9C3]'
+                                  ? 'bg-accent/15 text-ink border-accent'
+                                  : 'bg-canvas text-ink/85 border-ink/15'
                               }`}
                             >
                               <button
@@ -1196,12 +1225,12 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                                 className="text-left flex-1 min-w-0 cursor-pointer"
                               >
                                 <div className="font-mono font-semibold flex items-center gap-1.5">
-                                  <Cpu className="w-3.5 h-3.5 shrink-0" />
+                                  <Cpu className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-accent' : 'text-ink/60'}`} />
                                   {ic.partNumber} ({loc})
                                 </div>
                                 <div
                                   className={`text-[11px] font-mono ${
-                                    active ? 'text-[#A5ACB2]' : 'text-[#747C82]'
+                                    rt?.powered ? 'text-sig-out' : 'text-ink/55'
                                   }`}
                                 >
                                   {rt?.powered ? 'Powered (+5V/GND OK)' : 'Unpowered'}
@@ -1211,7 +1240,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                                 type="button"
                                 aria-label={`Remove ${ic.partNumber}`}
                                 onClick={() => removeIC(ic.instanceId)}
-                                className="p-1 text-[#B83A32] hover:bg-[#B83A32]/10 rounded cursor-pointer"
+                                className="p-1 text-ink/55 hover:text-accent hover:bg-accent/10 rounded cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1222,8 +1251,8 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
 
                       {inspectedIC && inspectedICDef && (
                         <>
-                          <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded overflow-hidden">
-                            <div className="px-3 py-2 bg-[#DAD9D3] border-b border-[#C9C9C3] text-xs font-mono font-semibold">
+                          <div className="bg-canvas border border-ink/15 rounded-[4px] overflow-hidden">
+                            <div className="px-3 py-2 bg-surface-canvas border-b border-ink/10 text-xs font-mono font-semibold text-ink">
                               {inspectedICDef.partNumber} Internal Logic Structure
                             </div>
                             <div className="p-2">
@@ -1235,11 +1264,11 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                             </div>
                           </div>
 
-                          <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded overflow-hidden">
-                            <div className="px-3 py-2 bg-[#DAD9D3] border-b border-[#C9C9C3] text-xs font-mono font-semibold">
+                          <div className="bg-canvas border border-ink/15 rounded-[4px] overflow-hidden">
+                            <div className="px-3 py-2 bg-surface-canvas border-b border-ink/10 text-xs font-mono font-semibold text-ink">
                               {inspectedICDef.partNumber} Live Pin States
                             </div>
-                            <div className="max-h-52 overflow-y-auto divide-y divide-[#E5E5E1]">
+                            <div className="max-h-52 overflow-y-auto divide-y divide-ink/10">
                               {inspectedICDef.pins.map((pin) => {
                                 const lvl = inspectedICRt?.pinStates[pin.pin] ?? 'Z';
                                 return (
@@ -1247,21 +1276,21 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                                     key={pin.pin}
                                     className="px-3 py-1 flex items-center justify-between text-[11px] font-mono"
                                   >
-                                    <span>
+                                    <span className="text-ink/90">
                                       {pin.pin}. <LogicText text={pin.name} />{' '}
-                                      <span className="text-[10px] text-[#747C82]">
+                                      <span className="text-[10px] text-ink/50">
                                         ({formatDirectionTag(pin.direction)})
                                       </span>
                                     </span>
                                     <span
-                                      className={`px-1.5 py-0.5 rounded font-semibold ${
+                                      className={`px-1.5 py-0.5 rounded-[2px] font-semibold ${
                                         lvl === 1
-                                          ? 'bg-[#587965]/20 text-[#3B5746]'
+                                          ? 'bg-sig-out/20 text-sig-out'
                                           : lvl === 0
-                                          ? 'bg-[#20252B]/10 text-[#20252B]'
+                                          ? 'bg-ink/10 text-ink'
                                           : lvl === 'X'
-                                          ? 'bg-[#BD8B43]/20 text-[#8A6124]'
-                                          : 'text-[#747C82]'
+                                          ? 'bg-accent/20 text-accent'
+                                          : 'text-ink/45'
                                       }`}
                                     >
                                       {String(lvl)}
@@ -1276,8 +1305,8 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
 
                       {/* 6116 Memory Inspector */}
                       {inspectedIC?.partNumber === '6116' && inspectedICRt?.internalMemory && (
-                        <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded overflow-hidden">
-                          <div className="px-3 py-2 bg-[#DAD9D3] border-b border-[#C9C9C3] text-xs font-mono font-semibold">
+                        <div className="bg-canvas border border-ink/15 rounded-[4px] overflow-hidden">
+                          <div className="px-3 py-2 bg-surface-canvas border-b border-ink/10 text-xs font-mono font-semibold text-ink">
                             6116 SRAM Contents (0x00–0x1F)
                           </div>
                           <div className="p-2 font-mono text-[11px] grid grid-cols-4 gap-1">
@@ -1286,10 +1315,10 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                               return (
                                 <div
                                   key={addr}
-                                  className={`px-1.5 py-0.5 rounded border ${
+                                  className={`px-1.5 py-0.5 rounded-[2px] border ${
                                     val !== 0
-                                      ? 'bg-[#456A83]/15 border-[#456A83] font-semibold'
-                                      : 'bg-white border-[#E5E5E1] text-[#747C82]'
+                                      ? 'bg-accent/15 border-accent text-accent font-semibold'
+                                      : 'bg-surface border-ink/10 text-ink/55'
                                   }`}
                                 >
                                   {addr.toString(16).padStart(2, '0').toUpperCase()}:
@@ -1309,7 +1338,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
               {inspectorTab === 'wires' && (
                 <div className="space-y-2.5">
                   {circuit.wires.length === 0 ? (
-                    <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded p-4 text-center text-xs text-[#747C82]">
+                    <div className="bg-canvas border border-ink/15 rounded-[4px] p-4 text-center text-xs text-ink/60">
                       Click any circular terminal socket on the trainer, then click a second
                       terminal to route a patch cord. You can also drag a selection box on the
                       board to select and delete multiple wires at once.
@@ -1317,12 +1346,12 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                   ) : (
                     <>
                       {/* Batch Selection & Multi-Delete Toolbar */}
-                      <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded p-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                      <div className="bg-canvas border border-ink/15 rounded-[4px] p-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => setSelectedWireIds(circuit.wires.map((w) => w.id))}
-                            className="px-2 py-0.5 rounded bg-[#E5E5E1] border border-[#B8B8B1] text-[#20252B] hover:border-[#456A83] cursor-pointer"
+                            className="px-2 py-0.5 rounded-[2px] bg-surface border border-ink/20 text-ink hover:border-accent cursor-pointer"
                           >
                             Select All ({circuit.wires.length})
                           </button>
@@ -1330,7 +1359,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                             <button
                               type="button"
                               onClick={() => setSelectedWireIds([])}
-                              className="px-2 py-0.5 rounded bg-[#E5E5E1] border border-[#B8B8B1] text-[#555C62] hover:text-[#20252B] cursor-pointer"
+                              className="px-2 py-0.5 rounded-[2px] bg-surface border border-ink/20 text-ink/70 hover:text-ink cursor-pointer"
                             >
                               Clear
                             </button>
@@ -1341,13 +1370,13 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                           data-testid="inspector-delete-selected-wires"
                           disabled={selectedWireIds.length === 0}
                           onClick={() => removeWires(selectedWireIds)}
-                          className="px-2 py-0.5 rounded bg-[#B83A32] text-white font-semibold hover:bg-[#9E2F28] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="px-2 py-0.5 rounded-[2px] bg-accent text-white font-semibold hover:bg-accent-hover disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           Delete Selected ({selectedWireIds.length})
                         </button>
                       </div>
 
-                      <div className="text-[10px] font-mono text-[#555C62] leading-snug">
+                      <div className="text-[10px] font-mono text-ink/55 leading-snug">
                         Tip: Drag a box across patch cords on the trainer panel (or Shift+Click) to
                         select multiple wires and press Delete.
                       </div>
@@ -1361,10 +1390,10 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                         return (
                           <div
                             key={w.id}
-                            className={`rounded border px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs font-mono transition-colors ${
+                            className={`rounded-[4px] border px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs font-mono transition-colors ${
                               isChecked
-                                ? 'bg-[#456A83]/15 border-[#456A83]'
-                                : 'bg-[#F1F0EB] border-[#C9C9C3]'
+                                ? 'bg-accent/15 border-accent'
+                                : 'bg-canvas border-ink/15'
                             }`}
                           >
                             <label className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
@@ -1373,14 +1402,14 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                                 checked={isChecked}
                                 onChange={() => toggleSelectedWireId(w.id)}
                                 aria-label={`Select wire ${fromLabel} to ${toLabel}`}
-                                className="accent-[#456A83] cursor-pointer"
+                                className="accent-accent cursor-pointer"
                               />
                               <span
                                 className="w-2.5 h-2.5 rounded-full shrink-0"
                                 style={{ backgroundColor: WIRE_COLOR_HEX[w.color].stroke }}
                               />
                               <span
-                                className="text-[11px] text-[#20252B] font-semibold truncate"
+                                className="text-[11px] text-ink font-semibold truncate"
                                 title={`${fromLabel} → ${toLabel}`}
                               >
                                 <LogicText text={`${fromLabel} → ${toLabel}`} />
@@ -1390,7 +1419,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                               type="button"
                               aria-label={`Disconnect ${w.from} to ${w.to}`}
                               onClick={() => removeWire(w.id)}
-                              className="p-1 text-[#747C82] hover:text-[#B83A32] shrink-0 cursor-pointer"
+                              className="p-1 text-ink/50 hover:text-accent shrink-0 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1405,14 +1434,14 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
               {/* TAB 4: CLOCK & PULSE PARAMETERS */}
               {inspectorTab === 'clock' && (
                 <div className="space-y-4">
-                  <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded p-3 space-y-3">
-                    <div className="text-xs font-semibold text-[#20252B]">
+                  <div className="bg-canvas border border-ink/15 rounded-[4px] p-3 space-y-3">
+                    <div className="text-xs font-display font-bold uppercase tracking-tight text-ink">
                       Automatic Clock Parameters
                     </div>
                     <div>
-                      <div className="flex justify-between text-xs font-mono mb-1">
+                      <div className="flex justify-between text-xs font-mono text-ink/80 mb-1">
                         <label htmlFor="clk-freq">Frequency</label>
-                        <span>{circuit.clock.frequencyHz.toFixed(1)} Hz</span>
+                        <span className="text-accent font-bold">{circuit.clock.frequencyHz.toFixed(1)} Hz</span>
                       </div>
                       <input
                         id="clk-freq"
@@ -1422,13 +1451,13 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                         step={0.5}
                         value={circuit.clock.frequencyHz}
                         onChange={(e) => setClockFrequency(Number(e.target.value))}
-                        className="w-full accent-[#456A83]"
+                        className="w-full accent-accent"
                       />
                     </div>
                     <div>
-                      <div className="flex justify-between text-xs font-mono mb-1">
+                      <div className="flex justify-between text-xs font-mono text-ink/80 mb-1">
                         <label htmlFor="clk-duty">Duty Cycle</label>
-                        <span>{circuit.clock.dutyCyclePercent}%</span>
+                        <span className="text-accent font-bold">{circuit.clock.dutyCyclePercent}%</span>
                       </div>
                       <input
                         id="clk-duty"
@@ -1438,19 +1467,19 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                         step={5}
                         value={circuit.clock.dutyCyclePercent}
                         onChange={(e) => setClockDutyCycle(Number(e.target.value))}
-                        className="w-full accent-[#456A83]"
+                        className="w-full accent-accent"
                       />
                     </div>
                   </div>
 
-                  <div className="bg-[#F1F0EB] border border-[#C9C9C3] rounded p-3 space-y-3">
-                    <div className="text-xs font-semibold text-[#20252B]">
+                  <div className="bg-canvas border border-ink/15 rounded-[4px] p-3 space-y-3">
+                    <div className="text-xs font-display font-bold uppercase tracking-tight text-ink">
                       Auxiliary Pulse Generator
                     </div>
                     <div>
-                      <div className="flex justify-between text-xs font-mono mb-1">
+                      <div className="flex justify-between text-xs font-mono text-ink/80 mb-1">
                         <label htmlFor="pulse-freq">Frequency</label>
-                        <span>{circuit.pulse.frequencyHz.toFixed(1)} Hz</span>
+                        <span className="text-accent font-bold">{circuit.pulse.frequencyHz.toFixed(1)} Hz</span>
                       </div>
                       <input
                         id="pulse-freq"
@@ -1460,13 +1489,13 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                         step={0.5}
                         value={circuit.pulse.frequencyHz}
                         onChange={(e) => setPulseFrequency(Number(e.target.value))}
-                        className="w-full accent-[#456A83]"
+                        className="w-full accent-accent"
                       />
                     </div>
                     <div>
-                      <div className="flex justify-between text-xs font-mono mb-1">
+                      <div className="flex justify-between text-xs font-mono text-ink/80 mb-1">
                         <label htmlFor="pulse-duty">Duty Cycle</label>
-                        <span>{circuit.pulse.dutyCyclePercent}%</span>
+                        <span className="text-accent font-bold">{circuit.pulse.dutyCyclePercent}%</span>
                       </div>
                       <input
                         id="pulse-duty"
@@ -1476,7 +1505,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                         step={5}
                         value={circuit.pulse.dutyCyclePercent}
                         onChange={(e) => setPulseDutyCycle(Number(e.target.value))}
-                        className="w-full accent-[#456A83]"
+                        className="w-full accent-accent"
                       />
                     </div>
                   </div>
@@ -1495,17 +1524,17 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
           aria-modal="true"
           aria-labelledby="reset-caution-title"
           data-testid="reset-confirm-modal"
-          className="fixed inset-0 z-50 bg-[#181C20]/65 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 dark:bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={() => setShowResetConfirmModal(false)}
         >
           <div
-            className="bg-[#F1F0EB] border-2 border-[#303840] rounded-md shadow-xl max-w-md w-full overflow-hidden"
+            className="bg-surface border border-ink/20 rounded-[4px] shadow-2xl max-w-md w-full overflow-hidden text-ink"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-[#303840] text-[#F1F0EB] px-4 py-3 flex items-center justify-between">
+            <div className="bg-surface-subtle dark:bg-canvas border-b border-ink/10 text-ink px-4 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-[#E8A45C]" />
-                <h2 id="reset-caution-title" className="text-sm font-semibold font-mono">
+                <AlertTriangle className="w-4 h-4 text-accent" />
+                <h2 id="reset-caution-title" className="text-sm font-semibold font-mono text-ink">
                   CAUTION — RESET TRAINER KIT
                 </h2>
               </div>
@@ -1513,34 +1542,34 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                 type="button"
                 aria-label="Close reset confirmation popup"
                 onClick={() => setShowResetConfirmModal(false)}
-                className="text-[#A5ACB2] hover:text-white cursor-pointer"
+                className="text-ink/60 hover:text-ink cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-4 space-y-3 text-xs text-[#303840]">
+            <div className="p-4 space-y-3 text-xs text-ink/85">
               <p className="leading-relaxed">
                 Are you sure you want to reset the <strong>LogicBench Digital Trainer Kit</strong>? This
                 action will clear all inserted ICs from sockets <strong>Soc-1..Soc-5</strong>,
                 disconnect all patch cords, and return all input switches and clock generators to
                 their default laboratory state.
               </p>
-              <div className="bg-[#E5E5E1] border border-[#C9C9C3] rounded px-3 py-2 font-mono text-[11px] flex items-center justify-between">
+              <div className="bg-canvas border border-ink/15 rounded-[4px] px-3 py-2 font-mono text-[11px] flex items-center justify-between text-accent">
                 <span>Placed ICs: {circuit.placedICs.length}</span>
                 <span>Patch Cords: {circuit.wires.length}</span>
               </div>
-              <p className="text-[11px] text-[#555C62]">
+              <p className="text-[11px] text-ink/60">
                 Tip: Even after confirming a reset, you can press <strong>Ctrl+Z (Undo)</strong> if
                 you need to restore your previous wiring.
               </p>
             </div>
 
-            <div className="bg-[#E5E5E1] border-t border-[#C9C9C3] px-4 py-2.5 flex items-center justify-end gap-2">
+            <div className="bg-surface-subtle dark:bg-canvas border-t border-ink/10 px-4 py-2.5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowResetConfirmModal(false)}
-                className="px-3 py-1.5 text-xs font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] cursor-pointer"
+                className="px-3 py-1.5 text-xs font-mono bg-surface border border-ink/20 rounded-[4px] text-ink hover:border-ink/50 cursor-pointer"
               >
                 Cancel
               </button>
@@ -1551,7 +1580,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                   resetCircuit();
                   setShowResetConfirmModal(false);
                 }}
-                className="px-3.5 py-1.5 text-xs font-semibold bg-[#B83A32] text-white rounded hover:bg-[#9E2F28] cursor-pointer"
+                className="px-3.5 py-1.5 text-xs font-mono font-bold uppercase bg-accent text-white rounded-[4px] hover:bg-accent-hover cursor-pointer"
               >
                 Confirm Reset
               </button>
@@ -1572,17 +1601,17 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             aria-modal="true"
             aria-labelledby="socket-ic-picker-title"
             data-testid="socket-ic-picker-modal"
-            className="fixed inset-0 z-50 bg-[#181C20]/60 flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/55 dark:bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => clearTargetInsertSocket()}
           >
             <div
-              className="bg-[#EAE9E3] border-2 border-[#303840] rounded-md shadow-2xl w-full max-w-[820px] max-h-[86vh] flex flex-col overflow-hidden"
+              className="bg-surface border border-ink/20 rounded-[4px] shadow-2xl w-full max-w-[820px] max-h-[86vh] flex flex-col overflow-hidden text-ink"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="bg-[#303840] text-[#F1F0EB] px-4 py-3 flex items-center justify-between gap-3 shrink-0">
+              <div className="bg-surface-subtle dark:bg-canvas border-b border-ink/10 text-ink px-4 py-3 flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Cpu className="w-4 h-4 text-[#86C49D] shrink-0" />
+                  <Cpu className="w-4 h-4 text-accent shrink-0" />
                   <h2 id="socket-ic-picker-title" className="text-sm font-semibold font-mono truncate">
                     INSERT IC INTO SOC-{socketNum} ({is24Pin ? '14/16/24-PIN' : '14/16-PIN'})
                   </h2>
@@ -1591,16 +1620,16 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                   type="button"
                   aria-label="Close IC picker modal"
                   onClick={() => clearTargetInsertSocket()}
-                  className="text-[#A5ACB2] hover:text-white cursor-pointer"
+                  className="text-ink/60 hover:text-ink cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* Search Bar */}
-              <div className="px-4 py-2.5 bg-[#E5E5E1] border-b border-[#C9C9C3] flex items-center gap-2 shrink-0">
+              <div className="px-4 py-2.5 bg-surface-canvas border-b border-ink/10 flex items-center gap-2 shrink-0">
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-[#555C62] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-ink/50 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     ref={socketPickerInputRef}
                     type="text"
@@ -1624,7 +1653,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                       }
                     }}
                     placeholder="Search IC by number or function (e.g. 7400, NAND, 7476, Adder, Counter, 6116)..."
-                    className="w-full pl-9 pr-8 py-1.5 text-xs font-mono bg-[#F8F7F4] border border-[#B8B8B1] rounded text-[#20252B] focus:outline-none focus:border-[#456A83] focus:ring-1 focus:ring-[#456A83]"
+                    className="w-full pl-9 pr-8 py-1.5 text-xs font-mono bg-canvas border border-ink/20 rounded-[4px] text-ink placeholder-ink/40 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
                   />
                   {socketPickerQuery && (
                     <button
@@ -1634,13 +1663,13 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                         setSocketPickerQuery('');
                         socketPickerInputRef.current?.focus();
                       }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#747C82] hover:text-[#20252B] cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
-                <span className="hidden sm:inline text-[11px] font-mono text-[#555C62] shrink-0">
+                <span className="hidden sm:inline text-[11px] font-mono text-ink/55 shrink-0">
                   Click an IC, then press Insert
                 </span>
               </div>
@@ -1650,11 +1679,11 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                 {socketPickerResults.mode === 'default' ? (
                   <>
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between border-b border-[#C9C9C3] pb-1">
-                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#303840]">
+                      <div className="flex items-center justify-between border-b border-ink/10 pb-1">
+                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-accent">
                           Essential Basic Logic Gates (Default)
                         </span>
-                        <span className="text-[10px] font-mono text-[#555C62]">
+                        <span className="text-[10px] font-mono text-ink/55">
                           Click to select · Double-click to insert immediately
                         </span>
                       </div>
@@ -1666,11 +1695,11 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     </div>
 
                     <div className="space-y-2 pt-1">
-                      <div className="flex items-center justify-between border-b border-[#C9C9C3] pb-1">
-                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#303840]">
+                      <div className="flex items-center justify-between border-b border-ink/10 pb-1">
+                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-ink">
                           Combinational, Sequential &amp; Static RAM ICs
                         </span>
-                        <span className="text-[10px] font-mono text-[#555C62]">
+                        <span className="text-[10px] font-mono text-ink/55">
                           Adders · Decoders · MUX · Flip-Flops · Counters · 6116 RAM
                         </span>
                       </div>
@@ -1682,17 +1711,17 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     </div>
                   </>
                 ) : socketPickerResults.ranked.length === 0 ? (
-                  <div className="py-10 text-center text-xs font-mono text-[#555C62]">
+                  <div className="py-10 text-center text-xs font-mono text-ink/60">
                     No matching IC found for &ldquo;{socketPickerQuery}&rdquo;. Try searching 7400,
                     NAND, 7476, Adder, Counter, Decoder, MUX, or 6116.
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between border-b border-[#C9C9C3] pb-1">
-                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#303840]">
+                    <div className="flex items-center justify-between border-b border-ink/10 pb-1">
+                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-accent">
                         Top Search Matches &amp; Related ICs ({socketPickerResults.ranked.length})
                       </span>
-                      <span className="text-[10px] font-mono text-[#555C62]">
+                      <span className="text-[10px] font-mono text-ink/55">
                         Press Enter or click Insert below
                       </span>
                     </div>
@@ -1706,20 +1735,20 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
               </div>
 
               {/* Modal Footer with Selected IC Summary + Explicit Insert Action */}
-              <div className="bg-[#E5E5E1] border-t border-[#C9C9C3] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="bg-surface-subtle dark:bg-canvas border-t border-ink/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2 min-w-0 text-xs">
                   {selectedDef ? (
                     <>
-                      <span className="font-mono font-bold text-[#20252B] px-1.5 py-0.5 rounded bg-[#F8F7F4] border border-[#C9C9C3]">
+                      <span className="font-mono font-bold text-accent px-1.5 py-0.5 rounded-[2px] bg-surface border border-accent/40">
                         {selectedDef.partNumber}
                       </span>
-                      <span className="text-[#303840] truncate">{selectedDef.name}</span>
-                      <span className="text-[11px] font-mono text-[#555C62] shrink-0">
+                      <span className="text-ink truncate">{selectedDef.name}</span>
+                      <span className="text-[11px] font-mono text-ink/55 shrink-0">
                         · {selectedDef.packageType}
                       </span>
                     </>
                   ) : (
-                    <span className="text-[#555C62]">Select an IC card above</span>
+                    <span className="text-ink/55">Select an IC card above</span>
                   )}
                 </div>
 
@@ -1727,7 +1756,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                   <button
                     type="button"
                     onClick={() => clearTargetInsertSocket()}
-                    className="px-3 py-1.5 text-xs font-medium bg-[#F1F0EB] border border-[#B8B8B1] rounded text-[#20252B] hover:bg-[#DAD9D3] cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-mono bg-surface border border-ink/20 rounded-[4px] text-ink hover:border-ink/50 cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -1736,7 +1765,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     disabled={!selectedCompat.ok}
                     data-testid="socket-picker-insert-btn"
                     onClick={() => handleConfirmSocketInsert()}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-[#456A83] text-[#F1F0EB] rounded hover:bg-[#527B96] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-mono font-bold uppercase bg-accent text-white rounded-[4px] hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Cpu className="w-3.5 h-3.5" />
                     Insert {socketPickerSelectedPart} into Soc-{socketNum}

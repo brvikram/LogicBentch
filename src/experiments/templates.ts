@@ -12,7 +12,7 @@ import { getICDefinition } from '../ic-library';
 
 /**
  * Maps a 14-pin DIP IC pin (1..14) to its physical 16-pin ZIF socket terminal ID.
- * On the DT-1004 16-pin ZIF sockets, pins 1..7 occupy socket pins 1..7,
+ * On the 16-pin ZIF sockets, pins 1..7 occupy socket pins 1..7,
  * slots 8 & 9 are NC, and IC pins 8..14 occupy socket pins 10..16.
  */
 function z14(socket: ZIFSocketId, icPin: number): TerminalId {
@@ -96,7 +96,7 @@ export function ensurePresetPowerWires(preset: ExperimentPresetCircuit): Experim
 }
 
 /**
- * Converts a manual experiment preset into a ready-to-simulate DT-1004 CircuitSnapshot
+ * Converts a manual experiment preset into a ready-to-simulate LogicBench CircuitSnapshot
  * with explicit +5V (VCC) and GND supply wires connected on every IC.
  */
 export function buildCircuitFromExperimentPreset(preset: ExperimentPresetCircuit): CircuitSnapshot {

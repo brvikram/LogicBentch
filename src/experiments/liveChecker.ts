@@ -63,7 +63,7 @@ export function parseSwitchInputs(testInputs?: Record<string, 0 | 1>): Record<nu
 
 /**
  * Returns the ID of the truth-table row whose `testInputs` exactly match the current
- * live switch positions on the DT-1004 trainer board, or null if no testable row matches.
+ * live switch positions on the LogicBench trainer board, or null if no testable row matches.
  */
 export function findMatchingTruthTableRowId(
   table: ExperimentTruthTableSection,

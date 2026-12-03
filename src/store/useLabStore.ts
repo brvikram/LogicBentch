@@ -26,11 +26,22 @@ import {
   WireColor,
   ZIFSocketId,
 } from '../types/circuit';
+import {
+  applyThemeToDocument,
+  getSystemPrefersDark,
+  persistThemeMode,
+  readStoredThemeMode,
+  ResolvedTheme,
+  resolveThemeMode,
+  ThemeMode,
+} from '../theme/theme';
 
 export type AppView = 'dashboard' | 'workspace' | 'library' | 'experiments' | 'about';
 
 interface LabState {
   activeView: AppView;
+  themeMode: ThemeMode;
+  resolvedTheme: ResolvedTheme;
   project: ProjectDocument;
   recentProjects: ProjectDocument[];
   simulation: SimulationSnapshot;
@@ -55,6 +66,8 @@ interface LabState {
 
   // Actions
   setActiveView: (view: AppView) => void;
+  setThemeMode: (mode: ThemeMode) => void;
+  syncSystemTheme: (prefersDark: boolean) => void;
   openLibraryForSocket: (socketId: ZIFSocketId) => void;
   clearTargetInsertSocket: () => void;
   setAdvisorOpen: (open: boolean) => void;
@@ -203,10 +216,15 @@ export const useLabStore = create<LabState>((set, get) => {
     scheduleAutoSave(get);
   };
 
+  const initialThemeMode = readStoredThemeMode();
+  const initialResolvedTheme = resolveThemeMode(initialThemeMode, getSystemPrefersDark());
+
   return {
     activeView: typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autostart') === '1'
       ? 'workspace'
       : 'dashboard',
+    themeMode: initialThemeMode,
+    resolvedTheme: initialResolvedTheme,
     project: initialProject,
     recentProjects: [],
     simulation: emptySimulation,
@@ -233,6 +251,21 @@ export const useLabStore = create<LabState>((set, get) => {
         activeView: view,
         targetInsertSocketId: view === 'workspace' ? state.targetInsertSocketId : null,
       })),
+    setThemeMode: (mode) => {
+      const resolved = resolveThemeMode(mode, getSystemPrefersDark());
+      persistThemeMode(mode);
+      applyThemeToDocument(resolved);
+      set({ themeMode: mode, resolvedTheme: resolved });
+    },
+    syncSystemTheme: (prefersDark) => {
+      const st = get();
+      if (st.themeMode !== 'system') return;
+      const resolved = resolveThemeMode('system', prefersDark);
+      applyThemeToDocument(resolved);
+      if (st.resolvedTheme !== resolved) {
+        set({ resolvedTheme: resolved });
+      }
+    },
     openLibraryForSocket: (socketId) =>
       set({
         targetInsertSocketId: socketId,

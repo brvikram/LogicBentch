@@ -1,23 +1,121 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-canvas: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-canvas: var(--surface-canvas);
+  --color-ink: var(--ink);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-sig-in: var(--sig-in);
+  --color-sig-out: var(--sig-out);
+  --color-sig-warn: var(--sig-warn);
+  --color-contrast-bg: var(--contrast-bg);
+  --color-contrast-ink: var(--contrast-ink);
+}
 
 @layer base {
   :root {
+    /* Daylight Architectural Lab (Warm Alabaster + Carbon Graphite) */
+    --bg: #F4F2EE;
+    --surface: #FFFFFF;
+    --surface-subtle: #EAE7E0;
+    --surface-canvas: #F9F8F5;
+    --ink: #161618;
+    --accent: #E04400;
+    --accent-hover: #C43B00;
+    --sig-in: #1B5E91;
+    --sig-out: #1B7046;
+    --sig-warn: #B86510;
+    --contrast-bg: #161618;
+    --contrast-ink: #F4F2EE;
+    --scrollbar-track: #EAE7E0;
+    --scrollbar-thumb: #C5C1B7;
+
+    /* Daylight Schematic SVG Tokens */
+    --sch-body-bg: #FFFFFF;
+    --sch-body-stroke: #7A7872;
+    --sch-cavity-stroke: #C8C4BA;
+    --sch-notch-bg: #EAE7E0;
+    --sch-pin-bg: #F0EDE6;
+    --sch-pin-stroke: #8E8B84;
+    --sch-gate-bg: #FFFFFF;
+    --sch-gate-stroke: #161618;
+    --sch-stage-bg: #F6F4EF;
+    --sch-stage-header: #EAE7E0;
+    --sch-stage-stroke: #C6C1B7;
+    --sch-stage-divider: #D8D4CB;
+    --sch-ink: #161618;
+    --sch-ink-secondary: #474540;
+    --sch-ink-muted: #6D6A63;
+    --sch-accent: #E04400;
+    --sch-sig-in: #1B5E91;
+    --sch-sig-out: #1B7046;
+    --sch-wire-in: #1F6CA6;
+    --sch-wire-out: #1E7D4E;
+    --sch-wire-ctl: #6B6A66;
+    --sch-sig-warn: #B83B2A;
+
+    --font-display: "Syne", sans-serif;
     --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --lb-graphite: #20252B;
-    --lb-panel-dark: #303840;
-    --lb-canvas: #F1F0EB;
-    --lb-panel-grey: #E5E5E1;
-    --lb-accent: #456A83;
-    --lb-muted: #747C82;
-    --lb-green: #587965;
-    --lb-amber: #BD8B43;
+    --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .dark {
+    /* Obsidian Engineering Instrument (Deep Graphite + Warm Off-White) */
+    --bg: #111113;
+    --surface: #1A1A1C;
+    --surface-subtle: #141416;
+    --surface-canvas: #161618;
+    --ink: #F2EFEB;
+    --accent: #FF4D00;
+    --accent-hover: #E04400;
+    --sig-in: #9CD0F5;
+    --sig-out: #8CE0AC;
+    --sig-warn: #E8A45C;
+    --contrast-bg: #F2EFEB;
+    --contrast-ink: #111113;
+    --scrollbar-track: #111113;
+    --scrollbar-thumb: #2F2F35;
+
+    /* Obsidian Schematic SVG Tokens */
+    --sch-body-bg: #1A1A20;
+    --sch-body-stroke: #4E545E;
+    --sch-cavity-stroke: #33373E;
+    --sch-notch-bg: #121216;
+    --sch-pin-bg: #27272E;
+    --sch-pin-stroke: #5A606A;
+    --sch-gate-bg: #232329;
+    --sch-gate-stroke: #F2EFEB;
+    --sch-stage-bg: #222228;
+    --sch-stage-header: #2B2B33;
+    --sch-stage-stroke: #525862;
+    --sch-stage-divider: #3E424B;
+    --sch-ink: #F2EFEB;
+    --sch-ink-secondary: #C6C4BF;
+    --sch-ink-muted: #9AA5B1;
+    --sch-accent: #FF4D00;
+    --sch-sig-in: #9CD0F5;
+    --sch-sig-out: #8CE0AC;
+    --sch-wire-in: #6BB8F0;
+    --sch-wire-out: #5BD48A;
+    --sch-wire-ctl: #9FA8B2;
+    --sch-sig-warn: #F2A09B;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: var(--lb-canvas);
-    color: var(--lb-graphite);
+    background-color: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: #ffffff;
   }
 
   code, pre, .font-mono {
@@ -26,8 +124,21 @@
   }
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Custom thin instrument scrollbar */
@@ -37,14 +148,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #E5E5E1;
+  background: var(--scrollbar-track);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #A9AEB2;
+  background: var(--scrollbar-thumb);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #747C82;
+  background: var(--accent);
 }

@@ -70,8 +70,8 @@ function renderMiniGateInPackage(
   scale = 1
 ): React.ReactNode {
   const s = pointing === 'right' ? 1 : -1;
-  const stroke = '#20252B';
-  const fill = '#FFFFFF';
+  const stroke = 'var(--sch-gate-stroke)';
+  const fill = 'var(--sch-gate-bg)';
   const sw = 1.65 / Math.pow(scale, 0.45);
   const hasBubble =
     gateType === 'NAND' || gateType === 'NOR' || gateType === 'NOT' || gateType === 'XNOR';
@@ -198,20 +198,20 @@ function renderFlipFlopSymbol(
         width={w}
         height={h}
         rx={3}
-        fill="#FFFFFF"
-        stroke="#20252B"
+        fill="var(--sch-gate-bg)"
+        stroke="var(--sch-gate-stroke)"
         strokeWidth={1.6}
       />
       {/* Top & Bottom Async Control Bubbles (~PRE / ~CLR) */}
       {showTop && (
         <g>
-          <circle cx={cx - 14} cy={y - 3} r={2.8} fill="#FFFFFF" stroke="#20252B" strokeWidth={1.3} />
+          <circle cx={cx - 14} cy={y - 3} r={2.8} fill="var(--sch-gate-bg)" stroke="var(--sch-gate-stroke)" strokeWidth={1.3} />
           <SvgLogicText
             x={cx - 14}
             y={y + 11}
             text={topLabel}
             textAnchor="middle"
-            fill="#7A4848"
+            fill="var(--sch-sig-warn)"
             fontSize={6.5}
             fontWeight={700}
             fontFamily="IBM Plex Mono, monospace"
@@ -220,13 +220,13 @@ function renderFlipFlopSymbol(
       )}
       {showBot && (
         <g>
-          <circle cx={cx + 14} cy={y + h + 3} r={2.8} fill="#FFFFFF" stroke="#20252B" strokeWidth={1.3} />
+          <circle cx={cx + 14} cy={y + h + 3} r={2.8} fill="var(--sch-gate-bg)" stroke="var(--sch-gate-stroke)" strokeWidth={1.3} />
           <SvgLogicText
             x={cx + 14}
             y={y + h - 4}
             text={botLabel}
             textAnchor="middle"
-            fill="#7A4848"
+            fill="var(--sch-sig-warn)"
             fontSize={6.5}
             fontWeight={700}
             fontFamily="IBM Plex Mono, monospace"
@@ -237,24 +237,24 @@ function renderFlipFlopSymbol(
       {!mirrored ? (
         <>
           {opts?.negEdgeClk && (
-            <circle cx={x - 3} cy={cy} r={2.8} fill="#FFFFFF" stroke="#20252B" strokeWidth={1.3} />
+            <circle cx={x - 3} cy={cy} r={2.8} fill="var(--sch-gate-bg)" stroke="var(--sch-gate-stroke)" strokeWidth={1.3} />
           )}
           <polygon
             points={`${x},${cy - 4.5} ${x + 6.5},${cy} ${x},${cy + 4.5}`}
             fill="none"
-            stroke="#20252B"
+            stroke="var(--sch-gate-stroke)"
             strokeWidth={1.3}
           />
         </>
       ) : (
         <>
           {opts?.negEdgeClk && (
-            <circle cx={x + w + 3} cy={cy} r={2.8} fill="#FFFFFF" stroke="#20252B" strokeWidth={1.3} />
+            <circle cx={x + w + 3} cy={cy} r={2.8} fill="var(--sch-gate-bg)" stroke="var(--sch-gate-stroke)" strokeWidth={1.3} />
           )}
           <polygon
             points={`${x + w},${cy - 4.5} ${x + w - 6.5},${cy} ${x + w},${cy + 4.5}`}
             fill="none"
-            stroke="#20252B"
+            stroke="var(--sch-gate-stroke)"
             strokeWidth={1.3}
           />
         </>
@@ -266,7 +266,7 @@ function renderFlipFlopSymbol(
           x={mirrored ? x + w - 6 : x + 6}
           y={y + lbl.yOff + 3}
           textAnchor={mirrored ? 'end' : 'start'}
-          fill="#2C5E8A"
+          fill="var(--sch-sig-in)"
           fontSize={7.2}
           fontWeight={700}
           fontFamily="IBM Plex Mono, monospace"
@@ -279,7 +279,7 @@ function renderFlipFlopSymbol(
         x={cx}
         y={opts?.subLabel ? cy - 2 : cy + 3}
         textAnchor="middle"
-        fill="#20252B"
+        fill="var(--sch-ink)"
         fontSize={8.2}
         fontWeight={700}
         fontFamily="IBM Plex Mono, monospace"
@@ -291,7 +291,7 @@ function renderFlipFlopSymbol(
           x={cx}
           y={cy + 9}
           textAnchor="middle"
-          fill="#456A83"
+          fill="var(--sch-ink-muted)"
           fontSize={6.5}
           fontWeight={700}
           fontFamily="IBM Plex Mono, monospace"
@@ -304,7 +304,7 @@ function renderFlipFlopSymbol(
         x={mirrored ? x + 5 : x + w - 5}
         y={y + 15}
         textAnchor={mirrored ? 'start' : 'end'}
-        fill="#3B5746"
+        fill="var(--sch-sig-out)"
         fontSize={7.4}
         fontWeight={700}
         fontFamily="IBM Plex Mono, monospace"
@@ -315,8 +315,8 @@ function renderFlipFlopSymbol(
         cx={mirrored ? x - 2.8 : x + w + 2.8}
         cy={y + h - 12}
         r={2.6}
-        fill="#FFFFFF"
-        stroke="#20252B"
+        fill="var(--sch-gate-bg)"
+        stroke="var(--sch-gate-stroke)"
         strokeWidth={1.3}
       />
       <SvgLogicText
@@ -324,7 +324,7 @@ function renderFlipFlopSymbol(
         y={y + h - 9}
         text="~Q"
         textAnchor={mirrored ? 'start' : 'end'}
-        fill="#3B5746"
+        fill="var(--sch-sig-out)"
         fontSize={7.2}
         fontWeight={700}
         fontFamily="IBM Plex Mono, monospace"
@@ -367,7 +367,11 @@ function renderArchStagePackage(
   const stageRight = stageX + stageW;
 
   const strokeForRole = (role: ArchPinLink['role']) =>
-    role === 'out' || role === 'bidir' ? '#3B5746' : role === 'ctl' ? '#456A83' : '#2C5E8A';
+    role === 'out' || role === 'bidir'
+      ? 'var(--sch-wire-out)'
+      : role === 'ctl'
+      ? 'var(--sch-wire-ctl)'
+      : 'var(--sch-wire-in)';
 
   const leftLinks = links.filter((l) => l.pin <= half);
   const rightLinks = links.filter((l) => l.pin > half);
@@ -476,7 +480,7 @@ function renderArchStagePackage(
                   ? `${bodyX + 12},${py - 3.6} ${bodyX + 12},${py + 3.6} ${bodyX + 5},${py}`
                   : `${bodyRight - 12},${py - 3.6} ${bodyRight - 12},${py + 3.6} ${bodyRight - 5},${py}`
               }
-              fill="#FFFFFF"
+              fill="var(--sch-gate-bg)"
               stroke={wireColor}
               strokeWidth={1.1}
             />
@@ -501,8 +505,8 @@ function renderArchStagePackage(
           if (y2 - y1 < 8) return null;
           return (
             <g key={`flow-${idx}`}>
-              <line x1={cx} y1={y1} x2={cx} y2={y2 - 3} stroke="#456A83" strokeWidth={1.6} />
-              <polygon points={`${cx - 3.5},${y2 - 5} ${cx + 3.5},${y2 - 5} ${cx},${y2}`} fill="#456A83" />
+              <line x1={cx} y1={y1} x2={cx} y2={y2 - 3} stroke="var(--sch-wire-in)" strokeWidth={1.6} />
+              <polygon points={`${cx - 3.5},${y2 - 5} ${cx + 3.5},${y2 - 5} ${cx},${y2}`} fill="var(--sch-wire-in)" />
             </g>
           );
         })}
@@ -516,8 +520,8 @@ function renderArchStagePackage(
             width={stageW}
             height={st.h}
             rx={4}
-            fill="#FFFFFF"
-            stroke="#303840"
+            fill="var(--sch-stage-bg)"
+            stroke="var(--sch-stage-stroke)"
             strokeWidth={1.4}
           />
           <rect
@@ -526,14 +530,14 @@ function renderArchStagePackage(
             width={stageW}
             height={21}
             rx={3.5}
-            fill="#E8ECEF"
+            fill="var(--sch-stage-header)"
           />
           <line
             x1={stageX}
             y1={st.y + 21}
             x2={stageRight}
             y2={st.y + 21}
-            stroke="#C9C9C3"
+            stroke="var(--sch-stage-divider)"
             strokeWidth={1}
           />
           <SvgLogicText
@@ -541,7 +545,7 @@ function renderArchStagePackage(
             y={st.y + 13.8}
             text={st.heading}
             textAnchor="middle"
-            fill="#20252B"
+            fill="var(--sch-ink)"
             fontSize={7.6}
             fontWeight={700}
             fontFamily="IBM Plex Mono, monospace"
@@ -551,7 +555,7 @@ function renderArchStagePackage(
             y={st.footer ? st.y + 21 + (st.h - 21) * 0.42 : st.y + 21 + (st.h - 21) * 0.56}
             text={st.subline}
             textAnchor="middle"
-            fill="#303840"
+            fill="var(--sch-ink-secondary)"
             fontSize={6.8}
             fontWeight={600}
             fontFamily="IBM Plex Mono, monospace"
@@ -562,7 +566,7 @@ function renderArchStagePackage(
               y={st.y + 21 + (st.h - 21) * 0.74}
               text={st.footer}
               textAnchor="middle"
-              fill="#456A83"
+              fill="var(--sch-sig-in)"
               fontSize={6.6}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
@@ -602,19 +606,19 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
 
   const pinColor = (dir: string) =>
     dir === 'power-vcc'
-      ? '#B83A32'
+      ? 'var(--sch-accent)'
       : dir === 'power-gnd'
-      ? '#20252B'
+      ? 'var(--sch-ink-muted)'
       : dir === 'output' || dir === 'open-collector' || dir === 'bidirectional'
-      ? '#3B5746'
-      : '#2C5E8A';
+      ? 'var(--sch-sig-out)'
+      : 'var(--sch-sig-in)';
 
   // Render internal gate-level, flip-flop, or datasheet stage schematics for all 25 ICs
   const renderInternalGateWiring = () => {
     const p = ic.partNumber;
-    const wireIn = '#2C5E8A';
-    const wireOut = '#3B5746';
-    const wireInternal = '#456A83';
+    const wireIn = 'var(--sch-wire-in)';
+    const wireOut = 'var(--sch-wire-out)';
+    const wireInternal = 'var(--sch-wire-ctl)';
 
     // 1. Standard Quad 2-Input Gates: 7400 (NAND), 7408 (AND), 7432 (OR), 7486 (XOR)
     if (p === '7400' || p === '7408' || p === '7432' || p === '7486') {
@@ -1374,14 +1378,14 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
             strokeWidth={1.45}
           />
           {renderMiniGateInPackage('NAND', r0GateX, r0GateY, 'right')}
-          <line x1={r0GateX + 16} y1={r0GateY} x2={clrRailX} y2={r0GateY} stroke="#7A4848" strokeWidth={1.35} />
-          <circle cx={clrRailX} cy={r0GateY} r={2} fill="#7A4848" />
+          <line x1={r0GateX + 16} y1={r0GateY} x2={clrRailX} y2={r0GateY} stroke="var(--sch-sig-warn)" strokeWidth={1.35} />
+          <circle cx={clrRailX} cy={r0GateY} r={2} fill="var(--sch-sig-warn)" />
           <line
             x1={clrRailX}
             y1={ffs[0].y + ffH + 8}
             x2={clrRailX}
             y2={ffs[3].y + ffH + 8}
-            stroke="#7A4848"
+            stroke="var(--sch-sig-warn)"
             strokeWidth={1.35}
             strokeDasharray="3 1.5"
           />
@@ -1390,7 +1394,7 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
               key={`clr-${f.name}`}
               d={`M ${clrRailX} ${f.y + ffH + 8} L ${ffX + ffW / 2 + 14} ${f.y + ffH + 8} L ${ffX + ffW / 2 + 14} ${f.y + ffH + 6}`}
               fill="none"
-              stroke="#7A4848"
+              stroke="var(--sch-sig-warn)"
               strokeWidth={1.25}
               strokeDasharray="2.5 1.5"
             />
@@ -1413,18 +1417,18 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
           <path
             d={`M ${r9GateX + 16} ${r9GateY} L ${preRailX} ${r9GateY} L ${preRailX} ${ffs[0].y - 10} L ${ffX + ffW / 2 - 14} ${ffs[0].y - 10} L ${ffX + ffW / 2 - 14} ${ffs[0].y - 6}`}
             fill="none"
-            stroke="#7A4848"
+            stroke="var(--sch-sig-warn)"
             strokeWidth={1.3}
             strokeDasharray="2.5 1.5"
           />
           <path
             d={`M ${preRailX} ${ffs[3].y - 10} L ${ffX + ffW / 2 - 14} ${ffs[3].y - 10} L ${ffX + ffW / 2 - 14} ${ffs[3].y - 6}`}
             fill="none"
-            stroke="#7A4848"
+            stroke="var(--sch-sig-warn)"
             strokeWidth={1.3}
             strokeDasharray="2.5 1.5"
           />
-          <circle cx={preRailX} cy={ffs[3].y - 10} r={2} fill="#7A4848" />
+          <circle cx={preRailX} cy={ffs[3].y - 10} r={2} fill="var(--sch-sig-warn)" />
 
           {/* Internal ÷5 Cascade: QB -> FF-C Clock, and QC -> FF-D Steering */}
           <path
@@ -1556,10 +1560,10 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
                 <line x1={bodyX} y1={st.py} x2={muxX} y2={st.py} stroke={wireIn} strokeWidth={1.5} />
 
                 {/* 2:1 S/P MUX Box */}
-                <rect x={muxX} y={muxY} width={muxW} height={muxH} rx={2.5} fill="#FFFFFF" stroke="#303840" strokeWidth={1.35} />
-                <text x={muxX + 4} y={st.py - 5} fill="#456A83" fontSize={6.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">S</text>
-                <text x={muxX + 4} y={st.py + 3} fill="#2C5E8A" fontSize={6.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">P</text>
-                <text x={muxX + muxW - 4} y={st.py + 2.5} textAnchor="end" fill="#20252B" fontSize={6.3} fontWeight={700} fontFamily="IBM Plex Mono, monospace">MUX</text>
+                <rect x={muxX} y={muxY} width={muxW} height={muxH} rx={2.5} fill="var(--sch-gate-bg)" stroke="var(--sch-ink-muted)" strokeWidth={1.35} />
+                <text x={muxX + 4} y={st.py - 5} fill="var(--sch-ink-muted)" fontSize={6.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">S</text>
+                <text x={muxX + 4} y={st.py + 3} fill="var(--sch-sig-in)" fontSize={6.5} fontWeight={700} fontFamily="IBM Plex Mono, monospace">P</text>
+                <text x={muxX + muxW - 4} y={st.py + 2.5} textAnchor="end" fill="var(--sch-ink)" fontSize={6.3} fontWeight={700} fontFamily="IBM Plex Mono, monospace">MUX</text>
                 <circle cx={xMode} cy={muxY + muxH} r={1.8} fill={wireIn} />
 
                 {/* MUX -> FF D Input (cleanly above >CLK) */}
@@ -2198,7 +2202,7 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
         x={cx}
         y={17}
         textAnchor="middle"
-        fill="#20252B"
+        fill="var(--sch-ink)"
         fontSize={10.4}
         fontWeight={700}
         fontFamily="IBM Plex Mono, monospace"
@@ -2213,8 +2217,8 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
         width={bodyW}
         height={bodyH}
         rx={7}
-        fill="#F4F3EE"
-        stroke="#20252B"
+        fill="var(--sch-body-bg)"
+        stroke="var(--sch-body-stroke)"
         strokeWidth={2.2}
       />
 
@@ -2226,7 +2230,7 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
         height={bodyH - 12}
         rx={4.5}
         fill="none"
-        stroke="#C9C9C3"
+        stroke="var(--sch-cavity-stroke)"
         strokeWidth={1}
         strokeDasharray="4 3"
       />
@@ -2234,11 +2238,11 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
       {/* Top Pin-1 Orientation Half-Moon Notch */}
       <path
         d={`M ${cx - 18} ${topPad} A 18 18 0 0 0 ${cx + 18} ${topPad}`}
-        fill="#DAD9D3"
-        stroke="#20252B"
+        fill="var(--sch-notch-bg)"
+        stroke="var(--sch-body-stroke)"
         strokeWidth={1.8}
       />
-      <circle cx={bodyX + 16} cy={topPad + 14} r={3.5} fill="#20252B" />
+      <circle cx={bodyX + 16} cy={topPad + 14} r={3.5} fill="var(--sch-accent)" />
 
       {/* Internal Gate / Flip-Flop / Architectural Stage Wiring */}
       {renderInternalGateWiring()}
@@ -2260,15 +2264,15 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
               width={24}
               height={21}
               rx={4}
-              fill="#E5E5E1"
-              stroke="#20252B"
+              fill="var(--sch-pin-bg)"
+              stroke="var(--sch-pin-stroke)"
               strokeWidth={1.45}
             />
             <text
               x={bodyX - 12}
               y={py + 3.8}
               textAnchor="middle"
-              fill="#20252B"
+              fill="var(--sch-ink)"
               fontSize={10.5}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
@@ -2280,8 +2284,8 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
                 cx={bodyX + 4}
                 cy={py}
                 r={3}
-                fill="#FFFFFF"
-                stroke="#20252B"
+                fill="var(--sch-body-bg)"
+                stroke="var(--sch-gate-stroke)"
                 strokeWidth={1.3}
               />
             )}
@@ -2302,15 +2306,15 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
               width={24}
               height={21}
               rx={4}
-              fill="#E5E5E1"
-              stroke="#20252B"
+              fill="var(--sch-pin-bg)"
+              stroke="var(--sch-pin-stroke)"
               strokeWidth={1.45}
             />
             <text
               x={bodyRight + 12}
               y={py + 3.8}
               textAnchor="middle"
-              fill="#20252B"
+              fill="var(--sch-ink)"
               fontSize={10.5}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
@@ -2322,8 +2326,8 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
                 cx={bodyRight - 4}
                 cy={py}
                 r={3}
-                fill="#FFFFFF"
-                stroke="#20252B"
+                fill="var(--sch-body-bg)"
+                stroke="var(--sch-gate-stroke)"
                 strokeWidth={1.3}
               />
             )}
@@ -2346,12 +2350,12 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
         x={cx}
         y={svgH - 10}
         textAnchor="middle"
-        fill="#555C62"
+        fill="var(--sch-ink-muted)"
         fontSize={8.2}
         fontWeight={600}
         fontFamily="IBM Plex Mono, monospace"
       >
-        Blue: Inputs/Controls · Green: Outputs/I/O · Red: Supply ({ic.supplyVoltage})
+        Blue: Inputs/Controls · Green: Outputs/I/O · Orange: Supply ({ic.supplyVoltage})
       </text>
     </svg>
   );
@@ -2360,19 +2364,19 @@ const DIPPinoutDiagram: React.FC<{ ic: ICDefinition }> = ({ ic }) => {
 function formatPinDirectionLabel(dir: PinDirection): { text: string; colorClass: string } {
   switch (dir) {
     case 'input':
-      return { text: 'Input', colorClass: 'text-[#2C5E8A]' };
+      return { text: 'Input', colorClass: 'text-sig-in' };
     case 'output':
-      return { text: 'Output', colorClass: 'text-[#2E523D]' };
+      return { text: 'Output', colorClass: 'text-sig-out' };
     case 'open-collector':
-      return { text: 'Open-Col', colorClass: 'text-[#2E523D]' };
+      return { text: 'Open-Col', colorClass: 'text-sig-out' };
     case 'bidirectional':
-      return { text: 'I/O', colorClass: 'text-[#2E523D]' };
+      return { text: 'I/O', colorClass: 'text-sig-out' };
     case 'power-vcc':
-      return { text: 'VCC', colorClass: 'text-[#B83A32]' };
+      return { text: 'VCC', colorClass: 'text-accent' };
     case 'power-gnd':
-      return { text: 'GND', colorClass: 'text-[#20252B]' };
+      return { text: 'GND', colorClass: 'text-ink/75' };
     case 'nc':
-      return { text: 'NC', colorClass: 'text-[#8A9199]' };
+      return { text: 'NC', colorClass: 'text-ink/40' };
   }
 }
 
@@ -2422,7 +2426,7 @@ export const ICLibraryView: React.FC = () => {
 
   const renderPinRows = (pins: typeof selectedIC.pins) => (
     <table className="w-full flex-1 h-full text-left text-xs border-collapse tabular-nums">
-      <thead className="bg-[#F4F3EF] text-[#555C62] border-b border-[#D5D4CE] font-mono text-[10.5px]">
+      <thead className="bg-surface-subtle dark:bg-canvas text-ink/65 border-b border-ink/10 font-mono text-[10.5px]">
         <tr>
           <th className="py-1.5 px-3 w-12">Pin</th>
           <th className="py-1.5 px-2.5 w-24">Symbol</th>
@@ -2430,16 +2434,16 @@ export const ICLibraryView: React.FC = () => {
           <th className="py-1.5 px-3 font-sans font-semibold">Function</th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-[#ECEBE6]">
+      <tbody className="divide-y divide-ink/10">
         {pins.map((pin) => {
           const dirMeta = formatPinDirectionLabel(pin.direction);
           return (
-            <tr key={pin.pin} className="hover:bg-[#FAF9F6]">
-              <td className={`${pinRowPadClass} px-3 font-mono font-bold text-[#20252B]`}>
+            <tr key={pin.pin} className="hover:bg-surface-subtle/60 dark:hover:bg-canvas/60">
+              <td className={`${pinRowPadClass} px-3 font-mono font-bold text-accent`}>
                 {pin.pin}
               </td>
               <td
-                className={`${pinRowPadClass} px-2.5 font-mono font-semibold text-[#34546B] whitespace-nowrap`}
+                className={`${pinRowPadClass} px-2.5 font-mono font-semibold text-ink whitespace-nowrap`}
               >
                 <LogicText text={pin.name} />
               </td>
@@ -2448,7 +2452,7 @@ export const ICLibraryView: React.FC = () => {
               >
                 {dirMeta.text}
               </td>
-              <td className={`${pinRowPadClass} px-3 text-[#303840] leading-snug`}>
+              <td className={`${pinRowPadClass} px-3 text-ink/80 leading-snug`}>
                 <LogicText text={pin.description} />
               </td>
             </tr>
@@ -2459,36 +2463,38 @@ export const ICLibraryView: React.FC = () => {
   );
 
   return (
-    <main className="flex-1 min-h-0 overflow-hidden bg-[#F1F0EB] text-[#20252B] flex flex-col lg:flex-row">
+    <main className="flex-1 min-h-0 overflow-hidden bg-canvas text-ink flex flex-col lg:flex-row transition-colors duration-200">
       {/* Left Catalog Sidebar */}
-      <aside className="w-full lg:w-76 border-b lg:border-b-0 lg:border-r border-[#C9C9C3] bg-[#E8E7E2] flex flex-col max-h-64 lg:max-h-none shrink-0">
-        <div className="p-3.5 border-b border-[#C9C9C3] space-y-2.5">
+      <aside className="w-full lg:w-76 border-b lg:border-b-0 lg:border-r border-ink/10 bg-surface text-ink flex flex-col max-h-64 lg:max-h-none shrink-0">
+        <div className="p-3.5 border-b border-ink/10 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <BookOpen className="w-4 h-4 text-[#456A83]" />
-              <h2 className="text-sm font-semibold text-[#20252B]">IC Reference Manual</h2>
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-3.5 h-3.5 text-accent shrink-0" />
+              <h2 className="text-xs font-mono font-bold uppercase tracking-[0.12em] text-ink">
+                IC Reference Manual
+              </h2>
             </div>
-            <span className="text-[11px] font-mono text-[#555C62] tabular-nums">
+            <span className="text-[11px] font-mono text-ink/60 tabular-nums">
               {filtered.length}/25
             </span>
           </div>
 
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#747C82] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-ink/45 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search 7400, NAND, JK, MUX, RAM..."
               aria-label="Search IC library"
-              className="w-full pl-8 pr-7 py-1.5 text-xs bg-[#F8F7F4] border border-[#B8B8B1] rounded text-[#20252B] focus:outline-none focus:border-[#456A83]"
+              className="w-full pl-8 pr-7 py-1.5 text-xs bg-canvas border border-ink/15 rounded-[4px] text-ink placeholder-ink/40 focus:outline-none focus:border-accent"
             />
             {query && (
               <button
                 type="button"
                 aria-label="Clear IC search"
                 onClick={() => setQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#747C82] hover:text-[#20252B] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -2499,7 +2505,7 @@ export const ICLibraryView: React.FC = () => {
           <div
             role="tablist"
             aria-label="Filter IC categories"
-            className="grid grid-cols-5 gap-1 p-0.5 bg-[#DAD9D3] rounded border border-[#C9C9C3]"
+            className="grid grid-cols-5 gap-1 p-0.5 bg-surface-subtle dark:bg-canvas rounded-[4px] border border-ink/10"
           >
             {categories.map((cat) => {
               const active = category === cat.id;
@@ -2510,10 +2516,10 @@ export const ICLibraryView: React.FC = () => {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setCategory(cat.id)}
-                  className={`py-1 px-1 text-[11px] font-medium rounded-sm whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`py-1 px-1 text-[11px] font-mono uppercase rounded-[2px] whitespace-nowrap transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#28313A] text-[#F1F0EB] shadow-xs'
-                      : 'text-[#4D545C] hover:text-[#20252B]'
+                      ? 'bg-accent text-white font-bold'
+                      : 'text-ink/65 hover:text-ink'
                   }`}
                 >
                   {cat.label}
@@ -2524,7 +2530,7 @@ export const ICLibraryView: React.FC = () => {
         </div>
 
         {/* Scrollable IC List */}
-        <div className="flex-1 overflow-y-auto divide-y divide-[#D5D4CE]" data-testid="ic-library-list">
+        <div className="flex-1 overflow-y-auto divide-y divide-ink/10" data-testid="ic-library-list">
           {filtered.map((ic) => {
             const active = ic.partNumber === selectedIC.partNumber;
             return (
@@ -2535,17 +2541,21 @@ export const ICLibraryView: React.FC = () => {
                 onClick={() => setSelectedPart(ic.partNumber)}
                 className={`w-full text-left px-3.5 py-2.5 transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#28313A] text-[#F1F0EB]'
-                    : 'hover:bg-[#DEDDD7] text-[#20252B]'
+                    ? 'bg-surface-subtle dark:bg-canvas text-ink'
+                    : 'hover:bg-surface-subtle/60 dark:hover:bg-canvas/60 text-ink/85'
                 }`}
               >
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-mono text-sm font-bold tracking-tight">
+                  <span
+                    className={`font-mono text-sm font-bold tracking-tight ${
+                      active ? 'text-accent' : 'text-ink'
+                    }`}
+                  >
                     {ic.partNumber}
                   </span>
                   <span
                     className={`font-mono text-[10.5px] ${
-                      active ? 'text-[#A3ADB8]' : 'text-[#6B727A]'
+                      active ? 'text-ink/70' : 'text-ink/50'
                     }`}
                   >
                     {ic.family} · {ic.pinCount}P
@@ -2553,7 +2563,7 @@ export const ICLibraryView: React.FC = () => {
                 </div>
                 <div
                   className={`text-xs mt-0.5 truncate ${
-                    active ? 'text-[#D6D9DD]' : 'text-[#4D545C]'
+                    active ? 'text-ink/85' : 'text-ink/55'
                   }`}
                 >
                   {ic.name}
@@ -2562,7 +2572,7 @@ export const ICLibraryView: React.FC = () => {
             );
           })}
           {filtered.length === 0 && (
-            <div className="p-6 text-center text-xs text-[#6B727A]">
+            <div className="p-6 text-center text-xs text-ink/60">
               No IC models match &ldquo;{query}&rdquo;.
             </div>
           )}
@@ -2572,53 +2582,70 @@ export const ICLibraryView: React.FC = () => {
       {/* Right Semiconductor Datasheet Studio (Pure Reference — Zero Direct Insertion) */}
       <section className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-5" data-testid="ic-datasheet-view">
         <div className="max-w-6xl mx-auto space-y-4">
-          {/* 1. Executive Dark-Slate Datasheet Header with Integrated Spec Strip */}
+          {/* 1. Structured Dual-Theme Datasheet Header with Full-Width Title & Integrated Spec Bar */}
           <header
             data-testid="ic-datasheet-header"
-            className="bg-[#28313A] border border-[#1E252C] rounded-md px-5 py-4 text-[#F1F0EB] shadow-xs"
+            className="bg-surface border border-ink/10 rounded-[6px] overflow-hidden text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none"
           >
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-              <div className="min-w-0 space-y-1">
-                <div className="text-[11px] font-mono text-[#9AA5B1]">
-                  <span>{CATEGORY_LABELS[selectedIC.category]}</span>
-                  <span className="mx-1.5" aria-hidden="true">·</span>
-                  <span>{selectedIC.family} Logic</span>
-                  <span className="mx-1.5" aria-hidden="true">·</span>
-                  <span>{selectedIC.packageType}</span>
-                </div>
-                <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug">
-                  {selectedIC.partNumber} — {selectedIC.name}
-                </h1>
-                <p className="text-xs sm:text-[13px] text-[#C5CCD4] leading-snug max-w-2xl">
-                  <LogicText text={selectedIC.description} />
-                </p>
+            {/* Top Identity Band */}
+            <div className="px-5 py-4 sm:px-6 sm:py-5 space-y-2">
+              <div className="text-[11px] font-mono text-accent uppercase tracking-[0.14em] flex items-center flex-wrap gap-x-2 gap-y-0.5">
+                <span>{CATEGORY_LABELS[selectedIC.category]}</span>
+                <span className="text-ink/30" aria-hidden="true">·</span>
+                <span>{selectedIC.family} Logic</span>
+                <span className="text-ink/30" aria-hidden="true">·</span>
+                <span>{selectedIC.packageType}</span>
               </div>
 
-              {/* Clean Hairline-Divided Spec Readouts */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 xl:shrink-0 bg-[#20272F] border border-[#36404B] rounded-md divide-y sm:divide-y-0 sm:divide-x divide-[#36404B] tabular-nums">
-                <div className="px-3.5 py-2">
-                  <div className="text-[10px] text-[#9AA5B1]">Package</div>
-                  <div className="text-sm font-mono font-bold text-white mt-0.5 whitespace-nowrap">
-                    {selectedIC.packageType}
-                  </div>
+              <h1 className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-xl sm:text-2xl tracking-tight leading-snug">
+                <span className="font-mono font-bold text-accent shrink-0">
+                  {selectedIC.partNumber}
+                </span>
+                <span className="text-ink/30 font-light select-none" aria-hidden="true">
+                  —
+                </span>
+                <span className="font-sans font-semibold text-ink">
+                  {selectedIC.name}
+                </span>
+              </h1>
+
+              <p className="text-xs sm:text-[13.5px] text-ink/70 leading-relaxed max-w-3xl">
+                <LogicText text={selectedIC.description} />
+              </p>
+            </div>
+
+            {/* Integrated Full-Width 4-Column Hardware Specification Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-ink/10 bg-surface-subtle dark:bg-surface-subtle divide-y sm:divide-y-0 sm:divide-x divide-ink/10 tabular-nums">
+              <div className="px-5 py-3">
+                <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-ink/55">
+                  Package
                 </div>
-                <div className="px-3.5 py-2">
-                  <div className="text-[10px] text-[#9AA5B1]">Supply</div>
-                  <div className="text-sm font-mono font-bold text-white mt-0.5 whitespace-nowrap">
-                    {selectedIC.supplyVoltage}
-                  </div>
+                <div className="text-sm font-mono font-bold text-ink mt-0.5 whitespace-nowrap">
+                  {selectedIC.packageType}
                 </div>
-                <div className="px-3.5 py-2">
-                  <div className="text-[10px] text-[#9AA5B1]">Prop. Delay</div>
-                  <div className="text-sm font-mono font-bold text-white mt-0.5 whitespace-nowrap">
-                    {selectedIC.propagationDelayNs} ns
-                  </div>
+              </div>
+              <div className="px-5 py-3">
+                <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-ink/55">
+                  Supply Voltage
                 </div>
-                <div className="px-3.5 py-2">
-                  <div className="text-[10px] text-[#9AA5B1]">Socket Fit</div>
-                  <div className="text-sm font-mono font-bold text-[#8CE0AC] mt-0.5 whitespace-nowrap">
-                    {fits16PinSocket ? 'Soc-1..5' : 'Soc-5'}
-                  </div>
+                <div className="text-sm font-mono font-bold text-ink mt-0.5 whitespace-nowrap">
+                  {selectedIC.supplyVoltage}
+                </div>
+              </div>
+              <div className="px-5 py-3">
+                <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-ink/55">
+                  Prop. Delay
+                </div>
+                <div className="text-sm font-mono font-bold text-ink mt-0.5 whitespace-nowrap">
+                  {selectedIC.propagationDelayNs} ns
+                </div>
+              </div>
+              <div className="px-5 py-3">
+                <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-ink/55">
+                  Socket Fit
+                </div>
+                <div className="text-sm font-mono font-bold text-accent mt-0.5 whitespace-nowrap">
+                  {fits16PinSocket ? 'Soc-1..5' : 'Soc-5'}
                 </div>
               </div>
             </div>
@@ -2626,34 +2653,34 @@ export const ICLibraryView: React.FC = () => {
 
           {/* 2. Row 1: Naturally Height-Matched Pair — Physical DIP Pinout (Left) + Pin-by-Pin Reference (Right) */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-            {/* Left: Physical DIP Package Pinout & Internal Wiring (Hugs SVG tightly — zero top/bottom void) */}
+            {/* Left: Physical DIP Package Pinout & Internal Wiring */}
             <div
               data-testid="package-pinout-card"
-              className="xl:col-span-5 bg-white border border-[#C9C9C3] rounded-md overflow-hidden flex flex-col"
+              className="xl:col-span-5 bg-surface border border-ink/10 rounded-[4px] overflow-hidden flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none"
             >
-              <div className="px-4 py-2.5 bg-[#E8E7E2] border-b border-[#C9C9C3] flex items-baseline justify-between gap-2 shrink-0">
-                <h2 className="text-sm font-semibold text-[#20252B]">
-                  Package Pinout &amp; Internal Wiring
+              <div className="px-4 py-2.5 bg-surface-subtle dark:bg-canvas border-b border-ink/10 flex items-center justify-between gap-2 shrink-0">
+                <h2 className="text-xs font-mono font-bold uppercase tracking-[0.1em] text-ink truncate min-w-0">
+                  Package Pinout &amp; Wiring
                 </h2>
-                <span className="text-[11px] font-mono text-[#555C62] whitespace-nowrap">
-                  Top View · {selectedIC.pinCount} Pins
+                <span className="text-[11px] font-mono text-accent whitespace-nowrap shrink-0">
+                  Top View · {selectedIC.pinCount}P
                 </span>
               </div>
-              <div className="p-2.5 flex-1 flex items-center justify-center">
+              <div className="p-2.5 flex-1 flex items-center justify-center bg-surface-canvas">
                 <DIPPinoutDiagram ic={selectedIC} />
               </div>
             </div>
 
-            {/* Right: Pin-by-Pin Function Reference (Scales linearly with pin count alongside DIP diagram) */}
+            {/* Right: Pin-by-Pin Function Reference */}
             <div
               data-testid="pin-config-table-card"
-              className="xl:col-span-7 bg-white border border-[#C9C9C3] rounded-md overflow-hidden flex flex-col"
+              className="xl:col-span-7 bg-surface border border-ink/10 rounded-[4px] overflow-hidden flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none"
             >
-              <div className="px-4 py-2.5 bg-[#E8E7E2] border-b border-[#C9C9C3] flex items-baseline justify-between gap-2 shrink-0">
-                <h2 className="text-sm font-semibold text-[#20252B]">
+              <div className="px-4 py-2.5 bg-surface-subtle dark:bg-canvas border-b border-ink/10 flex items-center justify-between gap-2 shrink-0">
+                <h2 className="text-xs font-mono font-bold uppercase tracking-[0.1em] text-ink truncate min-w-0">
                   Pin-by-Pin Function Reference
                 </h2>
-                <span className="text-[11px] font-mono text-[#555C62] whitespace-nowrap">
+                <span className="text-[11px] font-mono text-accent whitespace-nowrap shrink-0">
                   VCC: Pin {vccPin?.pin ?? '—'} · GND: Pin {gndPin?.pin ?? '—'}
                 </span>
               </div>
@@ -2668,18 +2695,18 @@ export const ICLibraryView: React.FC = () => {
             {/* Left: Reference Overview, Structured Multi-Column Truth Table & Hardware Wiring Summary */}
             <div
               data-testid="functional-truth-table-card"
-              className="xl:col-span-6 bg-white border border-[#C9C9C3] rounded-md overflow-hidden flex flex-col"
+              className="xl:col-span-6 bg-surface border border-ink/10 rounded-[4px] overflow-hidden flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none"
             >
-              <div className="px-4 py-2.5 bg-[#E8E7E2] border-b border-[#C9C9C3] flex items-baseline justify-between gap-2 shrink-0">
-                <h2 className="text-sm font-semibold text-[#20252B]">
+              <div className="px-4 py-2.5 bg-surface-subtle dark:bg-canvas border-b border-ink/10 flex items-center justify-between gap-2 shrink-0">
+                <h2 className="text-xs font-mono font-bold uppercase tracking-[0.1em] text-ink truncate min-w-0">
                   Functional Summary &amp; Truth Table
                 </h2>
-                <span className="text-[11px] font-mono text-[#555C62] whitespace-nowrap">
+                <span className="text-[11px] font-mono text-accent whitespace-nowrap shrink-0">
                   {selectedIC.family} · {selectedIC.packageType}
                 </span>
               </div>
-              <div className="px-4 py-2.5 border-b border-[#E5E5E1] bg-[#FAF9F6] shrink-0">
-                <p className="text-xs text-[#3F464D] leading-relaxed">
+              <div className="px-4 py-2.5 border-b border-ink/10 bg-surface-canvas shrink-0">
+                <p className="text-xs text-ink/80 leading-relaxed">
                   <LogicText text={selectedIC.datasheetSummary} />
                 </p>
               </div>
@@ -2688,13 +2715,13 @@ export const ICLibraryView: React.FC = () => {
                 <div className="overflow-x-auto flex-1 flex flex-col">
                   <table className="w-full flex-1 h-full text-center text-xs font-mono border-collapse tabular-nums">
                     <thead>
-                      <tr className="bg-[#F4F3EF] border-b border-[#D5D4CE] text-[11px] text-[#303840]">
+                      <tr className="bg-surface-subtle dark:bg-canvas border-b border-ink/10 text-[11px] text-ink/75">
                         {truthTableSchema.inputKeys.map((k, idx) => (
                           <th
                             key={`in-${k}`}
                             className={`py-2 px-2.5 font-semibold whitespace-nowrap ${
                               idx === truthTableSchema.inputKeys.length - 1
-                                ? 'border-r border-[#C9C9C3]'
+                                ? 'border-r border-ink/10'
                                 : ''
                             }`}
                           >
@@ -2704,10 +2731,10 @@ export const ICLibraryView: React.FC = () => {
                         {truthTableSchema.outputKeys.map((k, idx) => (
                           <th
                             key={`out-${k}`}
-                            className={`py-2 px-2.5 font-semibold text-[#2E523D] bg-[#EEF3F0] whitespace-nowrap ${
+                            className={`py-2 px-2.5 font-semibold text-accent bg-surface-subtle dark:bg-canvas whitespace-nowrap ${
                               idx === truthTableSchema.outputKeys.length - 1 &&
                               truthTableSchema.hasNotes
-                                ? 'border-r border-[#C9C9C3]'
+                                ? 'border-r border-ink/10'
                                 : ''
                             }`}
                           >
@@ -2715,21 +2742,21 @@ export const ICLibraryView: React.FC = () => {
                           </th>
                         ))}
                         {truthTableSchema.hasNotes && (
-                          <th className="py-2 px-3 text-left font-sans font-semibold text-[#555C62]">
+                          <th className="py-2 px-3 text-left font-sans font-semibold text-ink/65">
                             Behavior
                           </th>
                         )}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#ECEBE6]">
+                    <tbody className="divide-y divide-ink/10">
                       {selectedIC.truthTablePreview.map((row, idx) => (
-                        <tr key={idx} className="hover:bg-[#FAF9F6]">
+                        <tr key={idx} className="hover:bg-surface-subtle/60 dark:hover:bg-canvas/60">
                           {truthTableSchema.inputKeys.map((k, cIdx) => (
                             <td
                               key={`in-v-${k}`}
-                              className={`py-2 px-2.5 text-[#20252B] ${
+                              className={`py-2 px-2.5 text-ink/85 ${
                                 cIdx === truthTableSchema.inputKeys.length - 1
-                                  ? 'border-r border-[#E5E5E1]'
+                                  ? 'border-r border-ink/10'
                                   : ''
                               }`}
                             >
@@ -2739,10 +2766,10 @@ export const ICLibraryView: React.FC = () => {
                           {truthTableSchema.outputKeys.map((k, cIdx) => (
                             <td
                               key={`out-v-${k}`}
-                              className={`py-2 px-2.5 font-semibold text-[#2E523D] bg-[#F8FAF8] ${
+                              className={`py-2 px-2.5 font-semibold text-sig-out bg-surface-subtle/40 dark:bg-canvas/40 ${
                                 cIdx === truthTableSchema.outputKeys.length - 1 &&
                                 truthTableSchema.hasNotes
-                                  ? 'border-r border-[#E5E5E1]'
+                                  ? 'border-r border-ink/10'
                                   : ''
                               }`}
                             >
@@ -2750,7 +2777,7 @@ export const ICLibraryView: React.FC = () => {
                             </td>
                           ))}
                           {truthTableSchema.hasNotes && (
-                            <td className="py-2 px-3 text-left font-sans text-[11px] text-[#555C62]">
+                            <td className="py-2 px-3 text-left font-sans text-[11px] text-ink/65">
                               <LogicText text={row.note ?? ''} />
                             </td>
                           )}
@@ -2761,23 +2788,23 @@ export const ICLibraryView: React.FC = () => {
                 </div>
               )}
 
-              {/* Hardware & Bench Wiring Quick-Reference Strip (Clean 3-Column Single-Line Footer) */}
-              <div className="border-t border-[#D5D4CE] bg-[#F4F3EF] grid grid-cols-3 divide-x divide-[#D5D4CE] text-[11px] shrink-0">
+              {/* Hardware & Bench Wiring Quick-Reference Strip */}
+              <div className="border-t border-ink/10 bg-surface-subtle dark:bg-canvas grid grid-cols-3 divide-x divide-ink/10 text-[11px] shrink-0">
                 <div className="px-3 py-2">
-                  <div className="text-[10px] text-[#6B727A]">Supply &amp; Ground</div>
-                  <div className="font-mono font-semibold text-[#20252B] mt-0.5 whitespace-nowrap">
+                  <div className="text-[10px] text-ink/55">Supply &amp; Ground</div>
+                  <div className="font-mono font-semibold text-ink mt-0.5 whitespace-nowrap">
                     VCC: {vccPin?.pin ?? '—'} · GND: {gndPin?.pin ?? '—'}
                   </div>
                 </div>
                 <div className="px-3 py-2">
-                  <div className="text-[10px] text-[#6B727A]">Signal Pins</div>
-                  <div className="font-mono font-semibold text-[#2C5E8A] mt-0.5 whitespace-nowrap">
+                  <div className="text-[10px] text-ink/55">Signal Pins</div>
+                  <div className="font-mono font-semibold text-sig-in mt-0.5 whitespace-nowrap">
                     {inputPinsList.length} IN · {outputPinsList.length} OUT
                   </div>
                 </div>
                 <div className="px-3 py-2">
-                  <div className="text-[10px] text-[#6B727A]">Bench Power</div>
-                  <div className="font-mono font-semibold text-[#2E523D] mt-0.5 whitespace-nowrap">
+                  <div className="text-[10px] text-ink/55">Bench Power</div>
+                  <div className="font-mono font-semibold text-accent mt-0.5 whitespace-nowrap">
                     +5V &amp; GND ({fits16PinSocket ? 'Soc-1..5' : 'Soc-5'})
                   </div>
                 </div>
@@ -2787,17 +2814,17 @@ export const ICLibraryView: React.FC = () => {
             {/* Right: Internal Logic & Gate-Level Structure with Internal Logic | DIP Pinout Toggle */}
             <div
               data-testid="internal-logic-card"
-              className="xl:col-span-6 bg-white border border-[#C9C9C3] rounded-md overflow-hidden flex flex-col"
+              className="xl:col-span-6 bg-surface border border-ink/10 rounded-[4px] overflow-hidden flex flex-col shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none"
             >
-              <div className="px-4 py-2.5 bg-[#E8E7E2] border-b border-[#C9C9C3] flex items-baseline justify-between gap-2 shrink-0">
-                <h2 className="text-sm font-semibold text-[#20252B]">
+              <div className="px-4 py-2.5 bg-surface-subtle dark:bg-canvas border-b border-ink/10 flex items-center justify-between gap-2 shrink-0">
+                <h2 className="text-xs font-mono font-bold uppercase tracking-[0.1em] text-ink truncate min-w-0">
                   Internal Logic &amp; Gate-Level Structure
                 </h2>
-                <span className="text-[11px] font-mono text-[#555C62] whitespace-nowrap">
+                <span className="text-[11px] font-mono text-accent whitespace-nowrap shrink-0">
                   IEEE/ANSI Schematic
                 </span>
               </div>
-              <div className="p-3 flex-1 flex items-center justify-center">
+              <div className="p-3 flex-1 flex items-center justify-center bg-surface-canvas">
                 <ICInternalDiagram ic={selectedIC} compact />
               </div>
             </div>

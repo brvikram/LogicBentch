@@ -30,7 +30,7 @@ test('parseSwitchInputs maps SW0..SW15 keys to numeric switch indices and ignore
   assert.deepEqual(parseSwitchInputs(undefined), {});
 });
 
-test('findMatchingTruthTableRowId matches live DT-1004 switch states to the active truth-table row', () => {
+test('findMatchingTruthTableRowId matches live trainer switch states to the active truth-table row', () => {
   const found = findLoadedExperimentPart('exp-05', 'exp-05-fa')!;
   const table = found.part.truthTables[0];
   const switches = Array<0 | 1>(16).fill(0);

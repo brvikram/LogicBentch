@@ -16,6 +16,8 @@ import {
   getSwitchX,
   getTopRowLayout,
   getZifLayout,
+  polylineIntersectsRect,
+  routeAllWires,
   TopRowLayout,
   WIRE_COLOR_HEX,
 } from '../trainer/boardLayout';
@@ -196,11 +198,62 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
   wiresRef.current = circuit.wires;
   const isMarqueeDragging = marqueeBox !== null;
 
+  const routedWires = useMemo(
+    () => routeAllWires(circuit.wires, terminalMap, boardWidth),
+    [circuit.wires, terminalMap, boardWidth]
+  );
+  const routedWiresRef = useRef(routedWires);
+  routedWiresRef.current = routedWires;
+
   const occupiedSockets = new Set<TerminalId>();
   for (const w of circuit.wires) {
     occupiedSockets.add(w.from);
     occupiedSockets.add(w.to);
   }
+
+  // Interactive Trace-Focus Isolation: hovering a wire, hovering an occupied pin, or selecting wires
+  // highlights that exact connection net and gently dims unrelated wires for instant readability.
+  const focusedWireIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (hoverWireId) {
+      ids.add(hoverWireId);
+      return ids;
+    }
+    if (hoverTerminal && !wiringFrom && !dragIC && !isMarqueeDragging) {
+      for (const w of circuit.wires) {
+        if (w.from === hoverTerminal || w.to === hoverTerminal) {
+          ids.add(w.id);
+        }
+      }
+      if (ids.size > 0) return ids;
+    }
+    for (const id of selectedWireIds) ids.add(id);
+    if (selectedWireId) ids.add(selectedWireId);
+    return ids;
+  }, [
+    hoverWireId,
+    hoverTerminal,
+    wiringFrom,
+    dragIC,
+    isMarqueeDragging,
+    circuit.wires,
+    selectedWireIds,
+    selectedWireId,
+  ]);
+
+  const focusedTerminals = useMemo(() => {
+    const terms = new Set<TerminalId>();
+    if (wiringFrom) terms.add(wiringFrom);
+    for (const w of circuit.wires) {
+      if (focusedWireIds.has(w.id)) {
+        terms.add(w.from);
+        terms.add(w.to);
+      }
+    }
+    return terms;
+  }, [circuit.wires, focusedWireIds, wiringFrom]);
+
+  const hasWireFocus = focusedWireIds.size > 0;
 
   const toSvgCoords = (clientX: number, clientY: number): { x: number; y: number } | null => {
     const svg = svgRef.current;
@@ -361,31 +414,13 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
       if (maxX - minX < 4 && maxY - minY < 4) return [];
 
       const matched: string[] = [];
-      wiresRef.current.forEach((wire, idx) => {
-        const fromG = terminalMapRef.current[wire.from];
-        const toG = terminalMapRef.current[wire.to];
-        if (!fromG || !toG) return;
-        const { midX, midY } = computeWirePath(
-          fromG,
-          toG,
-          wire.kind,
-          idx,
-          wire.controlOffset
-        );
-        const ctrlX = 2 * midX - 0.5 * (fromG.x + toG.x);
-        const ctrlY = 2 * midY - 0.5 * (fromG.y + toG.y);
-
-        for (let s = 0; s <= 24; s++) {
-          const t = s / 24;
-          const u = 1 - t;
-          const px = u * u * fromG.x + 2 * u * t * ctrlX + t * t * toG.x;
-          const py = u * u * fromG.y + 2 * u * t * ctrlY + t * t * toG.y;
-          if (px >= minX && px <= maxX && py >= minY && py <= maxY) {
-            matched.push(wire.id);
-            break;
-          }
+      for (const wire of wiresRef.current) {
+        const routed = routedWiresRef.current[wire.id];
+        if (!routed) continue;
+        if (polylineIntersectsRect(routed.points, minX, minY, maxX, maxY)) {
+          matched.push(wire.id);
         }
-      });
+      }
       return matched;
     };
 
@@ -1065,10 +1100,36 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
     return `${base} [${lvl}]`;
   };
 
+  // Compact endpoint name for floating wire-trace and live wiring callouts
+  const getShortTerminalLabel = (termId: TerminalId): string => {
+    const geom = getTerm(termId);
+    if (termId.startsWith('PWR:+5V:')) {
+      const idx = Number(termId.split(':')[2]);
+      return `SOC-${idx + 1} +5V`;
+    }
+    if (termId.startsWith('PWR:GND:')) {
+      const idx = Number(termId.split(':')[2]);
+      return `SOC-${idx + 1} GND`;
+    }
+    if (geom?.group === 'zif' && geom.socketId && geom.socketPin) {
+      const prettySock = geom.socketId.replace('ZIF', 'SOC-');
+      const info = getDisplayedZifPinInfo(geom.socketId, geom.socketPin, circuit.placedICs);
+      if (info.icPinName && info.displayedPin !== 'NC') {
+        return `${prettySock} P${info.displayedPin} (${info.icPinName})`;
+      }
+      return `${prettySock} P${info.displayedPin}`;
+    }
+    if (termId.startsWith('SW:')) return `SW${termId.slice(3)}`;
+    if (termId.startsWith('LED:')) return `L${termId.slice(4)}`;
+    return geom?.label ?? termId;
+  };
+
   const renderTerminalSockets = () => {
     return terminalList.map((term) => {
       const isSource = wiringFrom === term.id;
+      const isSnapTarget = Boolean(wiringFrom && wiringFrom !== term.id && hoverTerminal === term.id);
       const isHovered = hoverTerminal === term.id;
+      const isFocusedEndpoint = focusedTerminals.has(term.id);
       const isOccupied = occupiedSockets.has(term.id);
       const lvl = simulation.terminalStates[term.id] ?? 'Z';
 
@@ -1078,8 +1139,10 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           : term.id.startsWith('PWR:GND')
           ? '#181C20'
           : isSource
-          ? '#F0C75E'
-          : isHovered
+          ? '#F6CA5E'
+          : isSnapTarget
+          ? '#7AD09F'
+          : isHovered || isFocusedEndpoint
           ? '#7EB0D1'
           : term.group === 'zif'
           ? '#D4A72C'
@@ -1104,11 +1167,24 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
             startOrCompleteWiring(term.id);
           }}
         >
+          {/* Crisp focus / snap halo around source, target, or trace-highlighted terminals */}
+          {(isSource || isSnapTarget || isFocusedEndpoint) && (
+            <circle
+              cx={term.x}
+              cy={term.y}
+              r={term.radius + 4.2}
+              fill="none"
+              stroke={isSource ? '#F6CA5E' : isSnapTarget ? '#7AD09F' : '#FFFFFF'}
+              strokeOpacity={isSource || isSnapTarget ? 0.95 : 0.8}
+              strokeWidth={isSource || isSnapTarget ? 2.1 : 1.5}
+              pointerEvents="none"
+            />
+          )}
           {/* Outer colored collar */}
           <circle
             cx={term.x}
             cy={term.y}
-            r={term.radius + (isHovered || isSource ? 1.6 : 0)}
+            r={term.radius + (isHovered || isSource || isSnapTarget ? 1.4 : 0)}
             fill={ringColor}
             stroke={term.id.startsWith('PWR:GND') || term.id.startsWith('PWR:+5V') ? '#E5E5E1' : '#16191D'}
             strokeWidth={term.id.startsWith('PWR:') ? 1.3 : 1}
@@ -1186,7 +1262,7 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
   const binOx = topRow.dustbin.centerX - 1310;
 
   return (
-    <div className="relative w-full h-full bg-[#20252B] rounded-md border border-[#303840] p-1 select-none flex items-center justify-center">
+    <div className="relative w-full h-full bg-[#20252B] rounded-md border border-[#303840] p-1 select-none flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.14)] dark:shadow-none">
       <svg
         ref={svgRef}
         viewBox={`0 0 ${boardWidth} ${BOARD_HEIGHT}`}
@@ -1720,158 +1796,158 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           })}
         </g>
 
-        {/* ================= PATCH CORDS (BELOW SOCKET TARGETS) ================= */}
+        {/* ================= ORTHOGONAL BUS PATCH CORDS (CRISP EDA ROUTING + FOCUS ISOLATION) ================= */}
         <g pointerEvents={wiringFrom || isMarqueeDragging ? 'none' : 'auto'}>
-          {circuit.wires.map((wire, idx) => {
-            const fromG = getTerm(wire.from);
-            const toG = getTerm(wire.to);
-            if (!fromG || !toG) return null;
-            const { d } = computeWirePath(
-              fromG,
-              toG,
-              wire.kind,
-              idx,
-              wire.controlOffset,
-              undefined,
-              boardWidth
-            );
-            const colors = WIRE_COLOR_HEX[wire.color];
-            const isSelected = selectedWireIds.includes(wire.id) || selectedWireId === wire.id;
-            const isHovered = hoverWireId === wire.id;
-            const strokeWidth = wire.kind === 'jumper' ? 3 : 4.2;
+          {/* Render unfocused wires first, then focused/hovered/selected wires on top for zero occlusion */}
+          {[false, true].map((renderFocusedPass) =>
+            circuit.wires.map((wire) => {
+              const isFocused = focusedWireIds.has(wire.id);
+              if (isFocused !== renderFocusedPass) return null;
 
-            const startWireDragFromAnyPoint = (e: React.MouseEvent<SVGPathElement>) => {
-              if (e.button !== 0 || wiringFrom) return;
-              e.stopPropagation();
-              if (e.shiftKey) {
-                toggleSelectedWireId(wire.id);
-                return;
-              }
-              if (!selectedWireIds.includes(wire.id)) {
-                setSelectedWireId(wire.id);
-              }
-              const pt = toSvgCoords(e.clientX, e.clientY);
-              if (!pt) return;
-              setDraggingWireMid({
-                wireId: wire.id,
-                startX: pt.x,
-                startY: pt.y,
-                origDx: wire.controlOffset?.dx ?? 0,
-                origDy: wire.controlOffset?.dy ?? 0,
-              });
-            };
+              const routed = routedWires[wire.id];
+              if (!routed) return null;
+              const { d } = routed;
+              const colors = WIRE_COLOR_HEX[wire.color];
+              const isSelected = selectedWireIds.includes(wire.id) || selectedWireId === wire.id;
+              const isHovered = hoverWireId === wire.id;
+              const baseStrokeW = wire.kind === 'jumper' ? 2.2 : 2.6;
+              const activeStrokeW = isSelected || isHovered || isFocused ? baseStrokeW + 1.0 : baseStrokeW;
+              const wireOpacity = hasWireFocus && !isFocused ? 0.22 : 1;
 
-            return (
-              <g
-                key={wire.id}
-                data-wire-id={wire.id}
-                data-wire-selected={isSelected ? 'true' : 'false'}
-                onMouseEnter={() => {
-                  if (!isMarqueeDragging) setHoverWireId(wire.id);
-                }}
-                onMouseLeave={() => setHoverWireId((prev) => (prev === wire.id ? null : prev))}
-              >
-                {/* Selection outer halo when part of multi-wire or single selection */}
-                {isSelected && (
+              const startWireDragFromAnyPoint = (e: React.MouseEvent<SVGPathElement>) => {
+                if (e.button !== 0 || wiringFrom) return;
+                e.stopPropagation();
+                if (e.shiftKey) {
+                  toggleSelectedWireId(wire.id);
+                  return;
+                }
+                if (!selectedWireIds.includes(wire.id)) {
+                  setSelectedWireId(wire.id);
+                }
+                const pt = toSvgCoords(e.clientX, e.clientY);
+                if (!pt) return;
+                setDraggingWireMid({
+                  wireId: wire.id,
+                  startX: pt.x,
+                  startY: pt.y,
+                  origDx: wire.controlOffset?.dx ?? 0,
+                  origDy: wire.controlOffset?.dy ?? 0,
+                });
+              };
+
+              return (
+                <g
+                  key={wire.id}
+                  data-wire-id={wire.id}
+                  data-wire-selected={isSelected ? 'true' : 'false'}
+                  style={{ opacity: wireOpacity, transition: 'opacity 140ms ease' }}
+                  onMouseEnter={() => {
+                    if (!isMarqueeDragging) setHoverWireId(wire.id);
+                  }}
+                  onMouseLeave={() => setHoverWireId((prev) => (prev === wire.id ? null : prev))}
+                >
+                  {/* Selection / focus outer glow halo */}
+                  {(isSelected || isHovered || isFocused) && (
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={isSelected ? '#FFFFFF' : colors.highlight}
+                      strokeOpacity={isSelected ? 0.72 : 0.35}
+                      strokeWidth={activeStrokeW + 4.0}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      pointerEvents="none"
+                    />
+                  )}
+                  {/* Crisp dark EDA separation casing so crossing wires remain visually distinct */}
                   <path
                     d={d}
                     fill="none"
-                    stroke="#FFFFFF"
-                    strokeOpacity={0.75}
-                    strokeWidth={strokeWidth + 4.2}
+                    stroke="#14181D"
+                    strokeOpacity={0.85}
+                    strokeWidth={activeStrokeW + 1.8}
                     strokeLinecap="round"
+                    strokeLinejoin="round"
                     pointerEvents="none"
                   />
-                )}
-                {/* Subtle cable shadow */}
-                <path
-                  d={d}
-                  fill="none"
-                  stroke="rgba(0,0,0,0.35)"
-                  strokeWidth={strokeWidth + 2}
-                  strokeLinecap="round"
-                  transform="translate(0, 2.5)"
-                  pointerEvents="none"
-                />
-                {/* Wide transparent hit area so user can grab and drag the patch cord from ANY point along its curve */}
-                <path
-                  d={d}
-                  fill="none"
-                  stroke="transparent"
-                  strokeWidth={13}
-                  strokeLinecap="round"
-                  pointerEvents={wiringFrom ? 'none' : 'stroke'}
-                  className="cursor-grab active:cursor-grabbing"
-                  onMouseDown={startWireDragFromAnyPoint}
-                />
-                {/* Insulated wire body */}
-                <path
-                  d={d}
-                  fill="none"
-                  stroke={isSelected || isHovered ? colors.highlight : colors.stroke}
-                  strokeWidth={isSelected ? strokeWidth + 1.4 : strokeWidth}
-                  strokeLinecap="round"
-                  pointerEvents={wiringFrom ? 'none' : 'stroke'}
-                  className="cursor-grab active:cursor-grabbing"
-                  onMouseDown={startWireDragFromAnyPoint}
-                />
-              </g>
-            );
-          })}
+                  {/* Generous transparent hit target for easy hover-trace & drag */}
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={12}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    pointerEvents={wiringFrom ? 'none' : 'stroke'}
+                    className="cursor-grab active:cursor-grabbing"
+                    onMouseDown={startWireDragFromAnyPoint}
+                  />
+                  {/* Primary insulated conductor */}
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke={isSelected || isHovered || isFocused ? colors.highlight : colors.stroke}
+                    strokeWidth={activeStrokeW}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    pointerEvents={wiringFrom ? 'none' : 'stroke'}
+                    className="cursor-grab active:cursor-grabbing"
+                    onMouseDown={startWireDragFromAnyPoint}
+                  />
+                </g>
+              );
+            })
+          )}
         </g>
 
         {/* ================= TERMINAL SOCKETS (ALWAYS CLICKABLE ON TOP OF CORDS) ================= */}
         {renderTerminalSockets()}
 
-        {/* ================= PLUG BOOTS & SELECTED WIRE HANDLES ================= */}
+        {/* ================= PRECISION PIN BOOTS & SELECTED WIRE HANDLES ================= */}
         <g>
-          {circuit.wires.map((wire, idx) => {
+          {circuit.wires.map((wire) => {
             const fromG = getTerm(wire.from);
             const toG = getTerm(wire.to);
-            if (!fromG || !toG) return null;
+            const routed = routedWires[wire.id];
+            if (!fromG || !toG || !routed) return null;
             const colors = WIRE_COLOR_HEX[wire.color];
             const isSelected = selectedWireIds.includes(wire.id) || selectedWireId === wire.id;
-            const { midX, midY } = computeWirePath(
-              fromG,
-              toG,
-              wire.kind,
-              idx,
-              wire.controlOffset,
-              undefined,
-              boardWidth
-            );
+            const isFocused = focusedWireIds.has(wire.id);
+            const bootR = isFocused ? 4.4 : wire.kind === 'jumper' ? 2.8 : 3.6;
+            const bootOpacity = hasWireFocus && !isFocused ? 0.3 : 1;
+            const { midX, midY } = routed;
 
             return (
-              <g key={`boots-${wire.id}`}>
-                {/* Molded plug boots */}
+              <g key={`boots-${wire.id}`} style={{ opacity: bootOpacity, transition: 'opacity 140ms ease' }}>
+                {/* Precision pin connector collars */}
                 <circle
                   cx={fromG.x}
                   cy={fromG.y}
-                  r={wire.kind === 'jumper' ? 3.2 : 5.0}
-                  fill={colors.stroke}
-                  stroke="#181C20"
-                  strokeWidth={1}
+                  r={bootR}
+                  fill={isFocused ? colors.highlight : colors.stroke}
+                  stroke="#14181D"
+                  strokeWidth={1.1}
                   pointerEvents="none"
                 />
                 <circle
                   cx={toG.x}
                   cy={toG.y}
-                  r={wire.kind === 'jumper' ? 3.2 : 5.0}
-                  fill={colors.stroke}
-                  stroke="#181C20"
-                  strokeWidth={1}
+                  r={bootR}
+                  fill={isFocused ? colors.highlight : colors.stroke}
+                  stroke="#14181D"
+                  strokeWidth={1.1}
                   pointerEvents="none"
                 />
 
-                {/* Draggable Midpoint & Remove Action when selected */}
+                {/* Draggable Midpoint & Quick-Delete Handle when selected */}
                 {isSelected && (
                   <g>
                     <circle
                       cx={midX}
                       cy={midY}
-                      r={6.5}
+                      r={6}
                       fill="#F1F0EB"
-                      stroke="#20252B"
+                      stroke="#14181D"
                       strokeWidth={1.5}
                       className="cursor-move"
                       onMouseDown={(e) => {
@@ -1895,13 +1971,13 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                         removeWire(wire.id);
                       }}
                     >
-                      <circle cx={midX + 18} cy={midY + 8} r={8.5} fill="#B83A32" stroke="#F1F0EB" strokeWidth={1} />
+                      <circle cx={midX + 18} cy={midY - 8} r={8.5} fill="#B83A32" stroke="#F1F0EB" strokeWidth={1.1} />
                       <text
                         x={midX + 18}
-                        y={midY + 11.5}
+                        y={midY - 4.5}
                         textAnchor="middle"
                         fill="#F1F0EB"
-                        fontSize={10}
+                        fontSize={10.5}
                         fontWeight={700}
                         fontFamily="IBM Plex Mono, monospace"
                       >
@@ -1914,24 +1990,35 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
             );
           })}
 
-          {/* Active rubber-band cord preview */}
+          {/* Active Orthogonal Wiring Preview with Magnetic Pin Snap */}
           {wiringFrom && pointerSvg && (() => {
             const fromG = getTerm(wiringFrom);
             if (!fromG) return null;
-            const targetG = hoverTerminal ? getTerm(hoverTerminal) : null;
+            const targetG = hoverTerminal && hoverTerminal !== wiringFrom ? getTerm(hoverTerminal) : null;
             const endPt = targetG ?? pointerSvg;
             const { d } = computeWirePath(fromG, endPt, 'patch-cord', 0, undefined, undefined, boardWidth);
             const colors = WIRE_COLOR_HEX[selectedWireColor];
             return (
-              <path
-                d={d}
-                fill="none"
-                stroke={colors.highlight}
-                strokeWidth={3.8}
-                strokeDasharray="6 4"
-                strokeLinecap="round"
-                pointerEvents="none"
-              />
+              <g pointerEvents="none">
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="#14181D"
+                  strokeOpacity={0.85}
+                  strokeWidth={5.2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={targetG ? '#7AD09F' : colors.highlight}
+                  strokeWidth={3.0}
+                  strokeDasharray={targetG ? undefined : '7 4'}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
             );
           })()}
         </g>
@@ -2115,25 +2202,121 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           );
         })()}
 
-        {/* Hover Terminal Tooltip */}
+        {/* ================= LIVE MANUAL WIRING GUIDANCE HUD ================= */}
+        {wiringFrom && (() => {
+          const srcLabel = getShortTerminalLabel(wiringFrom);
+          const dstLabel =
+            hoverTerminal && hoverTerminal !== wiringFrom
+              ? getShortTerminalLabel(hoverTerminal)
+              : 'Click target pin';
+          const text = `WIRING: ${srcLabel} → ${dstLabel}  ·  Right-click or Esc to cancel`;
+          const boxW = Math.min(boardWidth - 80, Math.max(360, stripTildeText(text).length * 7.0 + 28));
+          const tx = (boardWidth - boxW) / 2;
+          return (
+            <g pointerEvents="none" data-testid="wiring-guidance-hud">
+              <rect
+                x={tx}
+                y={13}
+                width={boxW}
+                height={28}
+                rx={4}
+                fill="#14191F"
+                stroke={hoverTerminal && hoverTerminal !== wiringFrom ? '#7AD09F' : '#F6CA5E'}
+                strokeWidth={1.4}
+              />
+              <SvgLogicText
+                x={boardWidth / 2}
+                y={31}
+                text={text}
+                textAnchor="middle"
+                fill="#F7F6F2"
+                fontSize={11.2}
+                fontWeight={700}
+                fontFamily="IBM Plex Mono, monospace"
+              />
+            </g>
+          );
+        })()}
+
+        {/* ================= HOVER WIRE CONNECTION TRACE CALLOUT ================= */}
+        {hoverWireId && !hoverTerminal && !wiringFrom && !dragIC && !isMarqueeDragging && (() => {
+          const w = circuit.wires.find((item) => item.id === hoverWireId);
+          const routed = routedWires[hoverWireId];
+          if (!w || !routed) return null;
+          const fromLbl = getShortTerminalLabel(w.from);
+          const toLbl = getShortTerminalLabel(w.to);
+          const lvl = simulation.terminalStates[w.from] ?? simulation.terminalStates[w.to] ?? 'Z';
+          const text = `${fromLbl} ⟷ ${toLbl}  [${circuit.powerOn ? lvl : 'OFF'}]`;
+          const visibleLen = stripTildeText(text).length;
+          const boxW = Math.min(540, Math.max(195, visibleLen * 7.0 + 26));
+          const tx = Math.min(boardWidth - boxW - 14, Math.max(14, routed.midX - boxW / 2));
+          const ty = routed.midY < 70 ? routed.midY + 18 : routed.midY - 34;
+          const colors = WIRE_COLOR_HEX[w.color];
+          return (
+            <g pointerEvents="none" data-testid="wire-hover-callout">
+              <rect
+                x={tx}
+                y={ty}
+                width={boxW}
+                height={26}
+                rx={4}
+                fill="#14191F"
+                stroke={colors.highlight}
+                strokeWidth={1.3}
+              />
+              <SvgLogicText
+                x={tx + boxW / 2}
+                y={ty + 17}
+                text={text}
+                textAnchor="middle"
+                fill="#F7F6F2"
+                fontSize={11.2}
+                fontWeight={700}
+                fontFamily="IBM Plex Mono, monospace"
+              />
+            </g>
+          );
+        })()}
+
+        {/* ================= LIVE LOGIC PROBE / TERMINAL TOOLTIP ================= */}
         {hoverTerminal && !dragIC && !isMarqueeDragging && (() => {
           const g = getTerm(hoverTerminal);
           if (!g) return null;
-          const text = getTerminalTooltip(hoverTerminal);
+          const baseText = getTerminalTooltip(hoverTerminal);
+          const linkedWires = circuit.wires.filter(
+            (w) => w.from === hoverTerminal || w.to === hoverTerminal
+          );
+          const peerSummary =
+            !wiringFrom && linkedWires.length > 0
+              ? ` · Wired: ${linkedWires
+                  .slice(0, 2)
+                  .map((w) => getShortTerminalLabel(w.from === hoverTerminal ? w.to : w.from))
+                  .join(', ')}${linkedWires.length > 2 ? ` +${linkedWires.length - 2}` : ''}`
+              : '';
+          const text = `${baseText}${peerSummary}`;
           const visibleLen = stripTildeText(text).length;
-          const boxW = Math.min(580, Math.max(175, visibleLen * 7.1 + 24));
+          const boxW = Math.min(680, Math.max(185, visibleLen * 6.9 + 24));
           const tx = Math.min(boardWidth - boxW - 12, Math.max(12, g.x - boxW / 2));
-          const ty = g.y < 64 ? g.y + 18 : g.y - 34;
+          const ty = g.y < 76 ? g.y + 18 : g.y - 34;
           return (
-            <g pointerEvents="none">
-              <rect x={tx} y={ty} width={boxW} height={26} rx={3.5} fill="#1A2026" stroke="#7EB0D1" strokeWidth={1.1} />
+            <g pointerEvents="none" data-testid="terminal-probe-tooltip">
+              <rect
+                x={tx}
+                y={ty}
+                width={boxW}
+                height={26}
+                rx={4}
+                fill="#14191F"
+                stroke={wiringFrom && wiringFrom !== hoverTerminal ? '#7AD09F' : '#7EB0D1'}
+                strokeWidth={1.2}
+              />
               <SvgLogicText
                 x={tx + boxW / 2}
                 y={ty + 17}
                 text={text}
                 textAnchor="middle"
                 fill="#F1F0EB"
-                fontSize={11.5}
+                fontSize={11.2}
                 fontWeight={600}
                 fontFamily="IBM Plex Mono, monospace"
               />

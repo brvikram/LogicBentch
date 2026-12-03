@@ -10,7 +10,30 @@
     />
     <meta name="author" content="B R Vikram" />
     <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#20252B" />
+    <meta name="theme-color" content="#111113" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('logicbench-theme');
+          var mode = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+          var prefersDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
+          var root = document.documentElement;
+          if (resolved === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+          root.dataset.theme = resolved;
+          root.style.colorScheme = resolved;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', resolved === 'dark' ? '#111113' : '#F4F2EE');
+          }
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- GOOGLE_SEARCH_CONSOLE_VERIFICATION: Paste your Google Search Console HTML meta tag immediately below this comment -->
     <!-- Example: <meta name="google-site-verification" content="YOUR_VERIFICATION_TOKEN" /> -->
@@ -47,7 +70,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
 
@@ -104,7 +127,7 @@
       }
     </script>
   </head>
-  <body class="bg-[#F1F0EB] text-[#20252B] antialiased selection:bg-[#456A83]/20 selection:text-[#20252B]">
+  <body class="bg-canvas text-ink antialiased selection:bg-accent selection:text-white">
     <div id="root"></div>
     <noscript>
       <main style="max-width: 960px; margin: 2rem auto; padding: 1.5rem; font-family: sans-serif; color: #20252B;">

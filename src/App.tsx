@@ -15,10 +15,14 @@ import {
 } from './seo/router';
 import { getProjectFileName, saveProjectFileToDisk } from './storage/projectStorage';
 import { AppView, useLabStore } from './store/useLabStore';
+import { applyThemeToDocument } from './theme/theme';
 
 export default function App() {
   const activeView = useLabStore((s) => s.activeView);
   const setActiveView = useLabStore((s) => s.setActiveView);
+  const themeMode = useLabStore((s) => s.themeMode);
+  const resolvedTheme = useLabStore((s) => s.resolvedTheme);
+  const syncSystemTheme = useLabStore((s) => s.syncSystemTheme);
   const saveCurrentProject = useLabStore((s) => s.saveCurrentProject);
   const refreshRecentProjects = useLabStore((s) => s.refreshRecentProjects);
   const [saveToast, setSaveToast] = useState<string | null>(null);
@@ -32,6 +36,21 @@ export default function App() {
   const isPopStateSyncRef = useRef(false);
   const hasInitializedRouteRef = useRef(false);
   const prevActiveViewRef = useRef<AppView>(activeView);
+
+  // Apply active theme and reactively follow OS color-scheme changes when in System mode
+  useEffect(() => {
+    applyThemeToDocument(resolvedTheme);
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    if (themeMode === 'system') {
+      syncSystemTheme(mediaQuery.matches);
+    }
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      syncSystemTheme(event.matches);
+    };
+    mediaQuery.addEventListener('change', handleMediaChange);
+    return () => mediaQuery.removeEventListener('change', handleMediaChange);
+  }, [themeMode, resolvedTheme, syncSystemTheme]);
 
   // Initialize activeView from initial browser pathname and subscribe to Back/Forward popstate
   useEffect(() => {
@@ -128,7 +147,7 @@ export default function App() {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#F1F0EB] text-[#20252B]">
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-canvas text-ink transition-colors duration-200">
       <TopNav
         isNotFound={notFoundPath !== null}
         onClearNotFound={() => setNotFoundPath(null)}
@@ -154,7 +173,7 @@ export default function App() {
       {saveToast && (
         <div
           role="status"
-          className="fixed bottom-4 right-4 z-50 bg-[#20252B] text-[#F1F0EB] border border-[#456A83] px-4 py-2 rounded text-xs font-mono shadow-lg"
+          className="fixed bottom-4 right-4 z-50 bg-surface text-ink border border-accent px-4 py-2 rounded-[4px] text-xs font-mono shadow-lg"
         >
           {saveToast}
         </div>

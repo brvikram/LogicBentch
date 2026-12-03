@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useLabStore } from '../store/useLabStore';
+import { getSchematicPalette, SchematicPalette } from '../theme/theme';
 import { ICDefinition, LogicLevel } from '../types/circuit';
 import { SvgLogicText, stripTildeText } from './LogicLabel';
 
@@ -525,9 +527,9 @@ function getFunctionalBlockSpec(partNumber: string): FunctionalBlockSpec {
   }
 }
 
-function renderGateSymbol(type: GateUnitSpec['type'], x: number, y: number) {
-  const stroke = '#20252B';
-  const fill = '#E5E5E1';
+function renderGateSymbol(type: GateUnitSpec['type'], x: number, y: number, pal: SchematicPalette) {
+  const stroke = pal.gateStroke;
+  const fill = pal.gateBg;
 
   switch (type) {
     case 'NOT':
@@ -598,18 +600,23 @@ function pinStateBadgeText(pinStates: Record<number, LogicLevel> | undefined, pi
   return ` [${v}]`;
 }
 
-function pinStrokeColor(pinStates: Record<number, LogicLevel> | undefined, pin: number): string {
-  if (!pinStates) return '#456A83';
+function pinStrokeColor(
+  pinStates: Record<number, LogicLevel> | undefined,
+  pin: number,
+  pal: SchematicPalette
+): string {
+  if (!pinStates) return pal.sigInWire;
   const v = pinStates[pin];
-  if (v === 1) return '#3B5746';
-  if (v === 0) return '#20252B';
-  return '#747C82';
+  if (v === 1) return pal.sigOutWire;
+  if (v === 0) return pal.sigInWire;
+  return pal.sigFloat;
 }
 
 function renderDipPinoutDiagram(
   ic: ICDefinition,
   pinStates: Record<number, LogicLevel> | undefined,
-  targetSvgH: number
+  targetSvgH: number,
+  pal: SchematicPalette
 ) {
   const half = ic.pinCount / 2;
   const minSvgH = half * 26 + 56;
@@ -626,14 +633,14 @@ function renderDipPinoutDiagram(
         width={452}
         height={svgH - 8}
         rx={5}
-        fill="#F7F6F2"
-        stroke="#C9C9C3"
+        fill={pal.canvasBg}
+        stroke={pal.canvasStroke}
         strokeWidth={1.2}
       />
       <text
         x={14}
         y={22}
-        fill="#20252B"
+        fill={pal.inkPrimary}
         fontSize={10}
         fontWeight={700}
         fontFamily="IBM Plex Mono, monospace"
@@ -644,7 +651,7 @@ function renderDipPinoutDiagram(
         x={446}
         y={22}
         textAnchor="end"
-        fill="#587965"
+        fill={pal.accent}
         fontSize={9}
         fontWeight={600}
         fontFamily="IBM Plex Mono, monospace"
@@ -659,18 +666,18 @@ function renderDipPinoutDiagram(
         width={156}
         height={bodyH}
         rx={5}
-        fill="#252B32"
-        stroke="#181C20"
+        fill={pal.bodyBg}
+        stroke={pal.bodyStroke}
         strokeWidth={1.6}
       />
       {/* Pin 1 Notch */}
       <path
         d={`M 210 ${bodyTop} A 20 15 0 0 0 250 ${bodyTop}`}
-        fill="#F7F6F2"
-        stroke="#181C20"
+        fill={pal.notchBg}
+        stroke={pal.bodyStroke}
         strokeWidth={1.3}
       />
-      <circle cx={168} cy={bodyTop + 14} r={3.4} fill="#D6D5CE" />
+      <circle cx={168} cy={bodyTop + 14} r={3.4} fill={pal.accent} />
 
       {/* Center IC Marking */}
       <text
@@ -678,7 +685,7 @@ function renderDipPinoutDiagram(
         y={bodyTop + bodyH / 2 - 7}
         textAnchor="middle"
         dominantBaseline="middle"
-        fill="#F1F0EB"
+        fill={pal.inkPrimary}
         fontSize={13.5}
         fontWeight={700}
         fontFamily="IBM Plex Mono, monospace"
@@ -690,7 +697,7 @@ function renderDipPinoutDiagram(
         y={bodyTop + bodyH / 2 + 10}
         textAnchor="middle"
         dominantBaseline="middle"
-        fill="#9AA5B1"
+        fill={pal.inkMuted}
         fontSize={9.5}
         fontWeight={600}
         fontFamily="IBM Plex Mono, monospace"
@@ -735,15 +742,15 @@ function renderDipPinoutDiagram(
               width={28}
               height={17}
               rx={2}
-              fill="#E5E5E1"
-              stroke="#303840"
+              fill={pal.pinBg}
+              stroke={pal.pinStroke}
               strokeWidth={1.1}
             />
             <text
               x={138}
               y={py + 3.5}
               textAnchor="middle"
-              fill="#20252B"
+              fill={pal.inkPrimary}
               fontSize={9.8}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
@@ -755,7 +762,7 @@ function renderDipPinoutDiagram(
               y={py + 3.5}
               text={`${leftPin?.name ?? ''} (${leftDir})${pinStateBadgeText(pinStates, leftPinNum)}`}
               textAnchor="end"
-              fill={leftDir === 'OUT' ? '#3B5746' : leftDir === 'VCC' ? '#B83A32' : '#20252B'}
+              fill={leftDir === 'OUT' ? pal.sigOut : leftDir === 'VCC' ? pal.accent : leftDir === 'GND' ? pal.inkMuted : pal.sigIn}
               fontSize={10}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
@@ -768,15 +775,15 @@ function renderDipPinoutDiagram(
               width={28}
               height={17}
               rx={2}
-              fill="#E5E5E1"
-              stroke="#303840"
+              fill={pal.pinBg}
+              stroke={pal.pinStroke}
               strokeWidth={1.1}
             />
             <text
               x={322}
               y={py + 3.5}
               textAnchor="middle"
-              fill="#20252B"
+              fill={pal.inkPrimary}
               fontSize={9.8}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
@@ -788,7 +795,7 @@ function renderDipPinoutDiagram(
               y={py + 3.5}
               text={`${rightPin?.name ?? ''} (${rightDir})${pinStateBadgeText(pinStates, rightPinNum)}`}
               textAnchor="start"
-              fill={rightDir === 'OUT' ? '#3B5746' : rightDir === 'VCC' ? '#B83A32' : '#20252B'}
+              fill={rightDir === 'OUT' ? pal.sigOut : rightDir === 'VCC' ? pal.accent : rightDir === 'GND' ? pal.inkMuted : pal.sigIn}
               fontSize={10}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
@@ -806,6 +813,8 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
   compact = false,
 }) => {
   const [diagramMode, setDiagramMode] = useState<'internal' | 'pinout'>('internal');
+  const resolvedTheme = useLabStore((s) => s.resolvedTheme);
+  const pal = getSchematicPalette(resolvedTheme);
   const gateUnits = getGateUnits(ic.partNumber);
   const vccPin = ic.pins.find((p) => p.direction === 'power-vcc');
   const gndPin = ic.pins.find((p) => p.direction === 'power-gnd');
@@ -826,17 +835,17 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
     <div className="w-full space-y-1.5" data-testid={`internal-diagram-${ic.partNumber}`}>
       {/* Mode Switcher Bar: Internal Structure vs Physical DIP Pinout */}
       <div className="flex items-center justify-between gap-2 px-1">
-        <span className="text-[10px] font-mono text-[#555C62]">
+        <span className="text-[10px] font-mono text-ink/65">
           VCC: Pin {vccPin?.pin ?? '—'} · GND: Pin {gndPin?.pin ?? '—'}
         </span>
-        <div className="inline-flex rounded border border-[#B8B8B1] bg-[#E5E5E1] p-0.5 text-[10px] font-mono">
+        <div className="inline-flex rounded-[4px] border border-ink/15 bg-surface-subtle dark:bg-canvas p-0.5 text-[10px] font-mono">
           <button
             type="button"
             onClick={() => setDiagramMode('internal')}
-            className={`px-2 py-0.5 rounded cursor-pointer ${
+            className={`px-2 py-0.5 rounded-[2px] cursor-pointer transition-colors ${
               diagramMode === 'internal'
-                ? 'bg-[#303840] text-[#F1F0EB] font-semibold'
-                : 'text-[#303840] hover:bg-[#DAD9D3]'
+                ? 'bg-accent text-white font-bold'
+                : 'text-ink/70 hover:text-ink'
             }`}
           >
             Internal Logic
@@ -844,10 +853,10 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
           <button
             type="button"
             onClick={() => setDiagramMode('pinout')}
-            className={`px-2 py-0.5 rounded cursor-pointer ${
+            className={`px-2 py-0.5 rounded-[2px] cursor-pointer transition-colors ${
               diagramMode === 'pinout'
-                ? 'bg-[#303840] text-[#F1F0EB] font-semibold'
-                : 'text-[#303840] hover:bg-[#DAD9D3]'
+                ? 'bg-accent text-white font-bold'
+                : 'text-ink/70 hover:text-ink'
             }`}
           >
             DIP Pinout
@@ -856,7 +865,7 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
       </div>
 
       {diagramMode === 'pinout' ? (
-        renderDipPinoutDiagram(ic, pinStates, sharedSvgH)
+        renderDipPinoutDiagram(ic, pinStates, sharedSvgH, pal)
       ) : gateUnits ? (
         (() => {
           const svgH = sharedSvgH;
@@ -869,14 +878,14 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                 width={452}
                 height={svgH - 8}
                 rx={5}
-                fill="#F7F6F2"
-                stroke="#C9C9C3"
+                fill={pal.canvasBg}
+                stroke={pal.canvasStroke}
                 strokeWidth={1.2}
               />
               <text
                 x={14}
                 y={22}
-                fill="#20252B"
+                fill={pal.inkPrimary}
                 fontSize={10}
                 fontWeight={700}
                 fontFamily="IBM Plex Mono, monospace"
@@ -887,7 +896,7 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                 x={446}
                 y={22}
                 textAnchor="end"
-                fill="#587965"
+                fill={pal.accent}
                 fontSize={9}
                 fontWeight={600}
                 fontFamily="IBM Plex Mono, monospace"
@@ -913,8 +922,8 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       width={436}
                       height={boxH}
                       rx={3.5}
-                      fill="#FFFFFF"
-                      stroke="#E0DFD9"
+                      fill={pal.cardBg}
+                      stroke={pal.cardStroke}
                       strokeWidth={1}
                     />
 
@@ -941,15 +950,15 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                             y1={wy}
                             x2={gateX}
                             y2={wy}
-                            stroke={pinStrokeColor(pinStates, inp.pin)}
+                            stroke={pinStrokeColor(pinStates, inp.pin, pal)}
                             strokeWidth={1.5}
                           />
-                          <circle cx={142} cy={wy} r={2.5} fill={pinStrokeColor(pinStates, inp.pin)} />
+                          <circle cx={142} cy={wy} r={2.5} fill={pinStrokeColor(pinStates, inp.pin, pal)} />
                           <text
                             x={135}
                             y={wy + 3}
                             textAnchor="end"
-                            fill="#20252B"
+                            fill={pal.sigIn}
                             fontSize={9.2}
                             fontWeight={600}
                             fontFamily="IBM Plex Mono, monospace"
@@ -961,7 +970,7 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                     })}
 
                     {/* IEEE Gate Symbol */}
-                    {renderGateSymbol(g.type, gateX, gateY)}
+                    {renderGateSymbol(g.type, gateX, gateY, pal)}
 
                     {/* Output wire & label */}
                     <line
@@ -969,15 +978,15 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       y1={gateY + 16}
                       x2={290}
                       y2={gateY + 16}
-                      stroke={pinStrokeColor(pinStates, g.output.pin)}
+                      stroke={pinStrokeColor(pinStates, g.output.pin, pal)}
                       strokeWidth={1.7}
                     />
-                    <circle cx={290} cy={gateY + 16} r={2.8} fill="#587965" />
+                    <circle cx={290} cy={gateY + 16} r={2.8} fill={pal.sigOut} />
                     <text
                       x={298}
                       y={gateY + 14}
                       textAnchor="start"
-                      fill="#3B5746"
+                      fill={pal.sigOut}
                       fontSize={9.2}
                       fontWeight={700}
                       fontFamily="IBM Plex Mono, monospace"
@@ -989,7 +998,7 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       y={gateY + 25}
                       text={g.equation}
                       textAnchor="start"
-                      fill="#747C82"
+                      fill={pal.inkMuted}
                       fontSize={8}
                       fontWeight={600}
                       fontFamily="IBM Plex Mono, monospace"
@@ -1014,14 +1023,14 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                 width={452}
                 height={svgH - 8}
                 rx={5}
-                fill="#F7F6F2"
-                stroke="#C9C9C3"
+                fill={pal.canvasBg}
+                stroke={pal.canvasStroke}
                 strokeWidth={1.2}
               />
               <text
                 x={14}
                 y={21}
-                fill="#20252B"
+                fill={pal.inkPrimary}
                 fontSize={10}
                 fontWeight={700}
                 fontFamily="IBM Plex Mono, monospace"
@@ -1032,7 +1041,7 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                 x={14}
                 y={35.5}
                 text={spec.subtitle}
-                fill="#555C62"
+                fill={pal.inkMuted}
                 fontSize={7.8}
                 fontWeight={600}
                 fontFamily="IBM Plex Mono, monospace"
@@ -1045,8 +1054,8 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                 width={196}
                 height={bodyH - 8}
                 rx={4}
-                fill="#FFFFFF"
-                stroke="#303840"
+                fill={pal.bodyBg}
+                stroke={pal.bodyStroke}
                 strokeWidth={1.6}
               />
 
@@ -1066,8 +1075,8 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       width={180}
                       height={boxH}
                       rx={3}
-                      fill="#E5E5E1"
-                      stroke="#B8B8B1"
+                      fill={pal.stageBg}
+                      stroke={pal.stageStroke}
                       strokeWidth={1}
                     />
                     <SvgLogicText
@@ -1075,7 +1084,7 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       y={midY - 3}
                       text={st.heading}
                       textAnchor="middle"
-                      fill="#20252B"
+                      fill={pal.inkPrimary}
                       fontSize={8.2}
                       fontWeight={700}
                       fontFamily="IBM Plex Mono, monospace"
@@ -1085,7 +1094,7 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       y={midY + 8}
                       text={st.subline}
                       textAnchor="middle"
-                      fill="#456A83"
+                      fill={pal.sigIn}
                       fontSize={sublineFontSize}
                       fontWeight={600}
                       fontFamily="IBM Plex Mono, monospace"
@@ -1106,16 +1115,16 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       y1={py}
                       x2={132}
                       y2={py}
-                      stroke={pinStrokeColor(pinStates, lp.pin)}
+                      stroke={pinStrokeColor(pinStates, lp.pin, pal)}
                       strokeWidth={1.4}
                     />
-                    <circle cx={108} cy={py} r={2.3} fill="#456A83" />
+                    <circle cx={108} cy={py} r={2.3} fill={pal.sigInWire} />
                     <SvgLogicText
                       x={103}
                       y={py + 3}
                       text={`${lp.pin}:${lp.name}${stateStr}`}
                       textAnchor="end"
-                      fill="#20252B"
+                      fill={pal.sigIn}
                       fontSize={8.4}
                       fontWeight={600}
                       fontFamily="IBM Plex Mono, monospace"
@@ -1136,16 +1145,16 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                       y1={py}
                       x2={352}
                       y2={py}
-                      stroke={pinStrokeColor(pinStates, rp.pin)}
+                      stroke={pinStrokeColor(pinStates, rp.pin, pal)}
                       strokeWidth={1.5}
                     />
-                    <circle cx={352} cy={py} r={2.4} fill="#587965" />
+                    <circle cx={352} cy={py} r={2.4} fill={pal.sigOut} />
                     <SvgLogicText
                       x={357}
                       y={py + 3}
                       text={`${rp.pin}:${rp.name}${stateStr}`}
                       textAnchor="start"
-                      fill="#3B5746"
+                      fill={pal.sigOut}
                       fontSize={8.5}
                       fontWeight={700}
                       fontFamily="IBM Plex Mono, monospace"
@@ -1161,15 +1170,15 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                 width={436}
                 height={28}
                 rx={3}
-                fill="#EAE9E4"
-                stroke="#D0CFC9"
+                fill={pal.stageHeaderBg}
+                stroke={pal.stageDivider}
                 strokeWidth={0.9}
               />
               <text
                 x={230}
                 y={svgH - 26}
                 textAnchor="middle"
-                fill="#303840"
+                fill={pal.inkPrimary}
                 fontSize={8}
                 fontWeight={700}
                 fontFamily="IBM Plex Mono, monospace"
@@ -1181,7 +1190,7 @@ export const ICInternalDiagram: React.FC<ICInternalDiagramProps> = ({
                 y={svgH - 14}
                 text={spec.operationLine}
                 textAnchor="middle"
-                fill="#456A83"
+                fill={pal.sigIn}
                 fontSize={7.8}
                 fontWeight={600}
                 fontFamily="IBM Plex Mono, monospace"
