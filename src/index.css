@@ -193,23 +193,23 @@
 /* Signature infinite specular sheen exclusively for "IC" in LOGICBENCH */
 @keyframes ic-metallic-sheen {
   0% {
-    background-position: 160% 50%;
+    background-position: 100% 50%;
     filter: drop-shadow(0 0 0px transparent);
   }
-  38% {
-    background-position: 160% 50%;
+  12% {
+    background-position: 100% 50%;
     filter: drop-shadow(0 0 0px transparent);
   }
-  58% {
-    background-position: -60% 50%;
-    filter: drop-shadow(0 0 8px rgba(255, 77, 0, 0.28));
+  50% {
+    background-position: 50% 50%;
+    filter: drop-shadow(0 0 10px rgba(255, 77, 0, 0.34));
   }
-  78% {
-    background-position: -60% 50%;
+  88% {
+    background-position: 0% 50%;
     filter: drop-shadow(0 0 0px transparent);
   }
   100% {
-    background-position: -60% 50%;
+    background-position: 0% 50%;
     filter: drop-shadow(0 0 0px transparent);
   }
 }
@@ -218,21 +218,21 @@
   display: inline-block;
   color: var(--accent);
   background-image: linear-gradient(
-    110deg,
+    112deg,
     var(--accent) 0%,
-    var(--accent) 36%,
-    #ff9a52 47%,
-    #ffe3cc 50%,
-    #ff9a52 53%,
-    var(--accent) 64%,
+    var(--accent) 34%,
+    #ff984f 45%,
+    #fff2e5 50%,
+    #ff984f 55%,
+    var(--accent) 66%,
     var(--accent) 100%
   );
   background-size: 260% 100%;
-  background-position: 160% 50%;
+  background-position: 100% 50%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: ic-metallic-sheen 4.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: ic-metallic-sheen 6s ease-in-out infinite;
   will-change: background-position, filter;
 }
 
