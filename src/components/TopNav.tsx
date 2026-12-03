@@ -11,13 +11,12 @@ interface TopNavProps {
 
 const THEME_OPTIONS: Array<{
   id: ThemeMode;
-  label: string;
   title: string;
   Icon: React.FC<{ className?: string }>;
 }> = [
-  { id: 'light', label: 'Light', title: 'Light Mode', Icon: Sun },
-  { id: 'dark', label: 'Dark', title: 'Dark Mode', Icon: Moon },
-  { id: 'system', label: 'System', title: 'System Default Theme', Icon: Monitor },
+  { id: 'light', title: 'Light Mode', Icon: Sun },
+  { id: 'dark', title: 'Dark Mode', Icon: Moon },
+  { id: 'system', title: 'System Default Theme', Icon: Monitor },
 ];
 
 export const TopNav: React.FC<TopNavProps> = ({ isNotFound = false, onClearNotFound }) => {
@@ -34,6 +33,11 @@ export const TopNav: React.FC<TopNavProps> = ({ isNotFound = false, onClearNotFo
     { id: 'about', label: 'About Us', href: getPathForView('about') },
   ];
 
+  const activeThemeIndex = Math.max(
+    0,
+    THEME_OPTIONS.findIndex((opt) => opt.id === themeMode)
+  );
+
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, view: AppView) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
@@ -46,15 +50,15 @@ export const TopNav: React.FC<TopNavProps> = ({ isNotFound = false, onClearNotFo
       aria-label="Primary top navigation"
       className="bg-canvas text-ink border-b border-ink/10 px-4 sm:px-6 h-14 flex items-center justify-between gap-4 sm:gap-6 shrink-0 z-30 transition-colors duration-200"
     >
-      {/* Zone 1: Clean Typographic Brand Wordmark (No Icon Logo) */}
+      {/* Zone 1: Clean Typographic Brand Wordmark with "IC" Highlight */}
       <a
         href="/"
         aria-label="LogicBench Home"
         onClick={(e) => handleNavClick(e, 'dashboard')}
         className="group flex flex-col shrink-0 cursor-pointer focus:outline-none"
       >
-        <span className="font-display font-extrabold text-sm sm:text-base tracking-tight text-ink group-hover:text-accent transition-colors leading-none whitespace-nowrap">
-          LOGIC<span className="text-accent">BENCH</span>
+        <span className="font-display font-extrabold text-sm sm:text-base tracking-tight text-ink group-hover:text-ink/80 transition-colors leading-none whitespace-nowrap">
+          LOG<span className="text-accent">IC</span>BENCH
         </span>
         <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink/45 leading-tight mt-0.5 hidden sm:block whitespace-nowrap">
           Digital Electronics Lab
@@ -84,8 +88,8 @@ export const TopNav: React.FC<TopNavProps> = ({ isNotFound = false, onClearNotFo
         })}
       </nav>
 
-      {/* Zone 3: Hardware Spec & Precision Theme Mode Switcher (Light · Dark · System) */}
-      <div className="flex items-center gap-4 shrink-0">
+      {/* Zone 3: Hardware Spec & Compact Sliding 3-Mode Theme Switcher */}
+      <div className="flex items-center gap-3.5 shrink-0">
         <span className="hidden xl:inline-block font-mono text-[10.5px] uppercase tracking-[0.14em] text-ink/45 whitespace-nowrap">
           TTL · CMOS · +5V
         </span>
@@ -94,9 +98,16 @@ export const TopNav: React.FC<TopNavProps> = ({ isNotFound = false, onClearNotFo
           role="group"
           aria-label="Color theme mode"
           data-testid="theme-switcher"
-          className="inline-flex items-center p-0.5 rounded-[4px] bg-surface-subtle border border-ink/12 gap-0.5"
+          className="relative inline-grid grid-cols-3 items-center p-[2px] rounded-[5px] bg-surface-subtle border border-ink/12 w-[88px] h-[28px] shrink-0"
         >
-          {THEME_OPTIONS.map(({ id, label, title, Icon }) => {
+          {/* Smooth sliding active pill indicator */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-[2px] bottom-[2px] left-[2px] w-[calc((100%-4px)/3)] rounded-[3px] bg-surface ring-1 ring-ink/10 shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:shadow-none transition-transform duration-200 ease-out"
+            style={{ transform: `translateX(${activeThemeIndex * 100}%)` }}
+          />
+
+          {THEME_OPTIONS.map(({ id, title, Icon }) => {
             const active = themeMode === id;
             return (
               <button
@@ -107,14 +118,11 @@ export const TopNav: React.FC<TopNavProps> = ({ isNotFound = false, onClearNotFo
                 aria-pressed={active}
                 data-testid={`theme-mode-${id}`}
                 onClick={() => setThemeMode(id)}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.08em] transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                  active
-                    ? 'bg-surface text-accent font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:shadow-none ring-1 ring-ink/10'
-                    : 'text-ink/55 hover:text-ink'
+                className={`relative z-10 flex items-center justify-center h-full w-full rounded-[3px] transition-colors duration-150 cursor-pointer ${
+                  active ? 'text-accent' : 'text-ink/50 hover:text-ink'
                 }`}
               >
-                <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span className="hidden md:inline">{label}</span>
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               </button>
             );
           })}
