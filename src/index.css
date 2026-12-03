@@ -190,9 +190,61 @@
   animation: logic-clock-ring 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+/* Signature infinite specular sheen exclusively for "IC" in LOGICBENCH */
+@keyframes ic-metallic-sheen {
+  0% {
+    background-position: 160% 50%;
+    filter: drop-shadow(0 0 0px transparent);
+  }
+  38% {
+    background-position: 160% 50%;
+    filter: drop-shadow(0 0 0px transparent);
+  }
+  58% {
+    background-position: -60% 50%;
+    filter: drop-shadow(0 0 8px rgba(255, 77, 0, 0.28));
+  }
+  78% {
+    background-position: -60% 50%;
+    filter: drop-shadow(0 0 0px transparent);
+  }
+  100% {
+    background-position: -60% 50%;
+    filter: drop-shadow(0 0 0px transparent);
+  }
+}
+
+.ic-logo-shimmer {
+  display: inline-block;
+  color: var(--accent);
+  background-image: linear-gradient(
+    110deg,
+    var(--accent) 0%,
+    var(--accent) 36%,
+    #ff9a52 47%,
+    #ffe3cc 50%,
+    #ff9a52 53%,
+    var(--accent) 64%,
+    var(--accent) 100%
+  );
+  background-size: 260% 100%;
+  background-position: 160% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: ic-metallic-sheen 4.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: background-position, filter;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-signal-flow,
-  .animate-clock-ring {
+  .animate-clock-ring,
+  .ic-logo-shimmer {
     animation: none;
+  }
+  .ic-logo-shimmer {
+    background-image: none;
+    -webkit-text-fill-color: var(--accent);
+    color: var(--accent);
   }
 }

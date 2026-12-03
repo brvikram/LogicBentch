@@ -58,7 +58,7 @@ export const TopNav: React.FC<TopNavProps> = ({ isNotFound = false, onClearNotFo
         className="group flex flex-col shrink-0 cursor-pointer focus:outline-none"
       >
         <span className="font-display font-extrabold text-sm sm:text-base tracking-tight text-ink group-hover:text-ink/80 transition-colors leading-none whitespace-nowrap">
-          LOG<span className="text-accent">IC</span>BENCH
+          LOG<span className="ic-logo-shimmer">IC</span>BENCH
         </span>
         <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink/45 leading-tight mt-0.5 hidden sm:block whitespace-nowrap">
           Digital Electronics Lab

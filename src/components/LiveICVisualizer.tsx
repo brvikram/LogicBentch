@@ -50,18 +50,14 @@ function buildSquareWavePath(
 }
 
 export const LiveICVisualizer: React.FC = () => {
-  const [autoMode, setAutoMode] = useState(true);
   const [stepIdx, setStepIdx] = useState(0);
-  const [manualA, setManualA] = useState<0 | 1>(1);
-  const [manualB, setManualB] = useState<0 | 1>(0);
   const [history, setHistory] = useState<SamplePoint[]>(INITIAL_HISTORY);
 
-  const a: 0 | 1 = autoMode ? SEQUENCE[stepIdx][0] : manualA;
-  const b: 0 | 1 = autoMode ? SEQUENCE[stepIdx][1] : manualB;
+  const a: 0 | 1 = SEQUENCE[stepIdx][0];
+  const b: 0 | 1 = SEQUENCE[stepIdx][1];
   const y: 0 | 1 = a === 1 && b === 1 ? 0 : 1;
 
   useEffect(() => {
-    if (!autoMode) return;
     const timer = window.setInterval(() => {
       setStepIdx((prev) => {
         const next = (prev + 1) % SEQUENCE.length;
@@ -72,17 +68,7 @@ export const LiveICVisualizer: React.FC = () => {
       });
     }, 1150);
     return () => window.clearInterval(timer);
-  }, [autoMode]);
-
-  const toggleInput = (which: 'A' | 'B') => {
-    const nextA: 0 | 1 = which === 'A' ? (a === 1 ? 0 : 1) : a;
-    const nextB: 0 | 1 = which === 'B' ? (b === 1 ? 0 : 1) : b;
-    const nextY: 0 | 1 = nextA === 1 && nextB === 1 ? 0 : 1;
-    setAutoMode(false);
-    setManualA(nextA);
-    setManualB(nextB);
-    setHistory((hist) => [...hist.slice(1), { a: nextA, b: nextB, y: nextY }]);
-  };
+  }, []);
 
   const waveA = buildSquareWavePath(
     history.map((s) => s.a),
@@ -109,33 +95,26 @@ export const LiveICVisualizer: React.FC = () => {
   return (
     <div
       data-testid="live-ic-visualizer"
-      className="bg-canvas border border-ink/10 rounded-[5px] overflow-hidden flex flex-col justify-between"
+      className="bg-canvas border border-ink/10 rounded-[6px] overflow-hidden flex flex-col justify-between transition-all duration-200 ease-out hover:border-accent/30 hover:shadow-[0_6px_18px_-8px_rgba(22,22,24,0.1)] dark:hover:shadow-[0_8px_22px_-8px_rgba(0,0,0,0.5)]"
     >
-      {/* Top Instrument Strip */}
-      <div className="px-4 py-2.5 bg-surface-subtle/70 dark:bg-surface/80 border-b border-ink/10 flex items-center justify-between gap-2">
+      {/* Top Instrument Strip — Pure Automatic Cadence, Zero Truncation */}
+      <div className="px-4 py-2.5 bg-surface-subtle/70 dark:bg-surface/80 border-b border-ink/10 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-            {autoMode && (
-              <span className="animate-clock-ring absolute inline-flex h-full w-full rounded-full bg-accent" />
-            )}
+            <span className="animate-clock-ring absolute inline-flex h-full w-full rounded-full bg-accent" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
           </span>
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/75 truncate">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/80 whitespace-nowrap">
             Live IC Bus · 7400 NAND
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setAutoMode((v) => !v)}
-          className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5 rounded-[3px] border border-ink/15 bg-surface hover:border-accent/50 text-ink/70 hover:text-accent transition-colors cursor-pointer shrink-0"
-          title={autoMode ? 'Switch to manual input probing' : 'Resume automatic 1 Hz test cycle'}
-        >
-          {autoMode ? 'Auto · 1Hz' : 'Manual'}
-        </button>
+        <span className="font-mono text-[9.5px] font-medium uppercase tracking-[0.12em] text-ink/50 whitespace-nowrap shrink-0">
+          1.0 Hz
+        </span>
       </div>
 
-      {/* Interactive DIP-14 Signal Flow Schematic */}
+      {/* Automatic DIP-14 Signal Flow Schematic */}
       <div className="px-3.5 pt-3 pb-2">
         <svg
           viewBox="0 0 320 124"
@@ -143,7 +122,6 @@ export const LiveICVisualizer: React.FC = () => {
           role="img"
           aria-label={`Live 7400 NAND IC simulation: Input A is ${a}, Input B is ${b}, Output Y is ${y}`}
         >
-          {/* Subtle architectural dot grid */}
           <defs>
             <pattern id="ic-vis-grid" width="16" height="16" patternUnits="userSpaceOnUse">
               <circle cx="1" cy="1" r="0.65" fill="var(--sch-cavity-stroke)" opacity="0.55" />
@@ -314,7 +292,6 @@ export const LiveICVisualizer: React.FC = () => {
 
           {/* Center DIP-14 IC Package */}
           <g>
-            {/* Top & bottom metallic DIP leads */}
             {[118, 132, 146, 160, 174, 188, 202].map((px) => (
               <React.Fragment key={px}>
                 <rect
@@ -340,7 +317,6 @@ export const LiveICVisualizer: React.FC = () => {
               </React.Fragment>
             ))}
 
-            {/* IC Molded Body */}
             <rect
               x="104"
               y="24"
@@ -352,7 +328,6 @@ export const LiveICVisualizer: React.FC = () => {
               strokeWidth="1.5"
             />
 
-            {/* Pin-1 orientation notch */}
             <path
               d="M 104 54 A 8 8 0 0 1 104 70"
               fill="var(--sch-notch-bg)"
@@ -361,7 +336,6 @@ export const LiveICVisualizer: React.FC = () => {
             />
             <circle cx="114" cy="34" r="2.2" fill="var(--sch-accent)" />
 
-            {/* Internal IEEE NAND gate symbol */}
             <path
               d="M 138 48 L 154 48 A 14 14 0 0 1 154 76 L 138 76 Z"
               fill="var(--sch-gate-bg)"
@@ -376,7 +350,7 @@ export const LiveICVisualizer: React.FC = () => {
               stroke="var(--sch-gate-stroke)"
               strokeWidth="1.4"
             />
-            {/* Internal leads to pins */}
+
             <path
               d="M 104 42 L 126 42 L 126 55 L 138 55"
               fill="none"
@@ -396,7 +370,6 @@ export const LiveICVisualizer: React.FC = () => {
               strokeWidth="1.4"
             />
 
-            {/* Chip Silkscreen Marking */}
             <text
               x="160"
               y="36"
@@ -424,13 +397,7 @@ export const LiveICVisualizer: React.FC = () => {
           {/* Right Output LED Indicator Node */}
           <g>
             {y === 1 && (
-              <circle
-                cx="292"
-                cy="62"
-                r="16"
-                fill="var(--sch-wire-out)"
-                opacity="0.16"
-              />
+              <circle cx="292" cy="62" r="16" fill="var(--sch-wire-out)" opacity="0.16" />
             )}
             <circle
               cx="292"
@@ -468,12 +435,7 @@ export const LiveICVisualizer: React.FC = () => {
 
       {/* Live Scrolling 3-Channel Timing Scope */}
       <div className="px-3.5 pb-2.5 border-t border-ink/8 pt-2">
-        <svg
-          viewBox="0 0 304 82"
-          className="w-full h-auto block select-none"
-          aria-hidden="true"
-        >
-          {/* Vertical time-division hairlines */}
+        <svg viewBox="0 0 304 82" className="w-full h-auto block select-none" aria-hidden="true">
           {[34, 67, 100, 133, 166, 199, 232, 265, 298].map((x) => (
             <line
               key={x}
@@ -488,7 +450,6 @@ export const LiveICVisualizer: React.FC = () => {
             />
           ))}
 
-          {/* Channel labels */}
           <text x="6" y="21" fill="var(--sch-sig-in)" fontSize="8.5" fontFamily="var(--font-mono)" fontWeight="700">
             1A
           </text>
@@ -499,46 +460,29 @@ export const LiveICVisualizer: React.FC = () => {
             1Y
           </text>
 
-          {/* Square-wave paths */}
           <path d={waveA} fill="none" stroke="var(--sch-wire-in)" strokeWidth="1.6" strokeLinejoin="round" />
           <path d={waveB} fill="none" stroke="var(--sch-accent)" strokeWidth="1.6" strokeLinejoin="round" />
           <path d={waveY} fill="none" stroke="var(--sch-wire-out)" strokeWidth="1.8" strokeLinejoin="round" />
 
-          {/* Live right-edge sample cursor dots */}
           <circle cx="298" cy={a === 1 ? 12 : 24} r="2.4" fill="var(--sch-wire-in)" />
           <circle cx="298" cy={b === 1 ? 36 : 48} r="2.4" fill="var(--sch-accent)" />
           <circle cx="298" cy={y === 1 ? 60 : 72} r="2.6" fill="var(--sch-wire-out)" />
         </svg>
       </div>
 
-      {/* Bottom Interactive Probe Controls */}
-      <div className="px-3.5 py-2.5 bg-surface-subtle/50 dark:bg-surface/60 border-t border-ink/10 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => toggleInput('A')}
-            className={`px-2 py-1 rounded-[3px] font-mono text-[10px] font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
-              a === 1
-                ? 'bg-accent text-white border-accent'
-                : 'bg-surface text-ink/70 border-ink/15 hover:border-accent/50'
-            }`}
-          >
-            A: {a}
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleInput('B')}
-            className={`px-2 py-1 rounded-[3px] font-mono text-[10px] font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
-              b === 1
-                ? 'bg-accent text-white border-accent'
-                : 'bg-surface text-ink/70 border-ink/15 hover:border-accent/50'
-            }`}
-          >
-            B: {b}
-          </button>
+      {/* Bottom Read-Only Live Telemetry Strip (No Manual Buttons) */}
+      <div className="px-4 py-2.5 bg-surface-subtle/50 dark:bg-surface/60 border-t border-ink/10 flex items-center justify-between gap-2 font-mono text-[10.5px]">
+        <div className="flex items-center gap-3 text-ink/65">
+          <span>
+            A=<strong className={a === 1 ? 'text-accent' : 'text-ink'}>{a}</strong>
+          </span>
+          <span className="text-ink/25">·</span>
+          <span>
+            B=<strong className={b === 1 ? 'text-accent' : 'text-ink'}>{b}</strong>
+          </span>
         </div>
 
-        <div className="font-mono text-[10.5px] text-ink/70 flex items-center gap-1.5">
+        <div className="text-ink/70 flex items-center gap-1.5">
           <LogicText text="Y = ~(A·B)" className="text-ink/55" />
           <span className="text-ink/30">→</span>
           <span className={`font-bold ${y === 1 ? 'text-sig-out' : 'text-ink/60'}`}>

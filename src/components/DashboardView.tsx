@@ -49,7 +49,7 @@ export const DashboardView: React.FC = () => {
       aria-label="LogicBench Dashboard"
       className="flex-1 min-h-0 overflow-y-auto bg-canvas text-ink p-6 sm:p-8 lg:p-10 grid grid-rows-[auto_1fr_auto] gap-7 transition-colors duration-200"
     >
-      {/* Top Editorial Header with Signature Orange "IC" Wordmark */}
+      {/* Top Editorial Header with Looping Specular Sheen on "IC" */}
       <header className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-ink pb-5">
         <div>
           <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent mb-1.5">
@@ -59,13 +59,13 @@ export const DashboardView: React.FC = () => {
             id="dashboard-hero-heading"
             className="font-display font-extrabold text-4xl sm:text-6xl lg:text-[4.5rem] leading-[0.88] tracking-[-0.05em] uppercase text-ink"
           >
-            LOG<span className="text-accent">IC</span>BENCH
+            LOG<span className="ic-logo-shimmer">IC</span>BENCH
           </h1>
         </div>
 
         <div className="text-left sm:text-right">
           <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink/60 mb-1">
-            Creator
+            Created By
           </div>
           <div className="font-display font-extrabold text-lg sm:text-xl tracking-tight text-ink">
             B R VIKRAM
@@ -73,15 +73,15 @@ export const DashboardView: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Two-Column Dashboard Grid (1fr + 380px sidebar) */}
+      {/* Main Two-Column Dashboard Grid (1fr + 360px sidebar) */}
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-7 items-start">
         {/* Main Left Column */}
         <div className="flex flex-col gap-6">
-          {/* Hero Card with Live Interactive IC Bus Visualizer */}
+          {/* Hero Card with Live Automatic IC Bus Visualizer */}
           <section
             data-testid="dashboard-og-hero"
             aria-labelledby="dashboard-hero-heading"
-            className="relative overflow-hidden bg-surface border border-ink/10 rounded-[6px] p-6 sm:p-8 lg:p-9 shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none"
+            className="relative overflow-hidden bg-surface border border-ink/10 rounded-[6px] p-6 sm:p-8 lg:p-9 shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none transition-all duration-200 ease-out hover:border-ink/20"
           >
             {/* Subtle radial accent glow */}
             <div
@@ -93,7 +93,7 @@ export const DashboardView: React.FC = () => {
             />
 
             <div className="relative z-10">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7">
                   <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-accent mb-3.5">
                     01. System Overview
@@ -109,63 +109,99 @@ export const DashboardView: React.FC = () => {
                     <a
                       href={getPathForView('workspace')}
                       onClick={(e) => handleNavClick(e, 'workspace')}
-                      className="inline-flex items-center justify-center px-5 py-3 rounded-[4px] bg-accent hover:bg-accent-hover text-white font-mono font-bold text-xs uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center justify-center px-5 py-3 rounded-[4px] bg-accent hover:bg-accent-hover text-white font-mono font-bold text-xs uppercase tracking-wider transition-all duration-200 ease-out hover:-translate-y-[1px] active:translate-y-0 hover:shadow-[0_6px_16px_-4px_rgba(255,77,0,0.45)] whitespace-nowrap cursor-pointer"
                     >
                       Open Virtual Laboratory
                     </a>
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center justify-center px-5 py-3 rounded-[4px] bg-transparent hover:bg-ink/8 border border-ink/35 hover:border-ink text-ink font-mono font-bold text-xs uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center justify-center px-5 py-3 rounded-[4px] bg-transparent hover:bg-ink/8 border border-ink/35 hover:border-ink text-ink font-mono font-bold text-xs uppercase tracking-wider transition-all duration-200 ease-out hover:-translate-y-[1px] active:translate-y-0 whitespace-nowrap cursor-pointer"
                     >
                       Open Project File
                     </button>
                   </div>
                 </div>
 
-                {/* Right: Live Animated 7400 IC Signal Flow & Logic Scope */}
+                {/* Right: Purely Automatic Live 7400 IC Bus & Timing Scope */}
                 <div className="lg:col-span-5">
                   <LiveICVisualizer />
                 </div>
               </div>
 
-              {/* Clean 4-Column Hairline Stats Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-ink/10 border border-ink/10 rounded-[5px] overflow-hidden mt-8 tabular-nums">
-                <div className="bg-canvas px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="font-display font-extrabold text-2xl sm:text-[1.75rem] leading-none text-ink">
-                    {icCount} ICs
+              {/* Spacious 2×2 Hardware Spec Tiles — Zero Wrapping, Tactile Hover Shift */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-8 tabular-nums">
+                <a
+                  href={getPathForView('library')}
+                  onClick={(e) => handleNavClick(e, 'library')}
+                  className="group bg-canvas border border-ink/10 rounded-[5px] px-6 py-5 flex items-center justify-between gap-4 transition-all duration-200 ease-out hover:-translate-y-[2px] hover:border-accent/40 hover:shadow-[0_6px_18px_-8px_rgba(22,22,24,0.12)] dark:hover:shadow-[0_8px_20px_-8px_rgba(0,0,0,0.5)] cursor-pointer"
+                >
+                  <div>
+                    <div className="font-display font-extrabold text-2xl sm:text-[1.85rem] leading-none text-ink whitespace-nowrap">
+                      {icCount} ICs
+                    </div>
+                    <div className="font-mono text-[10.5px] uppercase tracking-wider text-ink/60 mt-2">
+                      74xx · 4077 · 6116 Library
+                    </div>
                   </div>
-                  <div className="font-mono text-[10px] uppercase tracking-wider text-ink/60 mt-2">
-                    74xx · 4077 · 6116
-                  </div>
-                </div>
+                  <span className="font-mono text-xs text-ink/30 group-hover:text-accent group-hover:translate-x-0.5 transition-all duration-200">
+                    →
+                  </span>
+                </a>
 
-                <div className="bg-canvas px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="font-display font-extrabold text-2xl sm:text-[1.75rem] leading-none text-ink">
-                    16 / 16
+                <a
+                  href={getPathForView('workspace')}
+                  onClick={(e) => handleNavClick(e, 'workspace')}
+                  className="group bg-canvas border border-ink/10 rounded-[5px] px-6 py-5 flex items-center justify-between gap-4 transition-all duration-200 ease-out hover:-translate-y-[2px] hover:border-accent/40 hover:shadow-[0_6px_18px_-8px_rgba(22,22,24,0.12)] dark:hover:shadow-[0_8px_20px_-8px_rgba(0,0,0,0.5)] cursor-pointer"
+                >
+                  <div>
+                    <div className="font-display font-extrabold text-2xl sm:text-[1.85rem] leading-none text-ink whitespace-nowrap">
+                      16 / 16
+                    </div>
+                    <div className="font-mono text-[10.5px] uppercase tracking-wider text-ink/60 mt-2">
+                      Input Switches · Output LEDs
+                    </div>
                   </div>
-                  <div className="font-mono text-[10px] uppercase tracking-wider text-ink/60 mt-2">
-                    Switches · LEDs
-                  </div>
-                </div>
+                  <span className="font-mono text-xs text-ink/30 group-hover:text-accent group-hover:translate-x-0.5 transition-all duration-200">
+                    →
+                  </span>
+                </a>
 
-                <div className="bg-canvas px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="font-display font-extrabold text-2xl sm:text-[1.75rem] leading-none text-ink">
-                    1 × CA
+                <a
+                  href={getPathForView('workspace')}
+                  onClick={(e) => handleNavClick(e, 'workspace')}
+                  className="group bg-canvas border border-ink/10 rounded-[5px] px-6 py-5 flex items-center justify-between gap-4 transition-all duration-200 ease-out hover:-translate-y-[2px] hover:border-accent/40 hover:shadow-[0_6px_18px_-8px_rgba(22,22,24,0.12)] dark:hover:shadow-[0_8px_20px_-8px_rgba(0,0,0,0.5)] cursor-pointer"
+                >
+                  <div>
+                    <div className="font-display font-extrabold text-2xl sm:text-[1.85rem] leading-none text-ink whitespace-nowrap">
+                      1 × CA
+                    </div>
+                    <div className="font-mono text-[10.5px] uppercase tracking-wider text-ink/60 mt-2">
+                      7-Segment Display · LTS542
+                    </div>
                   </div>
-                  <div className="font-mono text-[10px] uppercase tracking-wider text-ink/60 mt-2">
-                    LTS542 Display
-                  </div>
-                </div>
+                  <span className="font-mono text-xs text-ink/30 group-hover:text-accent group-hover:translate-x-0.5 transition-all duration-200">
+                    →
+                  </span>
+                </a>
 
-                <div className="bg-canvas px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="font-display font-extrabold text-2xl sm:text-[1.75rem] leading-none text-ink">
-                    5 Soc
+                <a
+                  href={getPathForView('workspace')}
+                  onClick={(e) => handleNavClick(e, 'workspace')}
+                  className="group bg-canvas border border-ink/10 rounded-[5px] px-6 py-5 flex items-center justify-between gap-4 transition-all duration-200 ease-out hover:-translate-y-[2px] hover:border-accent/40 hover:shadow-[0_6px_18px_-8px_rgba(22,22,24,0.12)] dark:hover:shadow-[0_8px_20px_-8px_rgba(0,0,0,0.5)] cursor-pointer"
+                >
+                  <div>
+                    <div className="font-display font-extrabold text-2xl sm:text-[1.85rem] leading-none text-ink whitespace-nowrap">
+                      5 Soc
+                    </div>
+                    <div className="font-mono text-[10.5px] uppercase tracking-wider text-ink/60 mt-2">
+                      16-Pin &amp; 24-Pin ZIF Sockets
+                    </div>
                   </div>
-                  <div className="font-mono text-[10px] uppercase tracking-wider text-ink/60 mt-2">
-                    16 &amp; 24-Pin ZIF
-                  </div>
-                </div>
+                  <span className="font-mono text-xs text-ink/30 group-hover:text-accent group-hover:translate-x-0.5 transition-all duration-200">
+                    →
+                  </span>
+                </a>
               </div>
             </div>
           </section>
@@ -174,7 +210,7 @@ export const DashboardView: React.FC = () => {
           <section
             data-testid="creator-welcome-panel"
             aria-labelledby="creator-welcome-heading"
-            className="border border-ink/10 bg-surface dark:bg-canvas p-6 sm:p-7 space-y-3 rounded-[6px] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none"
+            className="border border-ink/10 bg-surface dark:bg-canvas p-6 sm:p-7 space-y-3 rounded-[6px] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none transition-all duration-200 ease-out hover:-translate-y-[2px] hover:border-accent/30 hover:shadow-[0_8px_22px_-10px_rgba(22,22,24,0.1)] dark:hover:shadow-[0_8px_24px_-10px_rgba(0,0,0,0.45)]"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
@@ -186,9 +222,12 @@ export const DashboardView: React.FC = () => {
               <a
                 href={getPathForView('about')}
                 onClick={(e) => handleNavClick(e, 'about')}
-                className="font-mono text-[11px] uppercase tracking-wider text-ink/70 hover:text-accent transition-colors cursor-pointer"
+                className="group inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-ink/70 hover:text-accent transition-colors cursor-pointer"
               >
-                About Us &amp; Platform Guide →
+                <span>About Us &amp; Platform Guide</span>
+                <span className="inline-block transition-transform duration-200 group-hover:translate-x-0.5">
+                  →
+                </span>
               </a>
             </div>
             <p className="text-sm leading-relaxed text-ink/70">
@@ -206,7 +245,7 @@ export const DashboardView: React.FC = () => {
           {/* New Circuit Project Panel */}
           <section
             aria-labelledby="new-circuit-heading"
-            className="border border-ink/10 bg-surface dark:bg-canvas p-6 rounded-[6px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none"
+            className="border border-ink/10 bg-surface dark:bg-canvas p-6 rounded-[6px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none transition-all duration-200 ease-out hover:-translate-y-[2px] hover:border-ink/25 hover:shadow-[0_8px_22px_-10px_rgba(22,22,24,0.1)] dark:hover:shadow-[0_8px_24px_-10px_rgba(0,0,0,0.45)]"
           >
             <h2
               id="new-circuit-heading"
@@ -225,11 +264,11 @@ export const DashboardView: React.FC = () => {
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="Project Name (e.g. 4-Bit Adder)"
-                className="w-full bg-surface-canvas dark:bg-surface border border-ink/15 rounded-[4px] text-ink placeholder-ink/40 px-3.5 py-3 text-xs font-mono mb-3.5 focus:outline-none focus:border-accent"
+                className="w-full bg-surface-canvas dark:bg-surface border border-ink/15 rounded-[4px] text-ink placeholder-ink/40 px-3.5 py-3 text-xs font-mono mb-3.5 focus:outline-none focus:border-accent transition-colors"
               />
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center px-5 py-3 rounded-[4px] bg-contrast-bg hover:opacity-90 text-contrast-ink font-mono font-bold text-xs uppercase tracking-wider transition-opacity cursor-pointer"
+                className="w-full inline-flex items-center justify-center px-5 py-3 rounded-[4px] bg-contrast-bg hover:opacity-90 text-contrast-ink font-mono font-bold text-xs uppercase tracking-wider transition-all duration-200 ease-out hover:-translate-y-[1px] active:translate-y-0 cursor-pointer"
               >
                 Create Blank Bench
               </button>
@@ -250,7 +289,7 @@ export const DashboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full inline-flex items-center justify-center px-5 py-3 rounded-[4px] bg-transparent hover:bg-ink/8 border border-ink/35 hover:border-ink text-ink font-mono font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center px-5 py-3 rounded-[4px] bg-transparent hover:bg-ink/8 border border-ink/35 hover:border-ink text-ink font-mono font-bold text-xs uppercase tracking-wider transition-all duration-200 ease-out hover:-translate-y-[1px] active:translate-y-0 cursor-pointer"
               >
                 Import Project JSON
               </button>
@@ -264,7 +303,7 @@ export const DashboardView: React.FC = () => {
           <section
             data-testid="active-session-tip"
             aria-labelledby="active-session-tip-heading"
-            className="bg-accent text-white dark:text-[#111113] p-6 rounded-[6px]"
+            className="bg-accent text-white dark:text-[#111113] p-6 rounded-[6px] transition-all duration-200 ease-out hover:-translate-y-[2px] hover:shadow-[0_10px_24px_-8px_rgba(255,77,0,0.4)]"
           >
             <h2
               id="active-session-tip-heading"
@@ -278,17 +317,17 @@ export const DashboardView: React.FC = () => {
             </p>
           </section>
 
-          {/* Quick Feature Navigation Links */}
+          {/* Quick Feature Navigation Links with Smooth Hover Shift */}
           <nav aria-label="Laboratory sections" className="grid gap-1">
             <a
               href={getPathForView('experiments')}
               onClick={(e) => handleNavClick(e, 'experiments')}
-              className="flex items-center justify-between py-3.5 px-3 border-b border-ink/10 hover:border-accent text-ink transition-colors group cursor-pointer"
+              className="flex items-center justify-between py-3.5 px-3.5 rounded-[4px] border-b border-ink/10 hover:border-accent hover:bg-surface hover:pl-5 text-ink transition-all duration-200 ease-out group cursor-pointer"
             >
               <span className="text-xs font-semibold tracking-wide uppercase">
                 Guided Experiments
               </span>
-              <span className="font-mono text-[10px] text-accent group-hover:translate-x-0.5 transition-transform">
+              <span className="font-mono text-[10px] text-accent group-hover:translate-x-1 transition-transform duration-200">
                 VIEW →
               </span>
             </a>
@@ -296,12 +335,12 @@ export const DashboardView: React.FC = () => {
             <a
               href={getPathForView('library')}
               onClick={(e) => handleNavClick(e, 'library')}
-              className="flex items-center justify-between py-3.5 px-3 border-b border-ink/10 hover:border-accent text-ink transition-colors group cursor-pointer"
+              className="flex items-center justify-between py-3.5 px-3.5 rounded-[4px] border-b border-ink/10 hover:border-accent hover:bg-surface hover:pl-5 text-ink transition-all duration-200 ease-out group cursor-pointer"
             >
               <span className="text-xs font-semibold tracking-wide uppercase">
                 IC Pinouts &amp; Logic
               </span>
-              <span className="font-mono text-[10px] text-accent group-hover:translate-x-0.5 transition-transform">
+              <span className="font-mono text-[10px] text-accent group-hover:translate-x-1 transition-transform duration-200">
                 VIEW →
               </span>
             </a>
@@ -309,12 +348,12 @@ export const DashboardView: React.FC = () => {
             <a
               href={getPathForView('workspace')}
               onClick={(e) => handleNavClick(e, 'workspace')}
-              className="flex items-center justify-between py-3.5 px-3 border-b border-ink/10 hover:border-accent text-ink transition-colors group cursor-pointer"
+              className="flex items-center justify-between py-3.5 px-3.5 rounded-[4px] border-b border-ink/10 hover:border-accent hover:bg-surface hover:pl-5 text-ink transition-all duration-200 ease-out group cursor-pointer"
             >
               <span className="text-xs font-semibold tracking-wide uppercase">
                 Digital Trainer Bench
               </span>
-              <span className="font-mono text-[10px] text-accent group-hover:translate-x-0.5 transition-transform">
+              <span className="font-mono text-[10px] text-accent group-hover:translate-x-1 transition-transform duration-200">
                 VIEW →
               </span>
             </a>
@@ -326,7 +365,7 @@ export const DashboardView: React.FC = () => {
       <footer className="border-t border-ink/10 pt-5 flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] uppercase tracking-wider text-ink/60">
         <div>&copy; {new Date().getFullYear()} LOGICBENCH VIRTUAL LABORATORY</div>
         <div className="flex items-center gap-6">
-          <span>CREATOR: B R VIKRAM</span>
+          <span>CREATED BY: B R VIKRAM</span>
         </div>
       </footer>
     </main>
