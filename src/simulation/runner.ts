@@ -27,13 +27,33 @@ export class SimulationRunner {
           }
         };
         this.worker.onerror = () => {
-          // Degrade gracefully to synchronous engine if worker fails to load
-          this.worker?.terminate();
-          this.worker = null;
+          this.handleWorkerFailure();
+        };
+        this.worker.onmessageerror = () => {
+          this.handleWorkerFailure();
         };
       } catch {
         this.worker = null;
       }
+    }
+  }
+
+  /**
+   * Terminates a failed worker and settles all in-flight step/reset requests
+   * using the synchronous fallback engine so callers never hang.
+   */
+  public handleWorkerFailure(): void {
+    this.worker?.terminate();
+    this.worker = null;
+    this.drainPendingWithFallback();
+  }
+
+  private drainPendingWithFallback(): void {
+    if (this.pending.size === 0) return;
+    const entries = Array.from(this.pending.entries());
+    this.pending.clear();
+    for (const [, cb] of entries) {
+      cb(null);
     }
   }
 
@@ -47,8 +67,12 @@ export class SimulationRunner {
         if (snap) resolve(snap);
         else resolve(this.fallbackEngine.step(circuit));
       });
-      const msg: SimWorkerRequest = { type: 'step', reqId, circuit };
-      this.worker!.postMessage(msg);
+      try {
+        const msg: SimWorkerRequest = { type: 'step', reqId, circuit };
+        this.worker!.postMessage(msg);
+      } catch {
+        this.handleWorkerFailure();
+      }
     });
   }
 
@@ -58,13 +82,18 @@ export class SimulationRunner {
     const reqId = ++this.reqCounter;
     return new Promise<void>((resolve) => {
       this.pending.set(reqId, () => resolve());
-      const msg: SimWorkerRequest = { type: 'reset', reqId };
-      this.worker!.postMessage(msg);
+      try {
+        const msg: SimWorkerRequest = { type: 'reset', reqId };
+        this.worker!.postMessage(msg);
+      } catch {
+        this.handleWorkerFailure();
+      }
     });
   }
 
   public dispose(): void {
     this.worker?.terminate();
     this.worker = null;
+    this.drainPendingWithFallback();
   }
 }

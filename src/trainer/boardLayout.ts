@@ -21,68 +21,225 @@ export interface WireObstacle {
   midY: number;
 }
 
-export const WIRE_COLOR_HEX: Record<WireColor, { stroke: string; highlight: string; label: string }> = {
-  red: { stroke: '#D44A42', highlight: '#FF736A', label: '+5V (Red)' },
-  black: { stroke: '#5C6672', highlight: '#94A2B2', label: 'GND (Black)' },
-  yellow: { stroke: '#D9A738', highlight: '#F6CA5E', label: 'Data (Yellow)' },
-  blue: { stroke: '#4A89B8', highlight: '#76B8E8', label: 'Clock (Blue)' },
-  green: { stroke: '#4F9A71', highlight: '#7AD09F', label: 'Signal (Green)' },
+export const WIRE_COLOR_HEX: Record<
+  WireColor,
+  {
+    stroke: string;
+    dark: string;
+    highlight: string;
+    sheen: string;
+    bootDark: string;
+    label: string;
+  }
+> = {
+  red: {
+    stroke: '#C83B32',
+    dark: '#6D1813',
+    highlight: '#EA5E55',
+    sheen: 'rgba(255, 214, 208, 0.42)',
+    bootDark: '#7C1E18',
+    label: '+5V (Red)',
+  },
+  black: {
+    stroke: '#363D45',
+    dark: '#14171B',
+    highlight: '#687482',
+    sheen: 'rgba(218, 228, 238, 0.30)',
+    bootDark: '#1C2026',
+    label: 'GND (Black)',
+  },
+  yellow: {
+    stroke: '#D29B28',
+    dark: '#6E4C0B',
+    highlight: '#F0BC4D',
+    sheen: 'rgba(255, 245, 206, 0.46)',
+    bootDark: '#7D570F',
+    label: 'Data (Yellow)',
+  },
+  blue: {
+    stroke: '#3674A8',
+    dark: '#173A58',
+    highlight: '#5CA0D8',
+    sheen: 'rgba(212, 236, 255, 0.40)',
+    bootDark: '#1C4466',
+    label: 'Clock (Blue)',
+  },
+  green: {
+    stroke: '#35885B',
+    dark: '#15442B',
+    highlight: '#59B582',
+    sheen: 'rgba(214, 250, 228, 0.40)',
+    bootDark: '#194E32',
+    label: 'Signal (Green)',
+  },
 };
 
 export const ALL_ZIF_SOCKETS: ZIFSocketId[] = ['ZIF1', 'ZIF2', 'ZIF3', 'ZIF4', 'ZIF5'];
 
+export function getBoardExpandT(boardWidth: number = BOARD_WIDTH): number {
+  const safeW = Math.max(1380, boardWidth);
+  return Math.max(0, Math.min(1, (safeW - 1400) / 340));
+}
+
 export interface TopRowLayout {
-  power: { x: number; y: number; width: number; height: number; offsetX: number };
-  clock: { x: number; y: number; width: number; height: number; offsetX: number };
-  display: { x: number; y: number; width: number; height: number; offsetX: number };
-  leds: { x: number; y: number; width: number; height: number; colStartX: number; colStepX: number };
-  dustbin: { x: number; y: number; width: number; height: number; centerX: number; centerY: number };
+  expandT: number;
+  power: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    offsetX: number;
+    rockerW: number;
+    rockerH: number;
+  };
+  clock: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    offsetX: number;
+    bayW: number;
+    clkX: number;
+    clkNX: number;
+    pulseX: number;
+    btnW: number;
+    trigW: number;
+    scopeX: number;
+  };
+  display: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    offsetX: number;
+    dividerX: number;
+    digitScale: number;
+    col1X: number;
+    col2X: number;
+    pinStartY: number;
+    pinStepY: number;
+  };
+  leds: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    colStartX: number;
+    colStepX: number;
+    nibbleGap: number;
+    bezelR: number;
+    domeR: number;
+    row0LedY: number;
+    row1LedY: number;
+    row0JackY: number;
+    row1JackY: number;
+  };
+  dustbin: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    centerX: number;
+    centerY: number;
+    canScale: number;
+  };
+}
+
+export function getLedColX(col: number, leds: TopRowLayout['leds']): number {
+  return leds.colStartX + col * leds.colStepX + (col >= 4 ? leds.nibbleGap : 0);
 }
 
 export function getTopRowLayout(boardWidth: number = BOARD_WIDTH): TopRowLayout {
   const safeW = Math.max(1380, boardWidth);
   const extraW = Math.max(0, safeW - 1400);
-  const gap = 12;
+  const t = getBoardExpandT(safeW);
+  const gap = Math.round(12 + t * 4);
   const y = 46;
-  const height = 174;
+  const height = 176;
 
-  const powerW = Math.round(194 + extraW * 0.11);
-  const clockW = Math.round(290 + extraW * 0.18);
-  const displayW = Math.round(216 + extraW * 0.14);
-  const ledsW = Math.round(472 + extraW * 0.45);
+  const powerW = Math.round(198 + extraW * 0.145);
+  const clockW = Math.round(298 + extraW * 0.26);
+  const displayW = Math.round(224 + extraW * 0.145);
+  const ledsW = Math.round(456 + extraW * 0.36);
 
   const powerX = 32;
   const clockX = powerX + powerW + gap;
   const displayX = clockX + clockW + gap;
   const ledsX = displayX + displayW + gap;
   const dustbinX = ledsX + ledsW + gap;
-  const dustbinW = Math.max(116, safeW - 32 - dustbinX);
+  const dustbinW = Math.max(112, safeW - 32 - dustbinX);
 
-  const ledPadX = 38;
+  // Power Supply enlarged rocker dimensions
+  const rockerW = Math.round(54 + t * 11);
+  const rockerH = Math.round(44 + t * 4);
+
+  // Clock & Pulse Generator enlarged tactile controls + balanced oscilloscope bay
+  const bayW = Math.round(68 + t * 12);
+  const clockRight = clockX + clockW;
+  const clkX = Math.round(clockRight - bayW * 0.76);
+  const clkNX = Math.round(clockRight - bayW * 0.28);
+  const pulseX = Math.round(clockRight - bayW * 0.52);
+  const btnW = Math.round(46 + t * 9);
+  const trigW = Math.round(88 + t * 18);
+  const scopeX = clockX + 8 + Math.max(btnW * 3 + 12, trigW + 62 + Math.round(t * 6));
+
+  // Output LEDs: proportionally enlarged bezels, domes & balanced nibble spacing
+  const ledPadX = Math.round(32 + t * 7);
+  const nibbleGap = Math.round(14 + t * 10);
   const colStartX = ledsX + ledPadX;
-  const colStepX = (ledsW - ledPadX * 2) / 7;
+  const colStepX = (ledsW - ledPadX * 2 - nibbleGap) / 7;
+  const bezelR = Number((10.8 + t * 1.8).toFixed(2));
+  const domeR = Number((7.6 + t * 1.35).toFixed(2));
+  const row0LedY = Number((82 - t * 1.2).toFixed(1));
+  const row1LedY = Number((158 - t * 1.2).toFixed(1));
+  const row0JackY = Number((123 + t * 1.2).toFixed(1));
+  const row1JackY = Number((199 + t * 1.2).toFixed(1));
+
+  // Split 7-Segment Display Bay: enlarged recessed digit on left, balanced 2-column vertical jacks on right
+  const digitScale = Number((1 + t * 0.11).toFixed(3));
+  const dividerX = Math.round(displayX + 94 + t * 14);
+  const pinAreaRight = displayX + displayW - 10;
+  const pinAreaW = Math.max(110, pinAreaRight - dividerX);
+  const col1X = Math.round(dividerX + pinAreaW * 0.30);
+  const col2X = Math.round(dividerX + pinAreaW * 0.79);
 
   return {
+    expandT: t,
     power: {
       x: powerX,
       y,
       width: powerW,
       height,
-      offsetX: Math.round((powerW - 194) / 2),
+      offsetX: Math.round((powerW - 198) / 2),
+      rockerW,
+      rockerH,
     },
     clock: {
       x: clockX,
       y,
       width: clockW,
       height,
-      offsetX: Math.round((clockW - 290) / 2),
+      offsetX: Math.round((clockW - 298) / 2),
+      bayW,
+      clkX,
+      clkNX,
+      pulseX,
+      btnW,
+      trigW,
+      scopeX,
     },
     display: {
       x: displayX,
       y,
       width: displayW,
       height,
-      offsetX: Math.round((displayW - 216) / 2),
+      offsetX: Math.round((displayW - 224) / 2),
+      dividerX,
+      digitScale,
+      col1X,
+      col2X,
+      pinStartY: 84,
+      pinStepY: 28,
     },
     leds: {
       x: ledsX,
@@ -91,6 +248,13 @@ export function getTopRowLayout(boardWidth: number = BOARD_WIDTH): TopRowLayout 
       height,
       colStartX,
       colStepX,
+      nibbleGap,
+      bezelR,
+      domeR,
+      row0LedY,
+      row1LedY,
+      row0JackY,
+      row1JackY,
     },
     dustbin: {
       x: dustbinX,
@@ -99,6 +263,7 @@ export function getTopRowLayout(boardWidth: number = BOARD_WIDTH): TopRowLayout 
       height,
       centerX: dustbinX + dustbinW / 2,
       centerY: 138,
+      canScale: Number((1 + t * 0.14).toFixed(3)),
     },
   };
 }
@@ -127,6 +292,7 @@ export interface ZifSocketLayout {
   gndTermId: TerminalId;
   gndX: number;
   gndY: number;
+  expandT: number;
 }
 
 export function getZifLayout(socketId: ZIFSocketId, boardWidth: number = BOARD_WIDTH): ZifSocketLayout {
@@ -134,21 +300,28 @@ export function getZifLayout(socketId: ZIFSocketId, boardWidth: number = BOARD_W
   const is24 = socketId === 'ZIF5';
   const safeW = Math.max(1380, boardWidth);
   const innerW = safeW - 64;
-  const gap = Math.max(16.5, Math.min(28, 16.5 + (safeW - 1400) * 0.035));
-  const width = (innerW - 4 * gap) / 5;
-  const baseX = 32 + index * (width + gap);
-  const topY = 232;
-  const height = 414;
+  // Channel extra horizontal width when the Inspector is minimized into LARGER ZIF cradles,
+  // DIP IC bodies, and pin label plates (zoomed physical presence) rather than gaping empty voids.
+  const t = getBoardExpandT(safeW);
+  const gap = Math.round((16 + t * 10) * 10) / 10;
+  const bonus24 = Math.round(20 + t * 8); // Dedicated extra horizontal width for 24-pin SOC-5 (6116 SRAM)
+  const w16 = (innerW - 4 * gap - bonus24) / 5;
+  const width = is24 ? w16 + bonus24 : w16;
+  const baseX = 32 + index * (w16 + gap);
+  const topY = 234;
+  const height = 422;
 
-  const pinStartY = is24 ? 306 : 314;
-  const pinStepY = is24 ? 24.8 : 36;
-  const cradleTopY = is24 ? 290 : 294;
-  const cradleH = is24 ? 304 : 292;
+  const pinStartY = is24 ? 301 : 310;
+  const pinStepY = is24 ? 27.2 : 39.5;
+  const cradleTopY = 284;
+  const cradleH = 336;
 
-  // Keep pin label plates compact (~52px) with zero wasted void while giving the ZIF cradle
-  // and DIP IC package substantial, authentic proportions across viewport widths
-  const targetPlateW = 52;
-  const bodyW = Math.round(Math.max(88, Math.min(126, width - 2 * (31 + targetPlateW))));
+  // Enlarge both ZIF cradle / DIP body and pin plates smoothly so sockets look genuinely zoomed-in
+  const termInset = Math.round(18 + t * 3);
+  const targetPlateW = is24 ? 54 + t * 11 : 50 + t * 11;
+  const bodyW = Math.round(
+    Math.max(92, Math.min(is24 ? 148 : 132, width - 2 * (termInset + 11.5 + targetPlateW)))
+  );
   const bodyX = baseX + (width - bodyW) / 2;
 
   return {
@@ -161,8 +334,8 @@ export function getZifLayout(socketId: ZIFSocketId, boardWidth: number = BOARD_W
     gap,
     topY,
     height,
-    leftTermX: baseX + 20,
-    rightTermX: baseX + width - 20,
+    leftTermX: baseX + termInset,
+    rightTermX: baseX + width - termInset,
     bodyX,
     bodyW,
     cradleTopY,
@@ -171,10 +344,11 @@ export function getZifLayout(socketId: ZIFSocketId, boardWidth: number = BOARD_W
     pinStepY,
     vccTermId: `PWR:+5V:${index}`,
     vccX: baseX + width / 2,
-    vccY: topY + 36,
+    vccY: topY + 33,
     gndTermId: `PWR:GND:${index}`,
     gndX: baseX + width / 2,
-    gndY: topY + height - 20,
+    gndY: topY + height - 18,
+    expandT: t,
   };
 }
 
@@ -182,66 +356,74 @@ export const DUSTBIN_LAYOUT = getTopRowLayout(BOARD_WIDTH).dustbin;
 
 export function getSwitchX(index: number, boardWidth: number = BOARD_WIDTH): number {
   const safeW = Math.max(1380, boardWidth);
-  const startX = 74;
-  const endX = safeW - 74;
-  return startX + index * ((endX - startX) / 15);
+  const t = getBoardExpandT(safeW);
+  const startX = Math.round(68 + t * 8);
+  const endX = safeW - startX;
+  const nibbleGap = Math.round(12 + t * 10);
+  const step = (endX - startX - 3 * nibbleGap) / 15;
+  const nibbleIdx = Math.floor(index / 4);
+  return startX + index * step + nibbleIdx * nibbleGap;
 }
 
 export function buildTerminalRegistry(boardWidth: number = BOARD_WIDTH): Record<TerminalId, TerminalGeometry> {
   const map: Record<TerminalId, TerminalGeometry> = {};
   const topRow = getTopRowLayout(boardWidth);
-  const add = (t: TerminalGeometry) => {
-    map[t.id] = t;
+  const t = topRow.expandT;
+  const add = (term: TerminalGeometry) => {
+    map[term.id] = term;
   };
 
-  // Clock & Pulse terminals (translated with the Clock & Pulse panel)
-  const clkOx = topRow.clock.x - 238 + topRow.clock.offsetX;
-  add({ id: 'CLK:OUT', x: 468 + clkOx, y: 108, label: 'CLK OUT', group: 'clock', radius: 8 });
-  add({ id: 'CLK:OUT_N', x: 506 + clkOx, y: 108, label: '~CLK OUT', group: 'clock', radius: 8 });
-  add({ id: 'PULSE:OUT', x: 487 + clkOx, y: 186, label: 'PULSE OUT', group: 'pulse', radius: 8 });
+  // Clock & Pulse terminals anchored cleanly to the right terminal bay of the Clock panel
+  const clkR = Number((8.0 + t * 0.85).toFixed(2));
+  add({ id: 'CLK:OUT', x: topRow.clock.clkX, y: 108, label: 'CLK OUT', group: 'clock', radius: clkR });
+  add({ id: 'CLK:OUT_N', x: topRow.clock.clkNX, y: 108, label: '~CLK OUT', group: 'clock', radius: clkR });
+  add({ id: 'PULSE:OUT', x: topRow.clock.pulseX, y: 186, label: 'PULSE OUT', group: 'pulse', radius: clkR });
 
-  // Single Onboard 7-Segment Display (DISP1)
-  const dispOx = topRow.display.x - 540 + topRow.display.offsetX;
-  const segRow1 = ['a', 'b', 'c', 'd', 'e'] as const;
-  const segRow2 = ['f', 'g', 'dp', 'CA'] as const;
-  segRow1.forEach((seg, idx) => {
+  // Single Onboard 7-Segment Display (DISP1) — spacious 2-column vertical pin bay beside digit
+  const dispR = Number((7.0 + t * 0.9).toFixed(2));
+  const segCol1 = ['a', 'b', 'c', 'd', 'e'] as const;
+  const segCol2 = ['f', 'g', 'dp', 'CA'] as const;
+  segCol1.forEach((seg, idx) => {
     add({
       id: `DISP1:${seg}`,
-      x: 572 + dispOx + idx * 38,
-      y: 168,
+      x: topRow.display.col1X,
+      y: topRow.display.pinStartY + idx * topRow.display.pinStepY,
       label: `DISP1 ${seg}`,
       group: 'display',
-      radius: 7.0,
+      radius: dispR,
     });
   });
-  segRow2.forEach((seg, idx) => {
+  segCol2.forEach((seg, idx) => {
     add({
       id: `DISP1:${seg}`,
-      x: 591 + dispOx + idx * 38,
-      y: 200,
+      x: topRow.display.col2X,
+      y: topRow.display.pinStartY + idx * topRow.display.pinStepY,
       label: `DISP1 ${seg}`,
       group: 'display',
-      radius: 7.0,
+      radius: dispR,
     });
   });
 
-  // 16 Output LEDs (2 rows of 8 across the LED panel — terminal below label plate so wires never obscure labels)
+  // 16 Output LEDs (2 rows of 8 with 4-bit nibble grouping — terminal below label plate)
+  const ledJackR = Number((7.5 + t * 1.0).toFixed(2));
   for (let i = 0; i < 16; i++) {
     const row = Math.floor(i / 8);
     const col = i % 8;
     add({
       id: `LED:${i}`,
-      x: topRow.leds.colStartX + col * topRow.leds.colStepX,
-      y: row === 0 ? 122 : 197,
+      x: getLedColX(col, topRow.leds),
+      y: row === 0 ? topRow.leds.row0JackY : topRow.leds.row1JackY,
       label: `OUT ${i}`,
       group: 'led',
-      radius: 7.5,
+      radius: ledJackR,
     });
   }
 
   // 5 ZIF Sockets: ZIF1..ZIF4 (16-pin) and ZIF5 (24-pin RAM)
+  const pwrR = Number((8.5 + t * 0.9).toFixed(2));
   for (const sock of ALL_ZIF_SOCKETS) {
     const layout = getZifLayout(sock, boardWidth);
+    const pinR = Number(((layout.maxPins === 24 ? 6.8 : 7.4) + t * 0.85).toFixed(2));
 
     add({
       id: layout.vccTermId,
@@ -249,7 +431,7 @@ export function buildTerminalRegistry(boardWidth: number = BOARD_WIDTH): Record<
       y: layout.vccY,
       label: `+5V (${layout.index + 1})`,
       group: 'power',
-      radius: 8.5,
+      radius: pwrR,
       socketId: sock,
     });
     add({
@@ -258,7 +440,7 @@ export function buildTerminalRegistry(boardWidth: number = BOARD_WIDTH): Record<
       y: layout.gndY,
       label: `GND (${layout.index + 1})`,
       group: 'power',
-      radius: 8.5,
+      radius: pwrR,
       socketId: sock,
     });
 
@@ -272,7 +454,7 @@ export function buildTerminalRegistry(boardWidth: number = BOARD_WIDTH): Record<
         y,
         label: `${sock} Pin ${leftPin}`,
         group: 'zif',
-        radius: layout.maxPins === 24 ? 6.4 : 7.2,
+        radius: pinR,
         socketId: sock,
         socketPin: leftPin,
       });
@@ -282,22 +464,23 @@ export function buildTerminalRegistry(boardWidth: number = BOARD_WIDTH): Record<
         y,
         label: `${sock} Pin ${rightPin}`,
         group: 'zif',
-        radius: layout.maxPins === 24 ? 6.4 : 7.2,
+        radius: pinR,
         socketId: sock,
         socketPin: rightPin,
       });
     }
   }
 
-  // 16 Input Switches along bottom bank
+  // 16 Input Switches along bottom bank (4-bit nibble grouped)
+  const swJackR = Number((8.0 + t * 0.9).toFixed(2));
   for (let i = 0; i < 16; i++) {
     add({
       id: `SW:${i}`,
       x: getSwitchX(i, boardWidth),
-      y: 696,
+      y: 702,
       label: `IN ${i} (SW${i})`,
       group: 'switch',
-      radius: 8,
+      radius: swJackR,
     });
   }
 
@@ -325,9 +508,12 @@ export interface Point2D {
 export interface RoutedWirePath {
   d: string;
   points: Point2D[];
+  sampledPoints: Point2D[];
   midX: number;
   midY: number;
   isHorizontalChannel: boolean;
+  fanDx?: number;
+  fanDy?: number;
 }
 
 interface ZifPinGutterInfo {
@@ -339,7 +525,6 @@ interface ZifPinGutterInfo {
 
 function getGutterCenterX(gutterId: number, boardWidth: number): number {
   const first = getZifLayout('ZIF1', boardWidth);
-  const stride = first.width + first.gap;
   if (gutterId <= 0) {
     return Math.max(22, first.baseX - 4);
   }
@@ -348,22 +533,32 @@ function getGutterCenterX(gutterId: number, boardWidth: number): number {
     return Math.min(boardWidth - 22, last.baseX + last.width + 4);
   }
   // Exact center of inter-socket alley between socket (gutterId - 1) and socket (gutterId)
-  const leftSocketRight = 32 + (gutterId - 1) * stride + first.width;
-  return leftSocketRight + first.gap * 0.5;
+  const leftSock = getZifLayout(ALL_ZIF_SOCKETS[gutterId - 1], boardWidth);
+  const rightSock = getZifLayout(ALL_ZIF_SOCKETS[gutterId], boardWidth);
+  return (leftSock.baseX + leftSock.width + rightSock.baseX) * 0.5;
 }
 
 function getZifPinGutterInfo(
   p: Point2D,
   boardWidth: number = BOARD_WIDTH
 ): ZifPinGutterInfo | null {
-  if (p.y < 245 || p.y > 645) return null;
-  const firstLayout = getZifLayout('ZIF1', boardWidth);
-  const width = firstLayout.width;
-  const gap = firstLayout.gap;
-  const stride = width + gap;
-  const rawIdx = Math.floor((p.x - 24) / stride);
-  const socketIndex = Math.max(0, Math.min(4, rawIdx));
-  const baseX = 32 + socketIndex * stride;
+  if (p.y < 245 || p.y > 654) return null;
+  let matchedLayout = getZifLayout('ZIF1', boardWidth);
+  let bestDist = Infinity;
+  for (const sockId of ALL_ZIF_SOCKETS) {
+    const lay = getZifLayout(sockId, boardWidth);
+    const center = lay.baseX + lay.width * 0.5;
+    if (p.x >= lay.baseX - 8 && p.x <= lay.baseX + lay.width + 8) {
+      matchedLayout = lay;
+      break;
+    }
+    const d = Math.abs(p.x - center);
+    if (d < bestDist) {
+      bestDist = d;
+      matchedLayout = lay;
+    }
+  }
+  const { index: socketIndex, baseX, width } = matchedLayout;
 
   if (p.x < baseX + width * 0.3) {
     const gutterId = socketIndex;
@@ -464,35 +659,89 @@ export function polylineToRoundedPath(rawPoints: Point2D[], cornerRadius = 6): s
   return segs.join(' ');
 }
 
-function getPolylineMidpoint(pts: Point2D[]): Point2D {
-  if (pts.length === 0) return { x: 0, y: 0 };
-  if (pts.length === 1) return pts[0];
-
-  let total = 0;
-  const lengths: number[] = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-    lengths.push(l);
-    total += l;
+/**
+ * Samples a cubic Bezier curve B(t) from p0 to p3 with control points c1, c2
+ * into evenly spaced parameter points (including p0 at t=0 and p3 at t=1).
+ */
+function sampleCubicBezier(
+  p0: Point2D,
+  c1: Point2D,
+  c2: Point2D,
+  p3: Point2D,
+  steps = 24
+): Point2D[] {
+  const round1 = (v: number) => Math.round(v * 10) / 10;
+  const out: Point2D[] = [{ x: round1(p0.x), y: round1(p0.y) }];
+  for (let s = 1; s <= steps; s++) {
+    const t = s / steps;
+    const mt = 1 - t;
+    const x =
+      mt * mt * mt * p0.x +
+      3 * mt * mt * t * c1.x +
+      3 * mt * t * t * c2.x +
+      t * t * t * p3.x;
+    const y =
+      mt * mt * mt * p0.y +
+      3 * mt * mt * t * c1.y +
+      3 * mt * t * t * c2.y +
+      t * t * t * p3.y;
+    out.push({ x: round1(x), y: round1(y) });
   }
-  if (total < 1e-4) return pts[0];
-
-  let target = total * 0.5;
-  for (let i = 0; i < lengths.length; i++) {
-    if (target <= lengths[i] || i === lengths.length - 1) {
-      const ratio = lengths[i] > 1e-4 ? target / lengths[i] : 0;
-      return {
-        x: Math.round((pts[i].x + (pts[i + 1].x - pts[i].x) * ratio) * 10) / 10,
-        y: Math.round((pts[i].y + (pts[i + 1].y - pts[i].y) * ratio) * 10) / 10,
-      };
-    }
-    target -= lengths[i];
-  }
-  return pts[Math.floor(pts.length / 2)];
+  return out;
 }
 
 /**
- * Exact segment-vs-AABB intersection check so marquee selection hits orthogonal wires accurately.
+ * Finds the curve parameter t in [0, 1] along a sampled cubic Bezier cord closest to a given SVG point,
+ * and returns the exact 1:1 cursor-to-apex sensitivity scale 1 / max(0.28, 4 * t * (1 - t))
+ * so grabbing and dragging a patch cord from ANY point along its length bends the cord 1:1 right under the cursor.
+ */
+export function getPatchCordGrabScale(
+  sampledPoints: Point2D[],
+  clickPt: Point2D
+): number {
+  if (sampledPoints.length < 2) return 1;
+  let bestIdx = Math.floor(sampledPoints.length / 2);
+  let bestDist = Infinity;
+  for (let i = 0; i < sampledPoints.length; i++) {
+    const d = Math.hypot(sampledPoints[i].x - clickPt.x, sampledPoints[i].y - clickPt.y);
+    if (d < bestDist) {
+      bestDist = d;
+      bestIdx = i;
+    }
+  }
+  const t = bestIdx / (sampledPoints.length - 1);
+  // At t = 0.5 (midpoint), 4*t*(1-t) = 1.0. Nearer the ends, scale up smoothly so the grabbed point tracks 1:1.
+  const influence = Math.max(0.28, 4 * t * (1 - t));
+  return 1 / influence;
+}
+
+/**
+ * Legacy helper preserved for polyline-to-bezier conversion.
+ */
+export function polylineToPatchCordPath(
+  rawPoints: Point2D[],
+  kind: 'patch-cord' | 'jumper' = 'patch-cord'
+): { d: string; mid: Point2D; sampledPoints: Point2D[] } {
+  if (rawPoints.length === 0) return { d: '', mid: { x: 0, y: 0 }, sampledPoints: [] };
+  if (rawPoints.length === 1) {
+    return {
+      d: `M ${rawPoints[0].x} ${rawPoints[0].y}`,
+      mid: rawPoints[0],
+      sampledPoints: [rawPoints[0]],
+    };
+  }
+  const p0 = rawPoints[0];
+  const p3 = rawPoints[rawPoints.length - 1];
+  const built = buildFlexiblePatchCordCurve(p0, p3, kind, 0, 0, 0, 0, BOARD_WIDTH);
+  return {
+    d: built.d,
+    mid: { x: built.midX, y: built.midY },
+    sampledPoints: built.sampledPoints,
+  };
+}
+
+/**
+ * Exact segment-vs-AABB intersection check so marquee selection hits curved patch cords accurately.
  */
 export function polylineIntersectsRect(
   points: Point2D[],
@@ -513,11 +762,9 @@ export function polylineIntersectsRect(
     if (segMaxX < minX || segMinX > maxX || segMaxY < minY || segMinY > maxY) {
       continue;
     }
-    // Axis-aligned segment overlap check (fast path)
     if (Math.abs(p.x - q.x) < 1 || Math.abs(p.y - q.y) < 1) {
       return true;
     }
-    // General parametric clipping fallback for any diagonal stub
     for (let s = 1; s < 16; s++) {
       const t = s / 16;
       const sx = p.x + (q.x - p.x) * t;
@@ -528,299 +775,351 @@ export function polylineIntersectsRect(
   return false;
 }
 
-interface CorridorOffsets {
-  fromGutterDx?: number;
-  toGutterDx?: number;
-  busDy?: number;
-  ledMidDy?: number;
+/**
+ * Computes the physical banana-plug lead-out vector for a terminal so patch cords exit
+ * naturally away from pin columns, IC bodies, Row 1 LEDs, and switch toggle levers.
+ */
+function getTerminalLeadOut(
+  pt: Point2D,
+  otherPt: Point2D,
+  zInfo: ZifPinGutterInfo | null,
+  topRow: ReturnType<typeof getTopRowLayout>,
+  isRow0LedPt: boolean
+): Point2D {
+  const dist = Math.hypot(otherPt.x - pt.x, otherPt.y - pt.y);
+  const scale = Math.min(1, Math.max(0.45, dist / 95));
+
+  if (zInfo) {
+    if (zInfo.side === 'left') {
+      return { x: -24 * scale, y: 10 * scale };
+    }
+    if (zInfo.side === 'right') {
+      return { x: 24 * scale, y: 10 * scale };
+    }
+    const dirX = otherPt.x >= pt.x ? 1 : -1;
+    const dirY = pt.y < 320 ? -8 : 12;
+    return { x: dirX * 22 * scale, y: dirY * scale };
+  }
+
+  // Bottom switch terminals (SW0..SW15 at y = 702): exit upward into the lower corridor above toggle labels
+  if (pt.y > 668) {
+    return { x: 0, y: -32 * scale };
+  }
+
+  // Row 0 LEDs (LED:0..LED:7 at y = 123): exit downward-left through inter-column gap around Row 1 LEDs
+  if (isRow0LedPt && otherPt.y > 145) {
+    return { x: -topRow.leds.colStepX * 0.46 * scale, y: 24 * scale };
+  }
+
+  // Split 7-Segment Display vertical pin columns: exit cleanly downward-right away from the recessed LED digit
+  const isDisplayPin =
+    pt.x >= topRow.display.x + 94 &&
+    pt.x <= topRow.display.x + topRow.display.width &&
+    pt.y >= 72 &&
+    pt.y <= 212;
+  if (isDisplayPin) {
+    return { x: 12 * scale, y: 24 * scale };
+  }
+
+  // Top-row modules (Clock, Pulse, Row 1 LEDs): exit downward with gravity
+  if (pt.y < 230) {
+    return { x: 0, y: 24 * scale };
+  }
+
+  return { x: 0, y: 14 * scale };
 }
 
 /**
- * Builds crisp, collision-free orthogonal Manhattan waypoints between any two trainer terminals
- * using dedicated vertical inter-socket alleys and top/bottom horizontal bus trays.
+ * Core physical silicone patch-cord curve generator.
+ * Produces a single continuous cubic Bezier curve `M P0 C C1, C2, P3` that:
+ * 1. Exits each terminal along its physical banana-plug lead-out vector so cords never cut
+ *    diagonally across adjacent pin columns or droop over switch toggle labels.
+ * 2. Connects terminals directly with realistic gravity catenary drape, outward side-arching
+ *    on vertical/same-alley connections, and perpendicular parallel bundle fan-out.
+ * 3. Passes EXACTLY through the 2D apex M = M0 + (ox, oy) at t = 0.5 with zero channel clamping,
+ *    allowing the user to grab and bend the cord anywhere across the entire trainer board.
  */
-function buildOrthogonalWaypoints(
+function buildFlexiblePatchCordCurve(
   from: Point2D,
   to: Point2D,
-  boardWidth: number,
+  kind: 'patch-cord' | 'jumper',
   ox: number,
   oy: number,
-  offsets: CorridorOffsets = {}
-): { points: Point2D[]; isHorizontalChannel: boolean } {
+  fanDx: number,
+  fanDy: number,
+  boardWidth: number
+): RoutedWirePath {
+  const round1 = (v: number) => Math.round(v * 10) / 10;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.hypot(dx, dy);
+  const chordMidX = (from.x + to.x) * 0.5;
+  const chordMidY = (from.y + to.y) * 0.5;
+
   const zFrom = getZifPinGutterInfo(from, boardWidth);
   const zTo = getZifPinGutterInfo(to, boardWidth);
   const topRow = getTopRowLayout(boardWidth);
-
-  const isTopBank = (p: Point2D) => p.y < 228;
-  const isBottomBank = (p: Point2D) => p.y > 655;
   const isRow0Led = (p: Point2D) =>
     p.x >= topRow.leds.x && p.x <= topRow.leds.x + topRow.leds.width && p.y >= 110 && p.y <= 134;
 
-  const topBusBaseY = 226 + (offsets.busDy ?? 0) + oy;
-  const botBusBaseY = 653 + (offsets.busDy ?? 0) + oy;
-  const ledMidY = 136 + (offsets.ledMidDy ?? 0);
+  const fromIsRow0 = isRow0Led(from);
+  const toIsRow0 = isRow0Led(to);
 
-  // Helper to attach cleanly to any top-bank terminal without crossing LED Row 1 badges/lamps
-  const buildTopBankDrop = (p: Point2D, targetBusY: number): Point2D[] => {
-    if (isRow0Led(p)) {
-      // Drop briefly into the inter-row LED corridor (y ~ 136), sidestep into the inter-column gap
-      // between Row 1 LEDs, then descend cleanly to the Top Bus Tray without touching Row 1 lamps.
-      const colGapX = p.x - topRow.leds.colStepX * 0.44;
-      return [
-        { x: p.x, y: p.y },
-        { x: p.x, y: ledMidY },
-        { x: colGapX, y: ledMidY },
-        { x: colGapX, y: targetBusY },
-      ];
+  const leadFrom = getTerminalLeadOut(from, to, zFrom, topRow, fromIsRow0);
+  const leadTo = getTerminalLeadOut(to, from, zTo, topRow, toIsRow0);
+
+  let baseMidX = chordMidX + (leadFrom.x + leadTo.x) * 0.35 + fanDx;
+  let baseMidY = chordMidY + (leadFrom.y + leadTo.y) * 0.35 + fanDy;
+
+  // 1. Same inter-socket vertical alley (same column on a ZIF socket or facing columns across an alley)
+  if (
+    zFrom &&
+    zTo &&
+    zFrom.side !== 'center' &&
+    zTo.side !== 'center' &&
+    zFrom.gutterId === zTo.gutterId
+  ) {
+    if (zFrom.side === zTo.side) {
+      const alleyBow = zFrom.side === 'left' ? -8 : 8;
+      baseMidX = zFrom.gutterX + alleyBow + fanDx;
+    } else {
+      baseMidX = zFrom.gutterX + fanDx;
     }
-    return [
-      { x: p.x, y: p.y },
-      { x: p.x, y: targetBusY },
-    ];
+    const verticalSlack = Math.min(20, Math.max(6, dist * 0.085));
+    baseMidY = chordMidY + verticalSlack + fanDy * 0.35;
+  }
+  // 2. Same socket power rail (+5V or GND) to a pin on that same socket: arch outward into the pin's alley
+  else if (
+    zFrom &&
+    zTo &&
+    zFrom.socketIndex === zTo.socketIndex &&
+    (zFrom.side === 'center' || zTo.side === 'center')
+  ) {
+    const pinInfo = zFrom.side === 'center' ? zTo : zFrom;
+    const outwardX =
+      pinInfo.side === 'left'
+        ? pinInfo.gutterX - 4
+        : pinInfo.side === 'right'
+        ? pinInfo.gutterX + 4
+        : chordMidX + 26;
+    baseMidX = outwardX + fanDx;
+    baseMidY = chordMidY + (leadFrom.y + leadTo.y) * 0.25 + fanDy * 0.4;
+  }
+  // 3. Nearly vertical connection elsewhere on the board: gentle outward side-arch so cord doesn't obscure jacks
+  else if (Math.abs(dx) < 55 && Math.abs(dy) > 24) {
+    const archDir =
+      Math.abs(leadFrom.x + leadTo.x) > 4
+        ? Math.sign(leadFrom.x + leadTo.x)
+        : chordMidX < boardWidth * 0.5
+        ? -1
+        : 1;
+    const sideArch = Math.min(34, Math.max(18, Math.abs(dy) * 0.14));
+    baseMidX = chordMidX + archDir * sideArch + fanDx;
+    baseMidY = chordMidY + Math.min(18, dist * 0.06) + fanDy;
+  }
+  // 4. General horizontal or diagonal patch cord span: natural physical catenary gravity sag
+  else {
+    const sagFactor = kind === 'jumper' ? 0.105 : 0.14;
+    const gravitySag = Math.min(
+      56,
+      Math.max(14, dist * sagFactor + Math.abs(dx) * 0.03)
+    );
+    baseMidX = chordMidX + (leadFrom.x + leadTo.x) * 0.35 + fanDx;
+    baseMidY = chordMidY + gravitySag + (leadFrom.y + leadTo.y) * 0.35 + fanDy;
+  }
+
+  // 5. Smooth inter-column sweep when connecting a Row 0 LED nearly vertically downward
+  if ((fromIsRow0 || toIsRow0) && Math.max(from.y, to.y) > 145) {
+    const ledPt = fromIsRow0 ? from : to;
+    const otherPt = fromIsRow0 ? to : from;
+    if (Math.abs(otherPt.x - ledPt.x) < 95) {
+      baseMidX = ledPt.x - topRow.leds.colStepX * 0.68 + fanDx;
+    }
+  }
+
+  // 6. Keep default unbent switch cords draped cleanly inside the lower switch apron above toggle labels (y <= 662)
+  const touchesBottomSwitch = from.y > 660 || to.y > 660;
+  if (touchesBottomSwitch && Math.min(from.y, to.y) < 650) {
+    baseMidY = Math.min(662, baseMidY);
+  }
+
+  // Apply user's free-form drag offset (ox, oy) directly to the curve apex M with zero confinement
+  const midX = round1(baseMidX + ox);
+  const midY = round1(baseMidY + oy);
+
+  // Solve control point center A = (C1 + C2)/2 so B(0.5) === M identically:
+  // B(0.5) = 0.25 * chordMid + 0.75 * A = M  ==>  A = (4 * M - chordMid) / 3
+  const ax = (4 * midX - chordMidX) / 3;
+  const ay = (4 * midY - chordMidY) / 3;
+
+  // Dynamic Physical-Wire Curvature Adjustment during dragging:
+  // In a cubic Bezier curve with (C1 + C2)/2 = A = (4*M - chordMid)/3 and (C2 - C1)/2 = T:
+  //   1. B(0.5) === M identically for ANY vector T.
+  //   2. The actual curve derivative at the apex M is B'(0.5) = 0.75 * dP + 1.5 * T,
+  //      which solves to:  T = (2/3) * B'(0.5) - 0.5 * dP.
+  // When the user drags the cord, we align B'(0.5) with the unit bisector flow (u1 + u2) of
+  // P0 -> M -> P3 scaled by the harmonic leg span 2*d0*d3/(d0+d3), eliminating S-hooks and
+  // terminal overshoots when dragging near or past any socket.
+  const restTx = dx * 0.23 + (leadTo.x - leadFrom.x) * 0.5;
+  const restTy = dy * 0.23 + (leadTo.y - leadFrom.y) * 0.5;
+  let tx = restTx;
+  let ty = restTy;
+
+  const dragDist = Math.hypot(ox, oy);
+  if (dragDist > 0.5) {
+    const v0x = midX - from.x;
+    const v0y = midY - from.y;
+    const d0 = Math.max(1, Math.hypot(v0x, v0y));
+    const v3x = to.x - midX;
+    const v3y = to.y - midY;
+    const d3 = Math.max(1, Math.hypot(v3x, v3y));
+
+    // Unit bisector flow u1 + u2 along P0 -> M -> P3
+    const u1x = v0x / d0;
+    const u1y = v0y / d0;
+    const u2x = v3x / d3;
+    const u2y = v3y / d3;
+    let bx = u1x + u2x;
+    let by = u1y + u2y;
+    const bLen = Math.hypot(bx, by);
+    if (bLen > 0.04) {
+      bx /= bLen;
+      by /= bLen;
+    } else if (dist > 1) {
+      bx = dx / dist;
+      by = dy / dist;
+    } else {
+      bx = 1;
+      by = 0;
+    }
+
+    // Harmonic leg span naturally widens on perpendicular arches and tightens near terminals
+    const harmonicLeg = (2 * d0 * d3) / (d0 + d3);
+    const stretchBonus = Math.min(140, dragDist * 0.28);
+    const apexSpeed = Math.max(48, harmonicLeg * 2.15 + stretchBonus);
+    const targetVx = bx * apexSpeed;
+    const targetVy = by * apexSpeed;
+
+    // Solve T_target = (2/3) * B'(0.5) - 0.5 * dP + terminal strain-relief bias
+    const strainBiasX = (leadTo.x - leadFrom.x) * 0.25;
+    const strainBiasY = (leadTo.y - leadFrom.y) * 0.25;
+    const targetTx = (2 / 3) * targetVx - 0.5 * dx + strainBiasX;
+    const targetTy = (2 / 3) * targetVy - 0.5 * dy + strainBiasY;
+
+    const blend = Math.min(1, dragDist / 48);
+    tx = (1 - blend) * restTx + blend * targetTx;
+    ty = (1 - blend) * restTy + blend * targetTy;
+  }
+
+  const c1: Point2D = {
+    x: round1(ax - tx),
+    y: round1(ay - ty),
   };
+  const c2: Point2D = {
+    x: round1(ax + tx),
+    y: round1(ay + ty),
+  };
+  const p0: Point2D = { x: round1(from.x), y: round1(from.y) };
+  const p3: Point2D = { x: round1(to.x), y: round1(to.y) };
+  const midPt: Point2D = { x: midX, y: midY };
 
-  // CASE 1: ZIF-area to ZIF-area (includes socket +5V and GND terminals)
-  if (zFrom && zTo) {
-    // 1A. Same socket: +5V or GND rail to a pin on the same socket
-    if (
-      zFrom.socketIndex === zTo.socketIndex &&
-      (zFrom.side === 'center' || zTo.side === 'center')
-    ) {
-      const pinInfo = zFrom.side === 'center' ? zTo : zFrom;
-      const centerPt = zFrom.side === 'center' ? from : to;
-      const pinPt = zFrom.side === 'center' ? to : from;
-      const gX =
-        pinInfo.side === 'left'
-          ? pinInfo.gutterX + (offsets.fromGutterDx ?? 0) + ox
-          : pinInfo.side === 'right'
-          ? pinInfo.gutterX + (offsets.toGutterDx ?? offsets.fromGutterDx ?? 0) + ox
-          : centerPt.x + 24 + ox;
-      const pts: Point2D[] =
-        zFrom.side === 'center'
-          ? [
-              centerPt,
-              { x: gX, y: centerPt.y },
-              { x: gX, y: pinPt.y },
-              pinPt,
-            ]
-          : [
-              pinPt,
-              { x: gX, y: pinPt.y },
-              { x: gX, y: centerPt.y },
-              centerPt,
-            ];
-      return { points: simplifyOrthogonalPoints(pts), isHorizontalChannel: false };
-    }
+  const d = `M ${p0.x} ${p0.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${p3.x} ${p3.y}`;
+  const sampledPoints = sampleCubicBezier(p0, c1, c2, p3, 24);
+  const points: Point2D[] = [p0, c1, midPt, c2, p3];
 
-    // 1B. Same vertical alley (same column on same socket OR facing columns of two adjacent sockets)
-    if (
-      zFrom.side !== 'center' &&
-      zTo.side !== 'center' &&
-      zFrom.gutterId === zTo.gutterId
-    ) {
-      const gX = zFrom.gutterX + (offsets.fromGutterDx ?? 0) + ox;
-      return {
-        points: simplifyOrthogonalPoints([
-          from,
-          { x: gX, y: from.y },
-          { x: gX, y: to.y },
-          to,
-        ]),
-        isHorizontalChannel: false,
-      };
-    }
-
-    // 1C. Cross-socket or opposite-column ZIF-to-ZIF:
-    // Exit into each pin's nearest vertical gutter, bridge cleanly via top or bottom bus tray
-    const fromGx =
-      zFrom.side === 'center'
-        ? getGutterCenterX(to.x >= from.x ? zFrom.socketIndex + 1 : zFrom.socketIndex, boardWidth) +
-          (offsets.fromGutterDx ?? 0)
-        : zFrom.gutterX + (offsets.fromGutterDx ?? 0);
-    const toGx =
-      zTo.side === 'center'
-        ? getGutterCenterX(from.x >= to.x ? zTo.socketIndex + 1 : zTo.socketIndex, boardWidth) +
-          (offsets.toGutterDx ?? 0)
-        : zTo.gutterX + (offsets.toGutterDx ?? 0);
-
-    const avgY = (from.y + to.y) * 0.5 + oy * 1.4;
-    const useTopBus = avgY < 455;
-    const busY = useTopBus ? topBusBaseY : botBusBaseY;
-
-    return {
-      points: simplifyOrthogonalPoints([
-        from,
-        { x: fromGx + ox, y: from.y },
-        { x: fromGx + ox, y: busY },
-        { x: toGx + ox, y: busY },
-        { x: toGx + ox, y: to.y },
-        to,
-      ]),
-      isHorizontalChannel: true,
-    };
-  }
-
-  // CASE 2: ZIF pin <-> Top Row (Clock, Pulse, 7-Seg Display, Output LEDs)
-  if ((zFrom && isTopBank(to)) || (zTo && isTopBank(from))) {
-    const busY = topBusBaseY;
-    if (zFrom) {
-      const gX =
-        (zFrom.side === 'center'
-          ? getGutterCenterX(to.x >= from.x ? zFrom.socketIndex + 1 : zFrom.socketIndex, boardWidth)
-          : zFrom.gutterX) +
-        (offsets.fromGutterDx ?? 0) +
-        ox;
-      const topLegs = buildTopBankDrop(to, busY).reverse();
-      return {
-        points: simplifyOrthogonalPoints([
-          from,
-          { x: gX, y: from.y },
-          { x: gX, y: busY },
-          ...topLegs,
-        ]),
-        isHorizontalChannel: true,
-      };
-    } else {
-      const zInfo = zTo!;
-      const gX =
-        (zInfo.side === 'center'
-          ? getGutterCenterX(from.x >= to.x ? zInfo.socketIndex + 1 : zInfo.socketIndex, boardWidth)
-          : zInfo.gutterX) +
-        (offsets.toGutterDx ?? offsets.fromGutterDx ?? 0) +
-        ox;
-      const topLegs = buildTopBankDrop(from, busY);
-      return {
-        points: simplifyOrthogonalPoints([
-          ...topLegs,
-          { x: gX, y: busY },
-          { x: gX, y: to.y },
-          to,
-        ]),
-        isHorizontalChannel: true,
-      };
-    }
-  }
-
-  // CASE 3: ZIF pin <-> Bottom Switch Bank
-  if ((zFrom && isBottomBank(to)) || (zTo && isBottomBank(from))) {
-    const busY = botBusBaseY;
-    if (zFrom) {
-      const gX =
-        (zFrom.side === 'center'
-          ? getGutterCenterX(to.x >= from.x ? zFrom.socketIndex + 1 : zFrom.socketIndex, boardWidth)
-          : zFrom.gutterX) +
-        (offsets.fromGutterDx ?? 0) +
-        ox;
-      return {
-        points: simplifyOrthogonalPoints([
-          from,
-          { x: gX, y: from.y },
-          { x: gX, y: busY },
-          { x: to.x, y: busY },
-          to,
-        ]),
-        isHorizontalChannel: true,
-      };
-    } else {
-      const zInfo = zTo!;
-      const gX =
-        (zInfo.side === 'center'
-          ? getGutterCenterX(from.x >= to.x ? zInfo.socketIndex + 1 : zInfo.socketIndex, boardWidth)
-          : zInfo.gutterX) +
-        (offsets.toGutterDx ?? offsets.fromGutterDx ?? 0) +
-        ox;
-      return {
-        points: simplifyOrthogonalPoints([
-          from,
-          { x: from.x, y: busY },
-          { x: gX, y: busY },
-          { x: gX, y: to.y },
-          to,
-        ]),
-        isHorizontalChannel: true,
-      };
-    }
-  }
-
-  // CASE 4: Top Bank <-> Bottom Bank (e.g. Switch straight to LED or Display)
-  if ((isTopBank(from) && isBottomBank(to)) || (isBottomBank(from) && isTopBank(to))) {
-    const midX = (from.x + to.x) * 0.5;
-    // Choose nearest vertical inter-socket gutter so the wire never cuts across an IC body
-    let bestGutter = 0;
-    let bestDist = Infinity;
-    for (let g = 0; g <= 5; g++) {
-      const gx = getGutterCenterX(g, boardWidth);
-      const d = Math.abs(gx - midX);
-      if (d < bestDist) {
-        bestDist = d;
-        bestGutter = g;
-      }
-    }
-    const gX = getGutterCenterX(bestGutter, boardWidth) + (offsets.fromGutterDx ?? 0) + ox;
-    if (isTopBank(from)) {
-      const topLegs = buildTopBankDrop(from, topBusBaseY);
-      return {
-        points: simplifyOrthogonalPoints([
-          ...topLegs,
-          { x: gX, y: topBusBaseY },
-          { x: gX, y: botBusBaseY },
-          { x: to.x, y: botBusBaseY },
-          to,
-        ]),
-        isHorizontalChannel: true,
-      };
-    } else {
-      const topLegs = buildTopBankDrop(to, topBusBaseY).reverse();
-      return {
-        points: simplifyOrthogonalPoints([
-          from,
-          { x: from.x, y: botBusBaseY },
-          { x: gX, y: botBusBaseY },
-          { x: gX, y: topBusBaseY },
-          ...topLegs,
-        ]),
-        isHorizontalChannel: true,
-      };
-    }
-  }
-
-  // CASE 5: Same-bank (e.g. Top <-> Top, Bottom <-> Bottom, or live mouse cursor preview)
-  if (isTopBank(from) && isTopBank(to)) {
-    const topFrom = buildTopBankDrop(from, topBusBaseY);
-    const topTo = buildTopBankDrop(to, topBusBaseY).reverse();
-    return {
-      points: simplifyOrthogonalPoints([...topFrom, ...topTo]),
-      isHorizontalChannel: true,
-    };
-  }
-  if (isBottomBank(from) && isBottomBank(to)) {
-    return {
-      points: simplifyOrthogonalPoints([
-        from,
-        { x: from.x, y: botBusBaseY },
-        { x: to.x, y: botBusBaseY },
-        to,
-      ]),
-      isHorizontalChannel: true,
-    };
-  }
-
-  // General fallback (e.g. live wiring rubber-band cursor over open board area)
-  const midX = Math.round(((from.x + to.x) * 0.5 + ox) * 10) / 10;
   return {
-    points: simplifyOrthogonalPoints([
-      from,
-      { x: midX, y: from.y },
-      { x: midX, y: to.y },
-      to,
-    ]),
-    isHorizontalChannel: Math.abs(to.x - from.x) >= Math.abs(to.y - from.y),
+    d,
+    points,
+    sampledPoints,
+    midX,
+    midY,
+    isHorizontalChannel: Math.abs(dx) >= Math.abs(dy),
+    fanDx,
+    fanDy,
   };
 }
 
 /**
- * Computes evenly spaced track offsets inside a routing corridor of given usable half-width,
- * ensuring parallel wires never overlap each other.
+ * O(1) incremental single-wire re-router used during active 60fps wire dragging.
+ * Preserves the wire's allocated bundle fan offset (fanDx, fanDy) while recomputing only
+ * the dragged wire's dynamic Bezier curve.
+ */
+export function rerouteDraggedWire(
+  from: Point2D,
+  to: Point2D,
+  kind: 'patch-cord' | 'jumper',
+  ox: number,
+  oy: number,
+  existingRouted?: RoutedWirePath,
+  boardWidth: number = BOARD_WIDTH
+): RoutedWirePath {
+  const hasManualOffset = Math.abs(ox) > 0.5 || Math.abs(oy) > 0.5;
+  const fanDx = hasManualOffset ? 0 : (existingRouted?.fanDx ?? 0);
+  const fanDy = hasManualOffset ? 0 : (existingRouted?.fanDy ?? 0);
+  return buildFlexiblePatchCordCurve(from, to, kind, ox, oy, fanDx, fanDy, boardWidth);
+}
+
+/**
+ * Fast 2D interior segment intersection test between two sampled Bezier polylines.
+ * Excludes the terminal end segments (indices 0 and length-2) so wires sharing a pin jack
+ * are not counted as crossing in the interior.
+ */
+export function countInteriorBezierCrossings(ptsA: Point2D[], ptsB: Point2D[]): number {
+  if (ptsA.length < 4 || ptsB.length < 4) return 0;
+  let crossings = 0;
+
+  const ccw = (p1: Point2D, p2: Point2D, p3: Point2D) =>
+    (p3.y - p1.y) * (p2.x - p1.x) > (p2.y - p1.y) * (p3.x - p1.x);
+
+  for (let i = 1; i < ptsA.length - 2; i++) {
+    const a1 = ptsA[i];
+    const a2 = ptsA[i + 1];
+    const aMinX = Math.min(a1.x, a2.x);
+    const aMaxX = Math.max(a1.x, a2.x);
+    const aMinY = Math.min(a1.y, a2.y);
+    const aMaxY = Math.max(a1.y, a2.y);
+
+    for (let j = 1; j < ptsB.length - 2; j++) {
+      const b1 = ptsB[j];
+      const b2 = ptsB[j + 1];
+      if (
+        Math.max(b1.x, b2.x) < aMinX ||
+        Math.min(b1.x, b2.x) > aMaxX ||
+        Math.max(b1.y, b2.y) < aMinY ||
+        Math.min(b1.y, b2.y) > aMaxY
+      ) {
+        continue;
+      }
+      if (ccw(a1, b1, b2) !== ccw(a2, b1, b2) && ccw(a1, a2, b1) !== ccw(a1, a2, b2)) {
+        crossings++;
+      }
+    }
+  }
+  return crossings;
+}
+
+/**
+ * Minimum interior Euclidean clearance between two sampled Bezier curves (t in [0.25, 0.75]).
+ */
+function minInteriorClearance(ptsA: Point2D[], ptsB: Point2D[]): number {
+  const startA = Math.max(1, Math.floor(ptsA.length * 0.25));
+  const endA = Math.min(ptsA.length - 2, Math.ceil(ptsA.length * 0.75));
+  const startB = Math.max(1, Math.floor(ptsB.length * 0.25));
+  const endB = Math.min(ptsB.length - 2, Math.ceil(ptsB.length * 0.75));
+  let minD = Infinity;
+  for (let i = startA; i <= endA; i++) {
+    const pa = ptsA[i];
+    for (let j = startB; j <= endB; j++) {
+      const pb = ptsB[j];
+      const d = Math.hypot(pa.x - pb.x, pa.y - pb.y);
+      if (d < minD) minD = d;
+    }
+  }
+  return minD;
+}
+
+/**
+ * Computes evenly spaced track offsets inside a bundle of parallel cords so they fan out cleanly.
  */
 function assignOrderedTracks(
   entries: Array<{ id: string; sortKey: number }>,
@@ -844,9 +1143,95 @@ function assignOrderedTracks(
 }
 
 /**
- * Batch-routes every wire on the trainer board using deterministic orthogonal channel allocation.
- * Wires sharing a vertical inter-socket gutter or horizontal bus tray are automatically sorted
- * and spread into clean, parallel, non-overlapping PCB ribbon tracks.
+ * Refines track assignments within a bundle bucket using a fast 2-opt pairwise untangling pass
+ * that swaps track offsets whenever doing so reduces interior Bezier crossings or separates
+ * colliding cable mid-spans.
+ */
+function optimizeBucketTrackCrossings(
+  entries: Array<{
+    id: string;
+    fromG: Point2D;
+    toG: Point2D;
+    kind: 'patch-cord' | 'jumper';
+    nx: number;
+    ny: number;
+    hasCustomOffset: boolean;
+  }>,
+  allocated: Map<string, number>,
+  boardWidth: number
+): void {
+  const unbent = entries.filter((e) => !e.hasCustomOffset);
+  if (unbent.length < 2 || unbent.length > 18) return;
+
+  const sampleForTrack = (e: (typeof unbent)[number], trackOffset: number): Point2D[] => {
+    const fanDx = Math.round(trackOffset * e.nx * 10) / 10;
+    const fanDy = Math.round(trackOffset * e.ny * 10) / 10;
+    const curved = buildFlexiblePatchCordCurve(
+      e.fromG,
+      e.toG,
+      e.kind,
+      0,
+      0,
+      fanDx,
+      fanDy,
+      boardWidth
+    );
+    // Downsample 25 points (0..24) to 9 coarse points (every 3rd sample) for sub-0.1ms crossing checks
+    const coarse: Point2D[] = [];
+    for (let i = 0; i < curved.sampledPoints.length; i += 3) {
+      coarse.push(curved.sampledPoints[i]);
+    }
+    return coarse;
+  };
+
+  const cache = new Map<string, Point2D[]>();
+  for (const e of unbent) {
+    cache.set(e.id, sampleForTrack(e, allocated.get(e.id) ?? 0));
+  }
+
+  for (let pass = 0; pass < 2; pass++) {
+    let improved = false;
+    for (let i = 0; i < unbent.length; i++) {
+      for (let j = i + 1; j < unbent.length; j++) {
+        const ei = unbent[i];
+        const ej = unbent[j];
+        const si = allocated.get(ei.id) ?? 0;
+        const sj = allocated.get(ej.id) ?? 0;
+        if (Math.abs(si - sj) < 0.5) continue;
+
+        const ptsI = cache.get(ei.id)!;
+        const ptsJ = cache.get(ej.id)!;
+        const currCross = countInteriorBezierCrossings(ptsI, ptsJ);
+        const currClear = minInteriorClearance(ptsI, ptsJ);
+        if (currCross === 0 && currClear >= 6.8) continue;
+
+        const swappedI = sampleForTrack(ei, sj);
+        const swappedJ = sampleForTrack(ej, si);
+        const nextCross = countInteriorBezierCrossings(swappedI, swappedJ);
+        const nextClear = minInteriorClearance(swappedI, swappedJ);
+
+        const reducesCrossings = nextCross < currCross;
+        const improvesCrowding =
+          nextCross === currCross && currClear < 6.8 && nextClear > currClear + 1.4;
+
+        if (reducesCrossings || improvesCrowding) {
+          allocated.set(ei.id, sj);
+          allocated.set(ej.id, si);
+          cache.set(ei.id, swappedI);
+          cache.set(ej.id, swappedJ);
+          improved = true;
+        }
+      }
+    }
+    if (!improved) break;
+  }
+}
+
+/**
+ * Batch-routes every patch cord on the trainer board as a real-world continuous flexible silicone cable.
+ * Parallel cords sharing an inter-socket alley or cross-board span automatically fan out along their
+ * true perpendicular normal into concentric non-crossing arcs, run a 2-opt crossing-minimization pass,
+ * and allow every cord to be grabbed from anywhere and bent freely across the board.
  */
 export function routeAllWires(
   wires: Array<{
@@ -859,247 +1244,221 @@ export function routeAllWires(
   terminalMap: Record<TerminalId, TerminalGeometry>,
   boardWidth: number = BOARD_WIDTH
 ): Record<string, RoutedWirePath> {
-  const gutterBuckets = new Map<number, Array<{ id: string; sortKey: number }>>();
-  const topBusEntries: Array<{ id: string; sortKey: number }> = [];
-  const botBusEntries: Array<{ id: string; sortKey: number }> = [];
-  const ledMidEntries: Array<{ id: string; sortKey: number }> = [];
+  interface BucketEntry {
+    id: string;
+    sortKey: number;
+    fromG: Point2D;
+    toG: Point2D;
+    kind: 'patch-cord' | 'jumper';
+    nx: number;
+    ny: number;
+    hasCustomOffset: boolean;
+  }
 
-  const pushBucket = (map: Map<number, Array<{ id: string; sortKey: number }>>, key: number, item: { id: string; sortKey: number }) => {
-    const arr = map.get(key);
-    if (arr) arr.push(item);
-    else map.set(key, [item]);
-  };
-
-  const topRow = getTopRowLayout(boardWidth);
-  const isTopBank = (p: Point2D) => p.y < 228;
-  const isBottomBank = (p: Point2D) => p.y > 655;
-  const isRow0Led = (p: Point2D) =>
-    p.x >= topRow.leds.x && p.x <= topRow.leds.x + topRow.leds.width && p.y >= 110 && p.y <= 134;
-
-  // Pass 1: Classify every wire into the vertical gutters and horizontal bus trays it traverses
-  const meta = new Map<
-    string,
-    {
-      from: Point2D;
-      to: Point2D;
-      fromGutterKey?: string;
-      toGutterKey?: string;
-      fromGutterId?: number;
-      toGutterId?: number;
-      busTray?: 'top' | 'bot';
-      usesLedMid?: boolean;
-    }
-  >();
+  const gutterBuckets = new Map<number, BucketEntry[]>();
+  const spanBuckets = new Map<string, BucketEntry[]>();
+  const wireNormalMap = new Map<string, { nx: number; ny: number }>();
 
   for (const w of wires) {
     const fromG = terminalMap[w.from];
     const toG = terminalMap[w.to];
     if (!fromG || !toG) continue;
 
+    const hasCustomOffset = w.controlOffset !== undefined;
+    // Manually bent patch cords are locked strictly to their own two terminals + controlOffset
+    // (fan = 0) so connecting, removing, or bending any other probe NEVER shifts their path.
+    if (hasCustomOffset) continue;
+
     const zFrom = getZifPinGutterInfo(fromG, boardWidth);
     const zTo = getZifPinGutterInfo(toG, boardWidth);
-    const entry: {
-      from: Point2D;
-      to: Point2D;
-      fromGutterKey?: string;
-      toGutterKey?: string;
-      fromGutterId?: number;
-      toGutterId?: number;
-      busTray?: 'top' | 'bot';
-      usesLedMid?: boolean;
-    } = { from: fromG, to: toG };
 
-    if (isRow0Led(fromG) || isRow0Led(toG)) {
-      entry.usesLedMid = true;
-      const ledPt = isRow0Led(fromG) ? fromG : toG;
-      ledMidEntries.push({ id: w.id, sortKey: ledPt.x });
+    // Same inter-socket vertical alley or same-socket power rail
+    if (
+      zFrom &&
+      zTo &&
+      ((zFrom.side !== 'center' && zTo.side !== 'center' && zFrom.gutterId === zTo.gutterId) ||
+        (zFrom.socketIndex === zTo.socketIndex && (zFrom.side === 'center' || zTo.side === 'center')))
+    ) {
+      const pinInfo = zFrom.side === 'center' ? zTo : zFrom;
+      const gid = pinInfo.side === 'center' ? zFrom.socketIndex : pinInfo.gutterId;
+      const entry: BucketEntry = {
+        id: w.id,
+        sortKey: (fromG.y + toG.y) * 0.5 + (fromG.x < toG.x ? -0.1 : 0.1),
+        fromG,
+        toG,
+        kind: w.kind,
+        nx: 1,
+        ny: 0.35,
+        hasCustomOffset,
+      };
+      wireNormalMap.set(w.id, { nx: 1, ny: 0.35 });
+      const arr = gutterBuckets.get(gid);
+      if (arr) arr.push(entry);
+      else gutterBuckets.set(gid, [entry]);
+    } else {
+      // Orient chord left-to-right so downward perpendicular normal n_down = (-uy, ux) has ny >= 0
+      const leftPt = fromG.x <= toG.x ? fromG : toG;
+      const rightPt = fromG.x <= toG.x ? toG : fromG;
+      const cdx = rightPt.x - leftPt.x;
+      const cdy = rightPt.y - leftPt.y;
+      const cLen = Math.max(1, Math.hypot(cdx, cdy));
+      const ux = cdx / cLen;
+      const uy = cdy / cLen;
+      const nx = -uy;
+      const ny = ux;
+
+      const avgY = (fromG.y + toG.y) * 0.5;
+      const avgX = (fromG.x + toG.x) * 0.5;
+      const slopeZone = uy > 0.22 ? 'downRight' : uy < -0.22 ? 'upRight' : 'flat';
+      const yZone = avgY < 320 ? 'upper' : avgY > 515 ? 'lower' : 'mid';
+      const bucketKey = `${yZone}:${slopeZone}`;
+
+      // Project midpoint onto the downward perpendicular normal so parallel diagonal cords sort in true concentric order
+      const perpCoord = avgX * nx + avgY * ny;
+      const entry: BucketEntry = {
+        id: w.id,
+        sortKey: perpCoord,
+        fromG,
+        toG,
+        kind: w.kind,
+        nx,
+        ny,
+        hasCustomOffset,
+      };
+      wireNormalMap.set(w.id, { nx, ny });
+      const arr = spanBuckets.get(bucketKey);
+      if (arr) arr.push(entry);
+      else spanBuckets.set(bucketKey, [entry]);
     }
-
-    if (zFrom && zTo) {
-      if (zFrom.socketIndex === zTo.socketIndex && (zFrom.side === 'center' || zTo.side === 'center')) {
-        const pinInfo = zFrom.side === 'center' ? zTo : zFrom;
-        if (pinInfo.side !== 'center') {
-          entry.fromGutterId = pinInfo.gutterId;
-          entry.fromGutterKey = `${w.id}:from`;
-          pushBucket(gutterBuckets, pinInfo.gutterId, {
-            id: entry.fromGutterKey,
-            sortKey: Math.min(fromG.y, toG.y),
-          });
-        }
-      } else if (zFrom.side !== 'center' && zTo.side !== 'center' && zFrom.gutterId === zTo.gutterId) {
-        if (Math.abs(fromG.y - toG.y) >= 1) {
-          entry.fromGutterId = zFrom.gutterId;
-          entry.fromGutterKey = `${w.id}:from`;
-          // Sort by vertical span so shorter inner connections stay closer to center, avoiding crossings
-          pushBucket(gutterBuckets, zFrom.gutterId, {
-            id: entry.fromGutterKey,
-            sortKey: (fromG.y + toG.y) * 0.5 + (fromG.x < toG.x ? -0.1 : 0.1),
-          });
-        }
-      } else {
-        const fGid =
-          zFrom.side === 'center'
-            ? toG.x >= fromG.x
-              ? zFrom.socketIndex + 1
-              : zFrom.socketIndex
-            : zFrom.gutterId;
-        const tGid =
-          zTo.side === 'center'
-            ? fromG.x >= toG.x
-              ? zTo.socketIndex + 1
-              : zTo.socketIndex
-            : zTo.gutterId;
-        entry.fromGutterId = fGid;
-        entry.toGutterId = tGid;
-        entry.fromGutterKey = `${w.id}:from`;
-        entry.toGutterKey = `${w.id}:to`;
-        pushBucket(gutterBuckets, fGid, { id: entry.fromGutterKey, sortKey: fromG.y });
-        pushBucket(gutterBuckets, tGid, { id: entry.toGutterKey, sortKey: toG.y });
-
-        const avgY = (fromG.y + toG.y) * 0.5 + (w.controlOffset?.dy ?? 0) * 1.4;
-        if (avgY < 455) {
-          entry.busTray = 'top';
-          topBusEntries.push({ id: w.id, sortKey: Math.min(fromG.x, toG.x) * 1000 + Math.abs(toG.x - fromG.x) });
-        } else {
-          entry.busTray = 'bot';
-          botBusEntries.push({ id: w.id, sortKey: Math.min(fromG.x, toG.x) * 1000 + Math.abs(toG.x - fromG.x) });
-        }
-      }
-    } else if ((zFrom && isTopBank(toG)) || (zTo && isTopBank(fromG))) {
-      const zInfo = (zFrom ?? zTo)!;
-      const otherPt = zFrom ? toG : fromG;
-      const zPt = zFrom ? fromG : toG;
-      const gid =
-        zInfo.side === 'center'
-          ? otherPt.x >= zPt.x
-            ? zInfo.socketIndex + 1
-            : zInfo.socketIndex
-          : zInfo.gutterId;
-      entry.busTray = 'top';
-      topBusEntries.push({ id: w.id, sortKey: Math.min(fromG.x, toG.x) * 1000 + Math.abs(toG.x - fromG.x) });
-      if (zFrom) {
-        entry.fromGutterId = gid;
-        entry.fromGutterKey = `${w.id}:from`;
-        pushBucket(gutterBuckets, gid, { id: entry.fromGutterKey, sortKey: zPt.y });
-      } else {
-        entry.toGutterId = gid;
-        entry.toGutterKey = `${w.id}:to`;
-        pushBucket(gutterBuckets, gid, { id: entry.toGutterKey, sortKey: zPt.y });
-      }
-    } else if ((zFrom && isBottomBank(toG)) || (zTo && isBottomBank(fromG))) {
-      const zInfo = (zFrom ?? zTo)!;
-      const otherPt = zFrom ? toG : fromG;
-      const zPt = zFrom ? fromG : toG;
-      const gid =
-        zInfo.side === 'center'
-          ? otherPt.x >= zPt.x
-            ? zInfo.socketIndex + 1
-            : zInfo.socketIndex
-          : zInfo.gutterId;
-      entry.busTray = 'bot';
-      botBusEntries.push({ id: w.id, sortKey: Math.min(fromG.x, toG.x) * 1000 + Math.abs(toG.x - fromG.x) });
-      if (zFrom) {
-        entry.fromGutterId = gid;
-        entry.fromGutterKey = `${w.id}:from`;
-        pushBucket(gutterBuckets, gid, { id: entry.fromGutterKey, sortKey: -zPt.y });
-      } else {
-        entry.toGutterId = gid;
-        entry.toGutterKey = `${w.id}:to`;
-        pushBucket(gutterBuckets, gid, { id: entry.toGutterKey, sortKey: -zPt.y });
-      }
-    } else if (isTopBank(fromG) && isTopBank(toG)) {
-      entry.busTray = 'top';
-      topBusEntries.push({ id: w.id, sortKey: Math.min(fromG.x, toG.x) });
-    } else if (isBottomBank(fromG) && isBottomBank(toG)) {
-      entry.busTray = 'bot';
-      botBusEntries.push({ id: w.id, sortKey: Math.min(fromG.x, toG.x) });
-    }
-
-    meta.set(w.id, entry);
   }
 
-  // Pass 2: Allocate clean parallel tracks inside every gutter and bus tray
-  const gutterOffsets = new Map<string, number>();
+  const fanDxMap = new Map<string, number>();
+  const fanDyMap = new Map<string, number>();
+
   for (const [gid, entries] of gutterBuckets.entries()) {
-    // Outer gutters (0 and 5) have 16px span; inter-socket alleys (1..4) have 34px span
-    const halfSpan = gid === 0 || gid === 5 ? 7 : 15;
-    const allocated = assignOrderedTracks(entries, 4.4, halfSpan);
-    for (const [k, v] of allocated.entries()) {
-      gutterOffsets.set(k, v);
+    const halfSpan = gid === 0 || gid === 5 ? 10 : 17;
+    const allocated = assignOrderedTracks(entries, 6.2, halfSpan);
+    optimizeBucketTrackCrossings(entries, allocated, boardWidth);
+    for (const [id, offset] of allocated.entries()) {
+      fanDxMap.set(id, offset);
+      fanDyMap.set(id, Math.round(offset * 0.35 * 10) / 10);
     }
   }
 
-  const topBusOffsets = assignOrderedTracks(topBusEntries, 3.8, 7.5);
-  const botBusOffsets = assignOrderedTracks(botBusEntries, 3.8, 7.5);
-  const ledMidOffsets = assignOrderedTracks(ledMidEntries, 3.2, 5.5);
+  for (const [, entries] of spanBuckets.entries()) {
+    const allocated = assignOrderedTracks(entries, 9.5, 32);
+    optimizeBucketTrackCrossings(entries, allocated, boardWidth);
+    for (const entry of entries) {
+      const s = allocated.get(entry.id) ?? 0;
+      fanDxMap.set(entry.id, Math.round(s * entry.nx * 10) / 10);
+      fanDyMap.set(entry.id, Math.round(s * entry.ny * 10) / 10);
+    }
+  }
 
-  // Pass 3: Generate crisp rounded-corner orthogonal SVG paths
   const out: Record<string, RoutedWirePath> = {};
+  const placedUnbentMidpoints: Array<{ x: number; y: number }> = [];
+
   for (const w of wires) {
-    const m = meta.get(w.id);
-    if (!m) continue;
+    const fromG = terminalMap[w.from];
+    const toG = terminalMap[w.to];
+    if (!fromG || !toG) continue;
+
+    const isUnbent = w.controlOffset === undefined;
     const ox = w.controlOffset?.dx ?? 0;
     const oy = w.controlOffset?.dy ?? 0;
-    const offsets: CorridorOffsets = {
-      fromGutterDx: m.fromGutterKey ? gutterOffsets.get(m.fromGutterKey) ?? 0 : 0,
-      toGutterDx: m.toGutterKey ? gutterOffsets.get(m.toGutterKey) ?? 0 : 0,
-      busDy:
-        m.busTray === 'top'
-          ? topBusOffsets.get(w.id) ?? 0
-          : m.busTray === 'bot'
-          ? botBusOffsets.get(w.id) ?? 0
-          : 0,
-      ledMidDy: m.usesLedMid ? ledMidOffsets.get(w.id) ?? 0 : 0,
-    };
+    let fanDx = isUnbent ? (fanDxMap.get(w.id) ?? 0) : 0;
+    let fanDy = isUnbent ? (fanDyMap.get(w.id) ?? 0) : 0;
 
-    const { points, isHorizontalChannel } = buildOrthogonalWaypoints(
-      m.from,
-      m.to,
-      boardWidth,
+    let routed = buildFlexiblePatchCordCurve(
+      fromG,
+      toG,
+      w.kind,
       ox,
       oy,
-      offsets
+      fanDx,
+      fanDy,
+      boardWidth
     );
-    const d = polylineToRoundedPath(points, 6);
-    const mid = getPolylineMidpoint(points);
-    out[w.id] = {
-      d,
-      points,
-      midX: mid.x,
-      midY: mid.y,
-      isHorizontalChannel,
-    };
+
+    // Cross-bucket apex de-stacking: ensure two unbent cords from different buckets never stack their midpoints
+    if (isUnbent && placedUnbentMidpoints.length > 0) {
+      const isColliding = (mx: number, my: number) =>
+        placedUnbentMidpoints.some((p) => Math.hypot(p.x - mx, p.y - my) < 6.4);
+      if (isColliding(routed.midX, routed.midY)) {
+        const norm = wireNormalMap.get(w.id) ?? { nx: 0, ny: 1 };
+        const candidateSteps = [8, -8, 15, -15];
+        for (const step of candidateSteps) {
+          const candFanDx = Math.round((fanDx + step * norm.nx) * 10) / 10;
+          const candFanDy = Math.round((fanDy + step * norm.ny) * 10) / 10;
+          const cand = buildFlexiblePatchCordCurve(
+            fromG,
+            toG,
+            w.kind,
+            ox,
+            oy,
+            candFanDx,
+            candFanDy,
+            boardWidth
+          );
+          if (!isColliding(cand.midX, cand.midY)) {
+            routed = cand;
+            fanDx = candFanDx;
+            fanDy = candFanDy;
+            break;
+          }
+        }
+      }
+      placedUnbentMidpoints.push({ x: routed.midX, y: routed.midY });
+    }
+
+    out[w.id] = routed;
   }
 
   return out;
 }
 
 /**
- * Computes a single orthogonal rounded-corner wire path (used for live wiring preview and single-wire helpers).
+ * Computes a single realistic curved patch cord path (used for live wiring preview and single-wire helpers).
  */
 export function computeWirePath(
   from: { x: number; y: number },
   to: { x: number; y: number },
-  _kind: 'patch-cord' | 'jumper',
+  kind: 'patch-cord' | 'jumper',
   indexSeed = 0,
   customOffset?: { dx: number; dy: number },
   existingObstacles?: WireObstacle[],
   boardWidth: number = BOARD_WIDTH
-): { d: string; midX: number; midY: number } {
+): { d: string; midX: number; midY: number; sampledPoints: Point2D[] } {
   const ox = customOffset?.dx ?? 0;
   const oy = customOffset?.dy ?? 0;
-  const baseLane = indexSeed === 0 ? 0 : ((indexSeed % 7) - 3) * 3.0;
+  const baseFan = indexSeed === 0 ? 0 : ((indexSeed % 7) - 3) * 4.5;
+
+  const leftPt = from.x <= to.x ? from : to;
+  const rightPt = from.x <= to.x ? to : from;
+  const cdx = rightPt.x - leftPt.x;
+  const cdy = rightPt.y - leftPt.y;
+  const cLen = Math.max(1, Math.hypot(cdx, cdy));
+  const nx = -(cdy / cLen);
+  const ny = cdx / cLen;
 
   const evaluateCandidate = (extraShift: number) => {
-    const lane = baseLane + extraShift;
-    const { points } = buildOrthogonalWaypoints(from, to, boardWidth, ox, oy, {
-      fromGutterDx: lane,
-      toGutterDx: lane,
-      busDy: lane * 0.85,
-    });
-    const d = polylineToRoundedPath(points, 6);
-    const mid = getPolylineMidpoint(points);
-    return { d, midX: mid.x, midY: mid.y };
+    const fan = baseFan + extraShift;
+    const curved = buildFlexiblePatchCordCurve(
+      from,
+      to,
+      kind,
+      ox,
+      oy,
+      fan * nx,
+      fan * ny,
+      boardWidth
+    );
+    return {
+      d: curved.d,
+      midX: curved.midX,
+      midY: curved.midY,
+      sampledPoints: curved.sampledPoints,
+    };
   };
 
   let best = evaluateCandidate(0);
@@ -1129,7 +1488,7 @@ export function computeWirePath(
 }
 
 /**
- * Computes a gentle, bounded guidance offset from the user's mouse path while routing a patch cord.
+ * Computes a natural free-form guidance offset from the user's mouse path while routing a patch cord.
  */
 export function computeMouseGuidanceOffset(
   from: { x: number; y: number },
@@ -1159,12 +1518,13 @@ export function computeMouseGuidanceOffset(
   const avgY = sumY / midPoints.length;
 
   const base = computeWirePath(from, to, 'patch-cord', 0, undefined, undefined, boardWidth);
-  const rawDx = (avgX - base.midX) * 0.25;
-  const rawDy = (avgY - base.midY) * 0.25;
+  const rawDx = (avgX - base.midX) * 0.35;
+  const rawDy = (avgY - base.midY) * 0.35;
 
-  const dx = Math.round(Math.max(-24, Math.min(24, rawDx)));
-  const dy = Math.round(Math.max(-24, Math.min(24, rawDy)));
+  const dx = Math.round(Math.max(-36, Math.min(36, rawDx)));
+  const dy = Math.round(Math.max(-36, Math.min(36, rawDy)));
 
   if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return undefined;
   return { dx, dy };
 }
+

@@ -64,11 +64,20 @@ export class DigitalSimulationEngine {
   private simTimeNs = 0;
   private icRuntime = new Map<string, ICInstanceRuntimeState>();
   private lastICDriven = new Map<string, Record<number, LogicLevel>>();
+  private cachedNetlistKey: string | null = null;
+  private cachedNetlist: ReturnType<typeof buildNetlist> | null = null;
+  private netlistBuildCount = 0;
 
   public resetRuntime(): void {
     this.simTimeNs = 0;
     this.icRuntime.clear();
     this.lastICDriven.clear();
+    this.cachedNetlistKey = null;
+    this.cachedNetlist = null;
+  }
+
+  public getNetlistBuildCount(): number {
+    return this.netlistBuildCount;
   }
 
   public getRuntimeStates(): Record<string, ICInstanceRuntimeState> {
@@ -87,7 +96,14 @@ export class DigitalSimulationEngine {
   }
 
   public step(circuit: CircuitSnapshot): SimulationSnapshot {
-    const netlist = buildNetlist(circuit.wires);
+    const netlistKey = circuit.wires.map((w) => `${w.id}:${w.from}:${w.to}`).join('|');
+    let netlist = this.cachedNetlist;
+    if (!netlist || this.cachedNetlistKey !== netlistKey) {
+      netlist = buildNetlist(circuit.wires);
+      this.cachedNetlistKey = netlistKey;
+      this.cachedNetlist = netlist;
+      this.netlistBuildCount += 1;
+    }
     const diagnostics: DiagnosticIssue[] = [];
 
     // Reconcile IC runtime map with currently placed ICs

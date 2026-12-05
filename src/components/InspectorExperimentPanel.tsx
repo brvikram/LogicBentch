@@ -58,18 +58,15 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
     setActiveView('experiments');
   };
 
-  const handleTryRow = (table: ExperimentTruthTableSection, row: ExperimentTableRow) => {
+  const handleTryRow = async (table: ExperimentTruthTableSection, row: ExperimentTableRow) => {
     if (!row.testInputs) return;
     const swUpdates = parseSwitchInputs(row.testInputs);
-    setSwitchesBatch(swUpdates);
-    setTimeout(() => {
-      const latestSim = useLabStore.getState().simulation;
-      const evalRes = evaluateTruthTableRow(row, latestSim, table.outputColumns);
-      setRecordedRows((prev) => ({
-        ...prev,
-        [`${table.id}:${row.id}`]: evalRes,
-      }));
-    }, 65);
+    const exactSnapshot = await setSwitchesBatch(swUpdates);
+    const evalRes = evaluateTruthTableRow(row, exactSnapshot, table.outputColumns);
+    setRecordedRows((prev) => ({
+      ...prev,
+      [`${table.id}:${row.id}`]: evalRes,
+    }));
   };
 
   const handleTestAllRows = async (table: ExperimentTruthTableSection) => {
@@ -79,29 +76,21 @@ export const InspectorExperimentPanel: React.FC<InspectorExperimentPanelProps> =
     try {
       for (const row of testableRows) {
         const swUpdates = parseSwitchInputs(row.testInputs);
-        setSwitchesBatch(swUpdates);
-        await new Promise<void>((resolve) => {
-          setTimeout(() => {
-            const latestSim = useLabStore.getState().simulation;
-            const evalRes = evaluateTruthTableRow(row, latestSim, table.outputColumns);
-            setRecordedRows((prev) => ({
-              ...prev,
-              [`${table.id}:${row.id}`]: evalRes,
-            }));
-            resolve();
-          }, 70);
-        });
+        const exactSnapshot = await setSwitchesBatch(swUpdates);
+        const evalRes = evaluateTruthTableRow(row, exactSnapshot, table.outputColumns);
+        setRecordedRows((prev) => ({
+          ...prev,
+          [`${table.id}:${row.id}`]: evalRes,
+        }));
       }
     } finally {
       setRunningTableId(null);
     }
   };
 
-  const handlePulseClock = () => {
-    triggerManualClockPress(true);
-    setTimeout(() => {
-      triggerManualClockPress(false);
-    }, 65);
+  const handlePulseClock = async () => {
+    await triggerManualClockPress(true);
+    await triggerManualClockPress(false);
   };
 
   return (

@@ -335,7 +335,7 @@ export const AboutView: React.FC = () => {
                         Unlabeled pins requiring manual probing
                       </div>
                       <div className="col-span-5 text-[12.5px] font-medium text-ink leading-relaxed">
-                        Pin names, live 0/1 states &amp; trace isolation
+                        Pin names, live 0/1 states &amp; hardware checks
                       </div>
                     </div>
 

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
+  Cable,
   CheckCircle2,
   ChevronDown,
   Cpu,
@@ -11,6 +13,7 @@ import {
   RotateCcw,
   Redo2,
   Search,
+  ShieldCheck,
   Trash2,
   Undo2,
   X,
@@ -201,6 +204,8 @@ interface TrainerWorkspaceProps {
 
 export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExport }) => {
   const project = useLabStore((s) => s.project);
+  const previousStudentProjectId = useLabStore((s) => s.previousStudentProjectId);
+  const openProjectById = useLabStore((s) => s.openProjectById);
   const simulation = useLabStore((s) => s.simulation);
   const undoStack = useLabStore((s) => s.undoStack);
   const redoStack = useLabStore((s) => s.redoStack);
@@ -307,13 +312,13 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
       return { adaptiveBoardWidth: BOARD_WIDTH, boardContainerStyle: undefined };
     }
     const stagePad = 8; // p-1 (4px each side)
-    const framePad = 14; // TrainerBoardSVG p-1.5 (6px*2) + 2px border
+    const framePad = 10; // TrainerBoardSVG p-1 (4px*2) + 2px border
     const availW = Math.max(320, stageBox.width - stagePad - framePad);
     const availH = Math.max(200, stageBox.height - stagePad - framePad);
-    // Compute exact SVG viewBox width that matches stage height while staying within [1400..1760]
-    // so horizontal spacing expands proportionally without stretching any chip, switch, or glyph.
+    // Compute SVG viewBox width that matches stage height cleanly within [1400..1740]
+    // so horizontal expansion enlarges internal hardware components proportionally without stretching.
     const desiredW = Math.floor(BOARD_HEIGHT * (availW / availH));
-    const width = Math.max(BOARD_WIDTH, Math.min(1760, desiredW));
+    const width = Math.max(BOARD_WIDTH, Math.min(1740, desiredW));
     const aspect = width / BOARD_HEIGHT;
     const svgW = Math.floor(Math.min(availW, availH * aspect));
     const svgH = Math.floor(svgW / aspect);
@@ -649,7 +654,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
       {/* Compact Single-Row Instrument Bench Toolbar — comfortably inset from edges */}
       <div
         data-testid="bench-toolbar"
-        className="bg-surface border-b border-ink/10 px-5 sm:px-7 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 shrink-0"
+        className="bg-surface border-b border-ink/10 px-4 sm:px-5 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 shrink-0"
       >
         {/* Project & IC Search + Insertion Controls */}
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 min-w-0">
@@ -658,10 +663,10 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             aria-label="Current project name"
             value={project.name}
             onChange={(e) => renameProject(e.target.value)}
-            className="px-2 py-1 text-xs font-mono font-medium bg-canvas border border-ink/15 rounded-[4px] text-ink w-28 xl:w-36 shrink-0 focus:outline-none focus:border-accent"
+            className="px-2 py-[3px] text-[11px] font-mono font-medium bg-canvas border border-ink/15 rounded-[4px] text-ink w-28 xl:w-36 shrink-0 focus:outline-none focus:border-accent"
           />
 
-          <div className="h-4 w-px bg-ink/15 shrink-0" />
+          <div className="h-3.5 w-px bg-ink/15 shrink-0" />
 
           {/* Interactive IC Search Bar + Visual DIP Card Popover */}
           <div ref={icSearchContainerRef} className="relative shrink-0" data-testid="ic-search-container">
@@ -670,13 +675,13 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                 setIcSearchOpen(true);
                 setTimeout(() => icSearchInputRef.current?.focus(), 10);
               }}
-              className={`flex items-center gap-1.5 px-2 py-1 bg-canvas border rounded-[4px] text-xs cursor-pointer transition-colors w-[180px] sm:w-[210px] xl:w-[235px] ${
+              className={`flex items-center gap-1.5 px-2 py-[3px] bg-canvas border rounded-[4px] text-[11px] cursor-pointer transition-colors w-[180px] sm:w-[210px] xl:w-[235px] ${
                 icSearchOpen
                   ? 'border-accent ring-1 ring-accent'
                   : 'border-ink/15 hover:border-accent'
               }`}
             >
-              <Search className="w-3.5 h-3.5 text-ink/60 shrink-0" />
+              <Search className="w-3 h-3 text-ink/60 shrink-0" />
               {icSearchOpen ? (
                 <input
                   ref={icSearchInputRef}
@@ -796,7 +801,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
               title={`Insert IC ${quickICPart} into Soc-${idx + 1}`}
               aria-label={`Insert ${quickICPart} into Soc-${idx + 1}`}
               onClick={() => insertIC(quickICPart, { kind: 'zif', socketId: sockId })}
-              className="px-2 py-1 text-[11px] font-mono font-semibold bg-canvas border border-ink/20 text-ink rounded-[4px] hover:border-accent disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-2 py-[3px] text-[10.5px] font-mono font-semibold bg-canvas border border-ink/20 text-ink rounded-[4px] hover:border-accent disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
             >
               +Soc{idx + 1}
             </button>
@@ -808,7 +813,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             title={`Insert IC ${quickICPart} into Soc-5 (14/16/24-pin)`}
             aria-label={`Insert ${quickICPart} into Soc-5`}
             onClick={() => insertIC(quickICPart, { kind: 'zif', socketId: 'ZIF5' })}
-            className="px-2 py-1 text-[11px] font-mono font-semibold bg-accent text-white rounded-[4px] hover:bg-accent-hover disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-2 py-[3px] text-[10.5px] font-mono font-semibold bg-accent text-white rounded-[4px] hover:bg-accent-hover disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
           >
             +Soc5
           </button>
@@ -816,8 +821,8 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
 
         {/* Patch Cord Color & Bench Actions */}
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
-          <div className="flex items-center gap-1 bg-canvas border border-ink/15 rounded-[4px] px-1.5 py-1">
-            <span className="text-[11px] font-mono text-ink/60 mr-0.5 hidden xl:inline">Cord:</span>
+          <div className="flex items-center gap-1 bg-canvas border border-ink/15 rounded-[4px] px-1.5 py-[3px]">
+            <span className="text-[10.5px] font-mono text-ink/60 mr-0.5 hidden xl:inline">Cord:</span>
             {wireColors.map((c) => {
               const active = selectedWireColor === c;
               return (
@@ -828,7 +833,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                   aria-label={`Select ${WIRE_COLOR_HEX[c].label} patch cord`}
                   onClick={() => setSelectedWireColor(c)}
                   className={`w-3.5 h-3.5 rounded-full border transition-transform cursor-pointer ${
-                    active ? 'scale-115 ring-2 ring-accent border-white' : 'border-ink/30'
+                    active ? 'scale-110 ring-2 ring-accent border-white' : 'border-ink/30'
                   }`}
                   style={{ backgroundColor: WIRE_COLOR_HEX[c].stroke }}
                 />
@@ -842,7 +847,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             disabled={undoStack.length === 0}
             aria-label="Undo circuit edit"
             title="Undo (Ctrl+Z)"
-            className="p-1.5 bg-canvas border border-ink/15 rounded-[4px] text-ink hover:border-accent disabled:opacity-40 cursor-pointer"
+            className="p-1 bg-canvas border border-ink/15 rounded-[4px] text-ink hover:border-accent disabled:opacity-40 cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -852,7 +857,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             disabled={redoStack.length === 0}
             aria-label="Redo circuit edit"
             title="Redo (Ctrl+Shift+Z)"
-            className="p-1.5 bg-canvas border border-ink/15 rounded-[4px] text-ink hover:border-accent disabled:opacity-40 cursor-pointer"
+            className="p-1 bg-canvas border border-ink/15 rounded-[4px] text-ink hover:border-accent disabled:opacity-40 cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" />
           </button>
@@ -861,13 +866,27 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             onClick={() => setShowResetConfirmModal(true)}
             aria-label="Reset trainer circuit"
             title="Reset Trainer Circuit"
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono uppercase bg-canvas border border-ink/15 rounded-[4px] text-ink hover:border-accent whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-[3px] text-[10.5px] font-mono uppercase bg-canvas border border-ink/15 rounded-[4px] text-ink hover:border-accent whitespace-nowrap cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3 h-3" />
             Reset
           </button>
+          {previousStudentProjectId &&
+            previousStudentProjectId !== project.id &&
+            project.id.startsWith('proj_preset_') && (
+              <button
+                type="button"
+                data-testid="return-student-bench-btn"
+                onClick={() => void openProjectById(previousStudentProjectId)}
+                title="Switch back to your student circuit project"
+                className="inline-flex items-center gap-1 px-2 py-[3px] text-[10.5px] font-mono font-semibold bg-canvas border border-accent/60 rounded-[4px] text-accent hover:bg-accent hover:text-white whitespace-nowrap cursor-pointer transition-colors"
+              >
+                ← My Bench
+              </button>
+            )}
           <button
             type="button"
+            data-testid="download-json-btn"
             onClick={() => {
               if (onSaveAndExport) {
                 onSaveAndExport();
@@ -879,10 +898,10 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
               }
             }}
             aria-label="Save project locally and download JSON"
-            title="Save project locally & download .logicbench.json file to your computer"
-            className="inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-mono font-bold uppercase bg-accent text-white rounded-[4px] hover:bg-accent-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            title="Save project and download .logicbench.json file"
+            className="inline-flex items-center gap-1.5 px-2.5 py-[3px] text-[10.5px] font-mono font-bold uppercase bg-accent text-white rounded-[4px] hover:bg-accent-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3 h-3" />
             <span>Save Project</span>
           </button>
         </div>
@@ -896,6 +915,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
           data-testid="trainer-board-stage"
           className="relative flex-1 min-w-0 min-h-0 overflow-auto lg:overflow-hidden p-1 flex items-start lg:items-center justify-center bg-canvas"
         >
+
           {/* Floating non-shifting placement error notice (never pushes board down) */}
           {placementError && (
             <div
@@ -929,69 +949,96 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
           data-testid="inspector-panel"
           data-collapsed={inspectorCollapsed ? 'true' : 'false'}
           aria-label={inspectorCollapsed ? 'Minimized Engineering Inspector' : 'Engineering Inspector'}
-          className={`shrink-0 border-t lg:border-t-0 lg:border-l border-ink/10 flex flex-col overflow-hidden transition-all duration-200 ease-out text-ink ${
+          className={`shrink-0 border-t lg:border-t-0 lg:border-l border-ink/10 flex flex-col overflow-hidden transition-[background-color,border-color] duration-150 text-ink ${
             inspectorCollapsed
-              ? 'w-full h-11 lg:w-11 lg:h-full bg-canvas'
+              ? 'w-full h-12 lg:w-12 lg:h-full bg-surface'
               : 'w-full h-72 lg:w-80 lg:h-full bg-surface'
           }`}
         >
           {inspectorCollapsed ? (
-            <div className="w-full h-full flex lg:flex-col items-center justify-between lg:justify-start py-1.5 lg:py-2.5 px-3 lg:px-1.5 gap-3">
+            <div className="w-full h-full flex lg:flex-col items-center justify-between lg:justify-start py-1.5 lg:py-2.5 px-2.5 lg:px-1.5 gap-2">
               <button
                 type="button"
                 data-testid="expand-inspector-btn"
                 onClick={() => setInspectorCollapsed(false)}
-                title="Expand Utility Panel"
+                title="Expand Inspector Panel"
                 aria-label="Expand Inspector Panel"
-                className="p-1.5 rounded-[4px] bg-accent text-white hover:bg-accent-hover transition-colors cursor-pointer shrink-0"
+                className="w-8 h-8 flex items-center justify-center rounded-[4px] bg-accent text-white hover:bg-accent-hover transition-colors cursor-pointer shrink-0"
               >
                 <PanelRightOpen className="w-4 h-4" />
               </button>
 
-              <div className="flex lg:flex-col items-center gap-1.5 text-[10px] font-mono text-ink">
+              <div className="hidden lg:block w-6 h-px bg-ink/15 my-0.5 shrink-0" />
+
+              <div className="flex lg:flex-col items-center gap-1.5 text-[10px] font-mono tabular-nums text-ink">
                 <button
                   type="button"
                   onClick={() => {
                     setInspectorTab('diagnostics');
                     setInspectorCollapsed(false);
                   }}
-                  title={`Checks (${errorCount + warnCount})`}
-                  className="px-1.5 py-1 rounded-[2px] bg-surface border border-ink/15 hover:border-accent font-semibold cursor-pointer"
+                  title={`Electrical Checks (${errorCount} errors, ${warnCount} warnings)`}
+                  aria-label={`Open Checks (${errorCount + warnCount})`}
+                  className={`w-9 py-1.5 rounded-[4px] border flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                    errorCount > 0
+                      ? 'bg-accent/12 border-accent/40 text-accent'
+                      : 'bg-canvas border-ink/12 text-ink/75 hover:border-accent hover:text-ink'
+                  }`}
                 >
-                  C:{errorCount + warnCount}
+                  {errorCount > 0 ? (
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                  ) : (
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                  )}
+                  <span className="font-bold leading-none">{errorCount + warnCount}</span>
                 </button>
+
                 <button
                   type="button"
                   onClick={() => {
                     setInspectorTab('ic');
                     setInspectorCollapsed(false);
                   }}
-                  title={loadedExperiment ? 'Experiment Truth Table & ICs' : `ICs (${circuit.placedICs.length})`}
-                  className="px-1.5 py-1 rounded-[2px] bg-surface border border-ink/15 hover:border-accent font-semibold cursor-pointer"
+                  title={loadedExperiment ? 'Experiment Truth Table & ICs' : `Installed ICs (${circuit.placedICs.length})`}
+                  aria-label={`Open ICs (${circuit.placedICs.length})`}
+                  className={`w-9 py-1.5 rounded-[4px] border flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                    loadedExperiment
+                      ? 'bg-canvas border-accent/45 text-accent'
+                      : 'bg-canvas border-ink/12 text-ink/75 hover:border-accent hover:text-ink'
+                  }`}
                 >
-                  {loadedExperiment ? 'LAB' : `IC:${circuit.placedICs.length}`}
+                  <Cpu className="w-3.5 h-3.5" />
+                  <span className="font-bold leading-none">
+                    {loadedExperiment ? 'LAB' : circuit.placedICs.length}
+                  </span>
                 </button>
+
                 <button
                   type="button"
                   onClick={() => {
                     setInspectorTab('wires');
                     setInspectorCollapsed(false);
                   }}
-                  title={`Wires (${circuit.wires.length})`}
-                  className="px-1.5 py-1 rounded-[2px] bg-surface border border-ink/15 hover:border-accent font-semibold cursor-pointer"
+                  title={`Patch Cords (${circuit.wires.length})`}
+                  aria-label={`Open Patch Cords (${circuit.wires.length})`}
+                  className="w-9 py-1.5 rounded-[4px] bg-canvas border border-ink/12 text-ink/75 hover:border-accent hover:text-ink flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer"
                 >
-                  W:{circuit.wires.length}
+                  <Cable className="w-3.5 h-3.5" />
+                  <span className="font-bold leading-none">{circuit.wires.length}</span>
                 </button>
+
                 <button
                   type="button"
                   onClick={() => {
                     setInspectorTab('clock');
                     setInspectorCollapsed(false);
                   }}
-                  title="Timing Parameters"
-                  className="px-1.5 py-1 rounded-[2px] bg-surface border border-ink/15 hover:border-accent font-semibold cursor-pointer"
+                  title="Clock & Pulse Timing"
+                  aria-label="Open Clock & Pulse Timing"
+                  className="w-9 py-1.5 rounded-[4px] bg-canvas border border-ink/12 text-ink/75 hover:border-accent hover:text-ink flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer"
                 >
-                  CLK
+                  <Activity className="w-3.5 h-3.5" />
+                  <span className="font-bold leading-none">CLK</span>
                 </button>
               </div>
             </div>

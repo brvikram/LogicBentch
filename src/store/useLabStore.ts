@@ -9,8 +9,13 @@ import {
   createEmptyCircuit,
   createNewProject,
   deleteProjectById,
+  generateProjectId,
+  listProjectRevisions,
   listStoredProjects,
   loadProjectById,
+  prepareImportedProjectAsCopy,
+  recordProjectRevision,
+  restoreProjectRevision,
   saveProjectToStorage,
 } from '../storage/projectStorage';
 import { buildCircuitFromExperimentPreset } from '../experiments/templates';
@@ -20,6 +25,8 @@ import {
   ICPlacementTarget,
   PlacedIC,
   ProjectDocument,
+  ProjectRevision,
+  SaveProjectResult,
   SimulationSnapshot,
   TerminalId,
   Wire,
@@ -44,6 +51,9 @@ interface LabState {
   resolvedTheme: ResolvedTheme;
   project: ProjectDocument;
   recentProjects: ProjectDocument[];
+  projectRevisions: ProjectRevision[];
+  lastSaveResult: SaveProjectResult | null;
+  previousStudentProjectId: string | null;
   simulation: SimulationSnapshot;
   undoStack: CircuitSnapshot[];
   redoStack: CircuitSnapshot[];
@@ -62,7 +72,6 @@ interface LabState {
   loadedExperimentId: string | null;
   loadedExperimentPartId: string | null;
   loadedExperimentNonce: number;
-  advisorOpen: boolean;
 
   // Actions
   setActiveView: (view: AppView) => void;
@@ -70,7 +79,6 @@ interface LabState {
   syncSystemTheme: (prefersDark: boolean) => void;
   openLibraryForSocket: (socketId: ZIFSocketId) => void;
   clearTargetInsertSocket: () => void;
-  setAdvisorOpen: (open: boolean) => void;
   setSelectedWireColor: (color: WireColor) => void;
   setPendingInsertIC: (partNumber: string | null) => void;
   setSelectedICInstanceId: (id: string | null) => void;
@@ -82,14 +90,14 @@ interface LabState {
   // Circuit & Hardware Actions
   togglePower: () => void;
   toggleSwitch: (index: number) => void;
-  setSwitchesBatch: (updates: Record<number, 0 | 1>) => void;
+  setSwitchesBatch: (updates: Record<number, 0 | 1>) => Promise<SimulationSnapshot>;
 
   // Clock & Pulse Controls
   setClockMode: (mode: 'manual' | 'auto' | 'single-step') => void;
   setClockFrequency: (hz: number) => void;
   setClockDutyCycle: (pct: number) => void;
-  triggerManualClockPress: (pressed: boolean) => void;
-  triggerSingleStepClock: () => void;
+  triggerManualClockPress: (pressed: boolean) => Promise<SimulationSnapshot>;
+  triggerSingleStepClock: () => Promise<SimulationSnapshot>;
   toggleAutoClock: () => void;
   tickAutoClockLevel: (nextLevel: 0 | 1) => void;
 
@@ -116,10 +124,14 @@ interface LabState {
   resetCircuit: () => void;
   newProject: (name?: string) => void;
   renameProject: (name: string) => void;
-  saveCurrentProject: () => Promise<void>;
+  saveCurrentProject: () => Promise<SaveProjectResult>;
   refreshRecentProjects: () => Promise<void>;
   openProjectById: (id: string) => Promise<void>;
-  importProjectDocument: (doc: ProjectDocument) => Promise<void>;
+  restoreRevisionById: (revisionId: string) => Promise<ProjectDocument | null>;
+  importProjectDocument: (
+    doc: ProjectDocument,
+    options?: { mode?: 'copy' | 'overwrite' }
+  ) => Promise<SaveProjectResult>;
   deleteStoredProject: (id: string) => Promise<void>;
   setActiveExperimentId: (id: string) => void;
   setActiveExperimentPartId: (partId: string | null) => void;
@@ -153,6 +165,17 @@ function cloneCircuit(c: CircuitSnapshot): CircuitSnapshot {
   };
 }
 
+function cloneCircuitSignalsOnly(c: CircuitSnapshot): CircuitSnapshot {
+  return {
+    powerOn: c.powerOn,
+    switches: [...c.switches],
+    clock: { ...c.clock },
+    pulse: { ...c.pulse },
+    placedICs: c.placedICs,
+    wires: c.wires,
+  };
+}
+
 const initialProject = createNewProject('Lab Bench 01', 'LogicBench Digital Trainer Circuit');
 
 const emptySimulation: SimulationSnapshot = {
@@ -178,31 +201,85 @@ const emptySimulation: SimulationSnapshot = {
 };
 
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+let autoSavePendingProject: ProjectDocument | null = null;
+let simStepSequence = 0;
 
-function scheduleAutoSave(getState: () => LabState) {
+function scheduleAutoSave(
+  getState: () => LabState,
+  setState: (partial: Partial<LabState>) => void
+) {
+  autoSavePendingProject = getState().project;
   if (autoSaveTimer) clearTimeout(autoSaveTimer);
   autoSaveTimer = setTimeout(() => {
-    const st = getState();
-    void saveProjectToStorage(st.project);
+    autoSaveTimer = null;
+    const projectToSave = autoSavePendingProject ?? getState().project;
+    autoSavePendingProject = null;
+    void saveProjectToStorage(projectToSave, { reason: 'autosave' }).then(async (res) => {
+      setState({ lastSaveResult: res });
+      const [recentProjects, projectRevisions] = await Promise.all([
+        listStoredProjects(),
+        listProjectRevisions(),
+      ]);
+      setState({ recentProjects, projectRevisions });
+    });
   }, 800);
 }
 
-async function runSimulationStep(getState: () => LabState, setState: (partial: Partial<LabState>) => void) {
-  const snapshot = await simRunner.step(getState().project.circuit);
-  setState({ simulation: snapshot });
+async function flushPendingAutoSave(
+  setState: (partial: Partial<LabState>) => void
+): Promise<void> {
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+  const projectToSave = autoSavePendingProject;
+  autoSavePendingProject = null;
+  if (projectToSave) {
+    const res = await saveProjectToStorage(projectToSave, { reason: 'autosave' });
+    setState({ lastSaveResult: res });
+  }
+}
+
+async function runSimulationStepForCircuit(
+  circuit: CircuitSnapshot,
+  setState: (partial: Partial<LabState>) => void
+): Promise<SimulationSnapshot> {
+  const seq = ++simStepSequence;
+  const snapshot = await simRunner.step(cloneCircuit(circuit));
+  if (seq === simStepSequence) {
+    setState({ simulation: snapshot });
+  }
+  return snapshot;
+}
+
+interface CommitOptions {
+  pushHistory?: boolean;
+  preserveTopologyRefs?: boolean;
+  skipAutoSave?: boolean;
 }
 
 export const useLabStore = create<LabState>((set, get) => {
   const commitCircuitChange = (
     updater: (prev: CircuitSnapshot) => CircuitSnapshot,
-    pushHistory = true
-  ) => {
+    optionsOrPushHistory: boolean | CommitOptions = true
+  ): Promise<SimulationSnapshot> => {
+    const opts: CommitOptions =
+      typeof optionsOrPushHistory === 'boolean'
+        ? { pushHistory: optionsOrPushHistory }
+        : optionsOrPushHistory;
+    const pushHistory = opts.pushHistory ?? true;
+    const preserveTopologyRefs = opts.preserveTopologyRefs ?? false;
+    const skipAutoSave = opts.skipAutoSave ?? false;
+
     const st = get();
     const prevCircuit = st.project.circuit;
-    const nextCircuit = updater(cloneCircuit(prevCircuit));
+    const workingCopy = preserveTopologyRefs
+      ? cloneCircuitSignalsOnly(prevCircuit)
+      : cloneCircuit(prevCircuit);
+    const nextCircuit = updater(workingCopy);
     const nextProject: ProjectDocument = {
       ...st.project,
-      updatedAt: new Date().toISOString(),
+      updatedAt: skipAutoSave ? st.project.updatedAt : new Date().toISOString(),
       circuit: nextCircuit,
     };
 
@@ -212,8 +289,10 @@ export const useLabStore = create<LabState>((set, get) => {
       redoStack: pushHistory ? [] : st.redoStack,
     });
 
-    void runSimulationStep(get, set);
-    scheduleAutoSave(get);
+    if (!skipAutoSave) {
+      scheduleAutoSave(get, set);
+    }
+    return runSimulationStepForCircuit(nextCircuit, set);
   };
 
   const initialThemeMode = readStoredThemeMode();
@@ -227,6 +306,9 @@ export const useLabStore = create<LabState>((set, get) => {
     resolvedTheme: initialResolvedTheme,
     project: initialProject,
     recentProjects: [],
+    projectRevisions: [],
+    lastSaveResult: null,
+    previousStudentProjectId: null,
     simulation: emptySimulation,
     undoStack: [],
     redoStack: [],
@@ -244,7 +326,6 @@ export const useLabStore = create<LabState>((set, get) => {
     loadedExperimentId: null,
     loadedExperimentPartId: null,
     loadedExperimentNonce: 0,
-    advisorOpen: false,
 
     setActiveView: (view) =>
       set((state) => ({
@@ -274,7 +355,6 @@ export const useLabStore = create<LabState>((set, get) => {
         wiringFrom: null,
       }),
     clearTargetInsertSocket: () => set({ targetInsertSocketId: null }),
-    setAdvisorOpen: (open) => set({ advisorOpen: open }),
     setSelectedWireColor: (color) => set({ selectedWireColor: color }),
     setPendingInsertIC: (partNumber) => set({ pendingInsertIC: partNumber, placementError: null }),
     setSelectedICInstanceId: (id) => set({ selectedICInstanceId: id }),
@@ -294,122 +374,164 @@ export const useLabStore = create<LabState>((set, get) => {
     clearPlacementError: () => set({ placementError: null }),
 
     togglePower: () => {
-      commitCircuitChange((c) => {
-        c.powerOn = !c.powerOn;
-        if (!c.powerOn) {
-          c.clock.autoRunning = false;
-          c.pulse.running = false;
-        }
-        return c;
-      }, false);
+      void commitCircuitChange(
+        (c) => {
+          c.powerOn = !c.powerOn;
+          if (!c.powerOn) {
+            c.clock.autoRunning = false;
+            c.pulse.running = false;
+          }
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true }
+      );
     },
 
     toggleSwitch: (index) => {
       if (index < 0 || index >= 16) return;
-      commitCircuitChange((c) => {
-        c.switches[index] = c.switches[index] === 1 ? 0 : 1;
-        return c;
-      });
+      void commitCircuitChange(
+        (c) => {
+          c.switches[index] = c.switches[index] === 1 ? 0 : 1;
+          return c;
+        },
+        { pushHistory: true, preserveTopologyRefs: true }
+      );
     },
 
     setSwitchesBatch: (updates) => {
-      commitCircuitChange((c) => {
-        for (const [k, v] of Object.entries(updates)) {
-          const idx = Number(k);
-          if (idx >= 0 && idx < 16) c.switches[idx] = v;
-        }
-        return c;
-      });
+      return commitCircuitChange(
+        (c) => {
+          for (const [k, v] of Object.entries(updates)) {
+            const idx = Number(k);
+            if (idx >= 0 && idx < 16) c.switches[idx] = v;
+          }
+          return c;
+        },
+        { pushHistory: true, preserveTopologyRefs: true }
+      );
     },
 
     setClockMode: (mode) => {
-      commitCircuitChange((c) => {
-        c.clock.mode = mode;
-        if (mode !== 'auto') c.clock.autoRunning = false;
-        return c;
-      }, false);
+      void commitCircuitChange(
+        (c) => {
+          c.clock.mode = mode;
+          if (mode !== 'auto') c.clock.autoRunning = false;
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true }
+      );
     },
 
     setClockFrequency: (hz) => {
-      commitCircuitChange((c) => {
-        c.clock.frequencyHz = Math.max(0.25, Math.min(20, hz));
-        return c;
-      }, false);
+      void commitCircuitChange(
+        (c) => {
+          c.clock.frequencyHz = Math.max(0.25, Math.min(20, hz));
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true }
+      );
     },
 
     setClockDutyCycle: (pct) => {
-      commitCircuitChange((c) => {
-        c.clock.dutyCyclePercent = Math.max(10, Math.min(90, pct));
-        return c;
-      }, false);
+      void commitCircuitChange(
+        (c) => {
+          c.clock.dutyCyclePercent = Math.max(10, Math.min(90, pct));
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true }
+      );
     },
 
     triggerManualClockPress: (pressed) => {
-      commitCircuitChange((c) => {
-        if (!c.powerOn) return c;
-        c.clock.level = pressed ? 1 : 0;
-        return c;
-      }, false);
+      return commitCircuitChange(
+        (c) => {
+          if (!c.powerOn) return c;
+          c.clock.level = pressed ? 1 : 0;
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true, skipAutoSave: true }
+      );
     },
 
     triggerSingleStepClock: () => {
-      commitCircuitChange((c) => {
-        if (!c.powerOn) return c;
-        c.clock.level = c.clock.level === 1 ? 0 : 1;
-        return c;
-      }, false);
+      return commitCircuitChange(
+        (c) => {
+          if (!c.powerOn) return c;
+          c.clock.level = c.clock.level === 1 ? 0 : 1;
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true, skipAutoSave: true }
+      );
     },
 
     toggleAutoClock: () => {
-      commitCircuitChange((c) => {
-        if (!c.powerOn) return c;
-        c.clock.mode = 'auto';
-        c.clock.autoRunning = !c.clock.autoRunning;
-        return c;
-      }, false);
+      void commitCircuitChange(
+        (c) => {
+          if (!c.powerOn) return c;
+          c.clock.mode = 'auto';
+          c.clock.autoRunning = !c.clock.autoRunning;
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true }
+      );
     },
 
     tickAutoClockLevel: (nextLevel) => {
       const st = get();
       if (!st.project.circuit.powerOn || !st.project.circuit.clock.autoRunning) return;
       if (st.project.circuit.clock.level === nextLevel) return;
-      commitCircuitChange((c) => {
-        c.clock.level = nextLevel;
-        return c;
-      }, false);
+      void commitCircuitChange(
+        (c) => {
+          c.clock.level = nextLevel;
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true, skipAutoSave: true }
+      );
     },
 
     togglePulseGenerator: () => {
-      commitCircuitChange((c) => {
-        if (!c.powerOn) return c;
-        c.pulse.running = !c.pulse.running;
-        if (!c.pulse.running) c.pulse.level = 0;
-        return c;
-      }, false);
+      void commitCircuitChange(
+        (c) => {
+          if (!c.powerOn) return c;
+          c.pulse.running = !c.pulse.running;
+          if (!c.pulse.running) c.pulse.level = 0;
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true }
+      );
     },
 
     setPulseFrequency: (hz) => {
-      commitCircuitChange((c) => {
-        c.pulse.frequencyHz = Math.max(0.5, Math.min(25, hz));
-        return c;
-      }, false);
+      void commitCircuitChange(
+        (c) => {
+          c.pulse.frequencyHz = Math.max(0.5, Math.min(25, hz));
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true }
+      );
     },
 
     setPulseDutyCycle: (pct) => {
-      commitCircuitChange((c) => {
-        c.pulse.dutyCyclePercent = Math.max(10, Math.min(90, pct));
-        return c;
-      }, false);
+      void commitCircuitChange(
+        (c) => {
+          c.pulse.dutyCyclePercent = Math.max(10, Math.min(90, pct));
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true }
+      );
     },
 
     tickPulseLevel: (nextLevel) => {
       const st = get();
       if (!st.project.circuit.powerOn || !st.project.circuit.pulse.running) return;
       if (st.project.circuit.pulse.level === nextLevel) return;
-      commitCircuitChange((c) => {
-        c.pulse.level = nextLevel;
-        return c;
-      }, false);
+      void commitCircuitChange(
+        (c) => {
+          c.pulse.level = nextLevel;
+          return c;
+        },
+        { pushHistory: false, preserveTopologyRefs: true, skipAutoSave: true }
+      );
     },
 
     insertIC: (partNumber, target) => {
@@ -453,7 +575,7 @@ export const useLabStore = create<LabState>((set, get) => {
       }
 
       const instanceId = `ic_${partNumber}_${Date.now().toString(36)}`;
-      commitCircuitChange((c) => {
+      void commitCircuitChange((c) => {
         c.placedICs.push({
           instanceId,
           partNumber,
@@ -490,7 +612,7 @@ export const useLabStore = create<LabState>((set, get) => {
         set({ placementError: error });
         return { ok: false, error };
       }
-      commitCircuitChange((c) => {
+      void commitCircuitChange((c) => {
         const target = c.placedICs.find((p) => p.instanceId === instanceId);
         if (target) {
           target.placement = { kind: 'zif', socketId: targetSocketId };
@@ -502,7 +624,7 @@ export const useLabStore = create<LabState>((set, get) => {
     },
 
     removeIC: (instanceId) => {
-      commitCircuitChange((c) => {
+      void commitCircuitChange((c) => {
         c.placedICs = c.placedICs.filter((ic) => ic.instanceId !== instanceId);
         return c;
       });
@@ -544,7 +666,7 @@ export const useLabStore = create<LabState>((set, get) => {
         kind,
       };
 
-      commitCircuitChange((c) => {
+      void commitCircuitChange((c) => {
         c.wires.push(newWire);
         return c;
       });
@@ -554,7 +676,7 @@ export const useLabStore = create<LabState>((set, get) => {
     cancelWiring: () => set({ wiringFrom: null }),
 
     removeWire: (wireId) => {
-      commitCircuitChange((c) => {
+      void commitCircuitChange((c) => {
         c.wires = c.wires.filter((w) => w.id !== wireId);
         return c;
       });
@@ -569,7 +691,7 @@ export const useLabStore = create<LabState>((set, get) => {
     removeWires: (wireIds) => {
       if (wireIds.length === 0) return;
       const idSet = new Set(wireIds);
-      commitCircuitChange((c) => {
+      void commitCircuitChange((c) => {
         c.wires = c.wires.filter((w) => !idSet.has(w.id));
         return c;
       });
@@ -582,13 +704,31 @@ export const useLabStore = create<LabState>((set, get) => {
     },
 
     updateWireOffset: (wireId, dx, dy) => {
-      commitCircuitChange((c) => {
-        const target = c.wires.find((w) => w.id === wireId);
-        if (target) {
-          target.controlOffset = { dx, dy };
-        }
-        return c;
-      }, false);
+      const clampedDx = Math.max(-950, Math.min(950, Math.round(dx)));
+      const clampedDy = Math.max(-950, Math.min(950, Math.round(dy)));
+      const st = get();
+      const prevCircuit = st.project.circuit;
+      let changed = false;
+      const nextWires = prevCircuit.wires.map((w) => {
+        if (w.id !== wireId) return w;
+        if (w.controlOffset?.dx === clampedDx && w.controlOffset?.dy === clampedDy) return w;
+        changed = true;
+        return { ...w, controlOffset: { dx: clampedDx, dy: clampedDy } };
+      });
+      if (!changed) return;
+
+      const nextCircuit: CircuitSnapshot = {
+        ...prevCircuit,
+        wires: nextWires,
+      };
+      set({
+        project: {
+          ...st.project,
+          updatedAt: new Date().toISOString(),
+          circuit: nextCircuit,
+        },
+      });
+      scheduleAutoSave(get, set);
     },
 
     undo: () => {
@@ -609,8 +749,8 @@ export const useLabStore = create<LabState>((set, get) => {
         selectedWireId: null,
         selectedWireIds: [],
       });
-      void runSimulationStep(get, set);
-      scheduleAutoSave(get);
+      void runSimulationStepForCircuit(previous, set);
+      scheduleAutoSave(get, set);
     },
 
     redo: () => {
@@ -631,13 +771,19 @@ export const useLabStore = create<LabState>((set, get) => {
         selectedWireId: null,
         selectedWireIds: [],
       });
-      void runSimulationStep(get, set);
-      scheduleAutoSave(get);
+      void runSimulationStepForCircuit(next, set);
+      scheduleAutoSave(get, set);
     },
 
     resetCircuit: () => {
+      const st = get();
+      if (st.project.circuit.placedICs.length > 0 || st.project.circuit.wires.length > 0) {
+        void recordProjectRevision(st.project, 'before-reset').then(() =>
+          st.refreshRecentProjects()
+        );
+      }
       void simRunner.reset();
-      commitCircuitChange(() => createEmptyCircuit());
+      void commitCircuitChange(() => createEmptyCircuit());
       set({
         wiringFrom: null,
         selectedWireId: null,
@@ -652,6 +798,11 @@ export const useLabStore = create<LabState>((set, get) => {
     },
 
     newProject: (name) => {
+      const st = get();
+      void flushPendingAutoSave(set);
+      if (st.project.circuit.placedICs.length > 0 || st.project.circuit.wires.length > 0) {
+        void saveProjectToStorage(st.project, { reason: 'autosave' });
+      }
       void simRunner.reset();
       const doc = createNewProject(name);
       set({
@@ -669,29 +820,46 @@ export const useLabStore = create<LabState>((set, get) => {
         loadedExperimentPartId: null,
         activeView: 'workspace',
       });
-      void runSimulationStep(get, set);
-      void saveProjectToStorage(doc).then(() => get().refreshRecentProjects());
+      void runSimulationStepForCircuit(doc.circuit, set);
+      void saveProjectToStorage(doc, { reason: 'manual-save' }).then((res) => {
+        set({ lastSaveResult: res });
+        return get().refreshRecentProjects();
+      });
     },
 
     renameProject: (name) => {
       const st = get();
       const updated = { ...st.project, name, updatedAt: new Date().toISOString() };
       set({ project: updated });
-      scheduleAutoSave(get);
+      scheduleAutoSave(get, set);
     },
 
     saveCurrentProject: async () => {
+      await flushPendingAutoSave(set);
       const st = get();
-      await saveProjectToStorage(st.project);
+      const res = await saveProjectToStorage(st.project, { reason: 'manual-save' });
+      set({ lastSaveResult: res });
       await st.refreshRecentProjects();
+      return res;
     },
 
     refreshRecentProjects: async () => {
-      const list = await listStoredProjects();
-      set({ recentProjects: list });
+      const [list, revisions] = await Promise.all([
+        listStoredProjects(),
+        listProjectRevisions(),
+      ]);
+      set({ recentProjects: list, projectRevisions: revisions });
     },
 
     openProjectById: async (id) => {
+      await flushPendingAutoSave(set);
+      const st = get();
+      if (
+        st.project.id !== id &&
+        (st.project.circuit.placedICs.length > 0 || st.project.circuit.wires.length > 0)
+      ) {
+        await saveProjectToStorage(st.project, { reason: 'autosave' });
+      }
       const loaded = await loadProjectById(id);
       if (!loaded) return;
       await simRunner.reset();
@@ -701,30 +869,69 @@ export const useLabStore = create<LabState>((set, get) => {
         redoStack: [],
         wiringFrom: null,
         selectedWireId: null,
-        selectedICInstanceId: null,
-        loadedExperimentId: null,
+        selectedWireIds: [],
+        selectedICInstanceId: loaded.circuit.placedICs[0]?.instanceId ?? null,
+        loadedExperimentId: loaded.activeExperimentId ?? null,
         loadedExperimentPartId: null,
         activeView: 'workspace',
       });
-      await runSimulationStep(get, set);
+      await runSimulationStepForCircuit(loaded.circuit, set);
+      await get().refreshRecentProjects();
     },
 
-    importProjectDocument: async (doc) => {
+    restoreRevisionById: async (revisionId) => {
+      await flushPendingAutoSave(set);
+      const restored = await restoreProjectRevision(revisionId);
+      if (!restored) return null;
       await simRunner.reset();
       set({
-        project: doc,
+        project: restored,
         undoStack: [],
         redoStack: [],
         wiringFrom: null,
         selectedWireId: null,
-        selectedICInstanceId: null,
-        loadedExperimentId: null,
+        selectedWireIds: [],
+        selectedICInstanceId: restored.circuit.placedICs[0]?.instanceId ?? null,
+        loadedExperimentId: restored.activeExperimentId ?? null,
         loadedExperimentPartId: null,
         activeView: 'workspace',
       });
-      await saveProjectToStorage(doc);
       await get().refreshRecentProjects();
-      await runSimulationStep(get, set);
+      await runSimulationStepForCircuit(restored.circuit, set);
+      return restored;
+    },
+
+    importProjectDocument: async (doc, options) => {
+      await flushPendingAutoSave(set);
+      const st = get();
+      // Persist current bench if it has work before switching to imported project
+      if (st.project.circuit.placedICs.length > 0 || st.project.circuit.wires.length > 0) {
+        await saveProjectToStorage(st.project, { reason: 'import' });
+      }
+
+      const existing = await listStoredProjects();
+      const mode = options?.mode ?? 'copy';
+      const targetDoc =
+        mode === 'copy' ? prepareImportedProjectAsCopy(doc, existing) : doc;
+
+      await simRunner.reset();
+      set({
+        project: targetDoc,
+        undoStack: [],
+        redoStack: [],
+        wiringFrom: null,
+        selectedWireId: null,
+        selectedWireIds: [],
+        selectedICInstanceId: targetDoc.circuit.placedICs[0]?.instanceId ?? null,
+        loadedExperimentId: targetDoc.activeExperimentId ?? null,
+        loadedExperimentPartId: null,
+        activeView: 'workspace',
+      });
+      const saveRes = await saveProjectToStorage(targetDoc, { reason: 'import' });
+      set({ lastSaveResult: saveRes });
+      await get().refreshRecentProjects();
+      await runSimulationStepForCircuit(targetDoc.circuit, set);
+      return saveRes;
     },
 
     deleteStoredProject: async (id) => {
@@ -746,30 +953,53 @@ export const useLabStore = create<LabState>((set, get) => {
         },
       };
       set({ project: updated });
-      scheduleAutoSave(get);
+      scheduleAutoSave(get, set);
     },
 
     loadPrebuiltCircuit: async (name, description, preset, experimentId, partId, options) => {
+      await flushPendingAutoSave(set);
       const st = get();
+      const currentHasWork =
+        st.project.circuit.placedICs.length > 0 || st.project.circuit.wires.length > 0;
+      const isCurrentPresetProject = st.project.id.startsWith('proj_preset_');
+
+      // Always save the student's current work and record a revision before opening a reference preset,
+      // and open the reference preset in its own separate project so the student's circuit is never replaced.
+      let nextPreviousStudentProjectId = st.previousStudentProjectId;
+      if (currentHasWork && !isCurrentPresetProject) {
+        await recordProjectRevision(st.project, 'before-preset');
+        await saveProjectToStorage(st.project, { reason: 'before-preset' });
+        nextPreviousStudentProjectId = st.project.id;
+      }
+
       await simRunner.reset();
-      const prevCircuit = cloneCircuit(st.project.circuit);
+      const now = new Date().toISOString();
       const nextCircuit = buildCircuitFromExperimentPreset(preset);
+      const presetProjectId = partId
+        ? `proj_preset_${partId}`
+        : generateProjectId('proj_preset');
+
       const nextProject: ProjectDocument = {
-        ...st.project,
+        schema: 'logicbench-project/v1',
+        id: presetProjectId,
         name,
         description,
-        updatedAt: new Date().toISOString(),
+        createdAt: now,
+        updatedAt: now,
         activeExperimentId: experimentId ?? st.activeExperimentId,
         circuit: nextCircuit,
+        experimentNotes: st.project.experimentNotes ?? {},
       };
+
       set({
         project: nextProject,
+        previousStudentProjectId: nextPreviousStudentProjectId,
         activeExperimentId: experimentId ?? st.activeExperimentId,
         activeExperimentPartId: partId ?? st.activeExperimentPartId,
         loadedExperimentId: experimentId ?? null,
         loadedExperimentPartId: partId ?? null,
         loadedExperimentNonce: st.loadedExperimentNonce + 1,
-        undoStack: [...st.undoStack.slice(-39), prevCircuit],
+        undoStack: [],
         redoStack: [],
         wiringFrom: null,
         selectedWireId: null,
@@ -780,8 +1010,10 @@ export const useLabStore = create<LabState>((set, get) => {
         placementError: null,
         activeView: options?.stayInView ? st.activeView : 'workspace',
       });
-      await runSimulationStep(get, set);
-      scheduleAutoSave(get);
+      await runSimulationStepForCircuit(nextCircuit, set);
+      const saveRes = await saveProjectToStorage(nextProject, { reason: 'before-preset' });
+      set({ lastSaveResult: saveRes });
+      await get().refreshRecentProjects();
     },
   };
 });

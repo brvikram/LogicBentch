@@ -122,18 +122,28 @@ export default function App() {
   }, [activeView, notFoundPath]);
 
   const handleSave = async () => {
-    await saveCurrentProject();
+    const storageResult = await saveCurrentProject();
     const currentProject = useLabStore.getState().project;
     const diskStatus = await saveProjectFileToDisk(currentProject);
-    setSaveToast(
-      diskStatus === 'saved'
-        ? `Saved ${getProjectFileName(currentProject)} to your computer`
-        : 'Saved to browser storage (file save cancelled)'
-    );
+
+    if (!storageResult.ok) {
+      setSaveToast(
+        diskStatus === 'saved'
+          ? `Downloaded ${getProjectFileName(currentProject)}, but browser storage failed: ${storageResult.error ?? 'quota exceeded'}`
+          : `Save failed: ${storageResult.error ?? 'Browser storage unavailable and file export cancelled'}`
+      );
+    } else {
+      setSaveToast(
+        diskStatus === 'saved'
+          ? `Saved to browser storage (${storageResult.backend}) & downloaded ${getProjectFileName(currentProject)}`
+          : `Saved to browser storage (${storageResult.backend}); file download cancelled`
+      );
+    }
+
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
-    toastTimerRef.current = window.setTimeout(() => setSaveToast(null), 3200);
+    toastTimerRef.current = window.setTimeout(() => setSaveToast(null), 4000);
   };
 
   const handleRecoverFromNotFound = (view: AppView) => {

@@ -1,6 +1,9 @@
-import { MANUAL_EXPERIMENTS } from './templates';
+import { DigitalSimulationEngine } from '../simulation/engine';
+import { buildCircuitFromExperimentPreset, MANUAL_EXPERIMENTS } from './templates';
 import {
+  CircuitSnapshot,
   ExperimentCircuitPart,
+  ExperimentPresetCircuit,
   ExperimentTableRow,
   ExperimentTruthTableSection,
   LogicLevel,
@@ -54,7 +57,7 @@ export function parseSwitchInputs(testInputs?: Record<string, 0 | 1>): Record<nu
     if (k.startsWith('SW')) {
       const idx = Number(k.slice(2));
       if (!Number.isNaN(idx) && idx >= 0 && idx < 16) {
-        updates[idx] = v;
+        updates[idx] = v === 1 ? 1 : 0;
       }
     }
   }
@@ -90,7 +93,7 @@ export interface TruthTableRowEvaluation {
 }
 
 /**
- * Evaluates a single truth-table row against the live SimulationSnapshot (supporting
+ * Evaluates a single truth-table row against an exact SimulationSnapshot (supporting
  * both LED output checks and 7-segment display checks).
  */
 export function evaluateTruthTableRow(
@@ -132,4 +135,59 @@ export function evaluateTruthTableRow(
     passed: allMatch,
     observedSummary: observedParts.join(' ') || 'Applied',
   };
+}
+
+/**
+ * Deterministically grades a truth-table row on an isolated circuit copy using a dedicated
+ * simulation step for that exact input, returning both the evaluation and exact snapshot.
+ * Never relies on timers or mutates the caller's live project.
+ */
+export function gradeTruthTableRowDeterministically(
+  row: ExperimentTableRow,
+  baseCircuit: CircuitSnapshot,
+  outputColumnLabels?: Array<{ key: string; label: string }>,
+  engine: DigitalSimulationEngine = new DigitalSimulationEngine()
+): TruthTableRowEvaluation & { snapshot: SimulationSnapshot } {
+  const swUpdates = parseSwitchInputs(row.testInputs);
+  const switchesCopy = [...baseCircuit.switches] as (0 | 1)[];
+  for (const [k, v] of Object.entries(swUpdates)) {
+    const idx = Number(k);
+    if (idx >= 0 && idx < 16) switchesCopy[idx] = v;
+  }
+
+  const circuitForInput: CircuitSnapshot = {
+    ...baseCircuit,
+    switches: switchesCopy,
+  };
+
+  const snapshot = engine.step(circuitForInput);
+  const evaluation = evaluateTruthTableRow(row, snapshot, outputColumnLabels);
+  return {
+    ...evaluation,
+    snapshot,
+  };
+}
+
+/**
+ * Deterministically grades an entire truth-table against a reference preset in an isolated
+ * simulation engine without replacing or mutating the student's current project on the board.
+ */
+export function gradePresetTruthTableIsolated(
+  preset: ExperimentPresetCircuit,
+  table: ExperimentTruthTableSection
+): Record<string, TruthTableRowEvaluation & { snapshot: SimulationSnapshot }> {
+  const engine = new DigitalSimulationEngine();
+  const baseCircuit = buildCircuitFromExperimentPreset(preset);
+  const results: Record<string, TruthTableRowEvaluation & { snapshot: SimulationSnapshot }> = {};
+
+  for (const row of table.rows) {
+    if (!row.testInputs) continue;
+    results[row.id] = gradeTruthTableRowDeterministically(
+      row,
+      baseCircuit,
+      table.outputColumns,
+      engine
+    );
+  }
+  return results;
 }

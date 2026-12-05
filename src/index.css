@@ -236,10 +236,26 @@
   will-change: background-position, filter;
 }
 
+/* Subtle physical thermal dissipation shimmer on actively simulated DIP ICs */
+@keyframes dkt-thermal-breathe {
+  0%, 100% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.dkt-ic-thermal-glow {
+  animation: dkt-thermal-breathe 3.8s ease-in-out infinite;
+  will-change: opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-signal-flow,
   .animate-clock-ring,
-  .ic-logo-shimmer {
+  .ic-logo-shimmer,
+  .dkt-ic-thermal-glow {
     animation: none;
   }
   .ic-logo-shimmer {

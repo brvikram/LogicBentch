@@ -264,4 +264,30 @@ export interface ProjectDocument {
   circuit: CircuitSnapshot;
   activeExperimentId?: string;
   experimentNotes?: Record<string, { observedNotes: string; finalResult: string }>;
+  importedFromId?: string;
 }
+
+export interface ProjectRevision {
+  revisionId: string;
+  projectId: string;
+  projectName: string;
+  savedAt: string;
+  reason:
+    | 'autosave'
+    | 'manual-save'
+    | 'before-overwrite'
+    | 'before-reset'
+    | 'before-preset'
+    | 'import';
+  project: ProjectDocument;
+}
+
+export interface SaveProjectResult {
+  ok: boolean;
+  backend: 'indexeddb' | 'localstorage' | 'none';
+  project: ProjectDocument;
+  revisionId?: string;
+  warning?: string;
+  error?: string;
+}
+

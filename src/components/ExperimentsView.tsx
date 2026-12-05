@@ -14,14 +14,22 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { decodeSevenSegState } from '../experiments/liveChecker';
-import { MANUAL_EXPERIMENTS } from '../experiments/templates';
+import {
+  decodeSevenSegState,
+  gradeTruthTableRowDeterministically,
+  parseSwitchInputs,
+} from '../experiments/liveChecker';
+import {
+  buildCircuitFromExperimentPreset,
+  MANUAL_EXPERIMENTS,
+} from '../experiments/templates';
 import { useLabStore } from '../store/useLabStore';
 import {
   ExperimentGroup,
   ExperimentTableRow,
   ExperimentTruthTableSection,
   LogicLevel,
+  SimulationSnapshot,
 } from '../types/circuit';
 import { LogicText } from './LogicLabel';
 
@@ -98,7 +106,7 @@ export const ExperimentsView: React.FC = () => {
     project.circuit.wires.length > 0 &&
     part.requiredICs.every((icPart) => (installedPartCounts.get(icPart) ?? 0) > 0);
 
-  const ensureCircuitLoaded = async (stayInView: boolean) => {
+  const ensureCircuitLoadedInSeparateProject = async (stayInView: boolean) => {
     const latest = useLabStore.getState();
     const alreadyLoaded =
       latest.project.name === expectedProjectName &&
@@ -139,16 +147,10 @@ export const ExperimentsView: React.FC = () => {
   const handleTryRowOnTrainer = async (row: ExperimentTableRow) => {
     setLoadingPreset(true);
     try {
-      await ensureCircuitLoaded(true);
+      await ensureCircuitLoadedInSeparateProject(true);
       if (row.testInputs) {
-        const swUpdates: Record<number, 0 | 1> = {};
-        for (const [k, v] of Object.entries(row.testInputs)) {
-          if (k.startsWith('SW')) {
-            const idx = Number(k.slice(2));
-            if (!Number.isNaN(idx)) swUpdates[idx] = v;
-          }
-        }
-        setSwitchesBatch(swUpdates);
+        const swUpdates = parseSwitchInputs(row.testInputs);
+        await setSwitchesBatch(swUpdates);
       }
       setActiveView('workspace');
     } finally {
@@ -156,68 +158,70 @@ export const ExperimentsView: React.FC = () => {
     }
   };
 
-  const sampleSingleRow = async (
+  const evaluateRowFromExactSnapshot = (
     tableId: string,
     row: ExperimentTableRow,
-    autoLoad = true
-  ): Promise<void> => {
-    if (!row.testInputs) return;
-    if (autoLoad) {
-      await ensureCircuitLoaded(true);
+    exactSim: SimulationSnapshot
+  ) => {
+    const key = `${part.id}:${tableId}:${row.id}`;
+
+    if (row.expectedDisplay !== undefined) {
+      const decoded = decodeSevenSegState(exactSim.displays.DISP1);
+      const passed = exactSim.powerOn && decoded.label === row.expectedDisplay;
+      setRecordedRows((prev) => ({
+        ...prev,
+        [key]: {
+          observedSummary: exactSim.powerOn ? `Display = ${decoded.label}` : 'Power OFF',
+          passed,
+        },
+      }));
+      return;
     }
 
-    return new Promise((resolve) => {
-      const swUpdates: Record<number, 0 | 1> = {};
-      for (const [k, v] of Object.entries(row.testInputs ?? {})) {
-        if (k.startsWith('SW')) {
-          const idx = Number(k.slice(2));
-          if (!Number.isNaN(idx)) swUpdates[idx] = v;
-        }
+    const expected = row.testExpected ?? {};
+    const observedParts: string[] = [];
+    let allMatch = exactSim.powerOn && Object.keys(expected).length > 0;
+    for (const [k, expVal] of Object.entries(expected)) {
+      if (k.startsWith('LED')) {
+        const idx = Number(k.slice(3));
+        const actual: LogicLevel = exactSim.ledStates[idx] ?? 'Z';
+        observedParts.push(`L${idx}=${actual}`);
+        if (expVal !== 'X' && actual !== expVal) allMatch = false;
       }
-      setSwitchesBatch(swUpdates);
+    }
 
-      setTimeout(() => {
-        const latestSim = useLabStore.getState().simulation;
-        const key = `${part.id}:${tableId}:${row.id}`;
+    setRecordedRows((prev) => ({
+      ...prev,
+      [key]: {
+        observedSummary: exactSim.powerOn
+          ? observedParts.join(', ') || 'Applied'
+          : 'Power OFF',
+        passed: allMatch,
+      },
+    }));
+  };
 
-        if (row.expectedDisplay !== undefined) {
-          const decoded = decodeSevenSegState(latestSim.displays.DISP1);
-          const passed = latestSim.powerOn && decoded.label === row.expectedDisplay;
-          setRecordedRows((prev) => ({
-            ...prev,
-            [key]: {
-              observedSummary: latestSim.powerOn ? `Display = ${decoded.label}` : 'Power OFF',
-              passed,
-            },
-          }));
-          resolve();
-          return;
-        }
+  const sampleSingleRow = async (
+    tableId: string,
+    row: ExperimentTableRow
+  ): Promise<void> => {
+    if (!row.testInputs) return;
 
-        const expected = row.testExpected ?? {};
-        const observedParts: string[] = [];
-        let allMatch = latestSim.powerOn && Object.keys(expected).length > 0;
-        for (const [k, expVal] of Object.entries(expected)) {
-          if (k.startsWith('LED')) {
-            const idx = Number(k.slice(3));
-            const actual: LogicLevel = latestSim.ledStates[idx] ?? 'Z';
-            observedParts.push(`L${idx}=${actual}`);
-            if (expVal !== 'X' && actual !== expVal) allMatch = false;
-          }
-        }
+    // If this reference preset is currently active on the bench, step it and grade the exact snapshot returned.
+    // Otherwise, evaluate the reference preset in an isolated sandbox circuit so we never overwrite the student's current circuit.
+    if (isCircuitLoaded) {
+      const swUpdates = parseSwitchInputs(row.testInputs);
+      const exactSnapshot = await setSwitchesBatch(swUpdates);
+      evaluateRowFromExactSnapshot(tableId, row, exactSnapshot);
+      return;
+    }
 
-        setRecordedRows((prev) => ({
-          ...prev,
-          [key]: {
-            observedSummary: latestSim.powerOn
-              ? observedParts.join(', ') || 'Applied'
-              : 'Power OFF',
-            passed: allMatch,
-          },
-        }));
-        resolve();
-      }, 65);
-    });
+    const sandboxCircuit = buildCircuitFromExperimentPreset(part.preset);
+    const { snapshot: exactSnapshot } = gradeTruthTableRowDeterministically(
+      row,
+      sandboxCircuit
+    );
+    evaluateRowFromExactSnapshot(tableId, row, exactSnapshot);
   };
 
   const handleRunEntireTable = async (table: ExperimentTruthTableSection) => {
@@ -225,9 +229,8 @@ export const ExperimentsView: React.FC = () => {
     if (testableRows.length === 0 || runningTableId) return;
     setRunningTableId(table.id);
     try {
-      await ensureCircuitLoaded(true);
       for (const row of testableRows) {
-        await sampleSingleRow(table.id, row, false);
+        await sampleSingleRow(table.id, row);
       }
     } finally {
       setRunningTableId(null);

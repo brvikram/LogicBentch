@@ -12,6 +12,7 @@ import {
   computeMouseGuidanceOffset,
   computeWirePath,
   getTerminalGeometry,
+  getTopRowLayout,
   getZifLayout,
 } from '../src/trainer/boardLayout';
 import { parseOverlineSegments, stripTildeText } from '../src/components/LogicLabel';
@@ -152,23 +153,51 @@ test('computeMouseGuidanceOffset gently follows mouse path direction while clamp
   assert.ok(Math.abs(offRight.dx) <= 42 && Math.abs(offRight.dy) <= 42);
 });
 
-test('Adaptive DKT boardWidth widens ZIF IC socket cleanly while keeping pin label plates compact', () => {
-  const z1Open = getZifLayout('ZIF1', 1440);
-  const z1Min = getZifLayout('ZIF1', 1820);
-  const z5Open = getZifLayout('ZIF5', 1440);
-  const z5Min = getZifLayout('ZIF5', 1820);
+test('Adaptive DKT boardWidth proportionally enlarges internal components instead of stretching empty gaps when Inspector is minimized', () => {
+  const z1Open = getZifLayout('ZIF1', 1400);
+  const z1Min = getZifLayout('ZIF1', 1740);
+  const z5Open = getZifLayout('ZIF5', 1400);
+  const z5Min = getZifLayout('ZIF5', 1740);
 
-  // ZIF bodyW is wider than legacy 68px and stays cleanly bounded (88..126px)
-  assert.ok(z1Open.bodyW >= 88 && z1Open.bodyW <= 126, `Unexpected open bodyW ${z1Open.bodyW}`);
-  assert.ok(z1Min.bodyW >= z1Open.bodyW && z1Min.bodyW <= 126, `Unexpected wide bodyW ${z1Min.bodyW}`);
-  // Pin label plate width stays compact without wasted empty void
-  const openPlateW = z1Open.bodyX - z1Open.leftTermX - 11;
-  assert.ok(openPlateW >= 48 && openPlateW <= 60, `Unexpected open plateW ${openPlateW}`);
+  // ZIF cradles & DIP IC bodies enlarge noticeably when Inspector is minimized (zoomed presence, not stretched voids)
+  assert.ok(z1Open.bodyW >= 92 && z1Open.bodyW <= 108, `Unexpected open bodyW ${z1Open.bodyW}`);
+  assert.ok(z1Min.bodyW >= z1Open.bodyW + 20 && z1Min.bodyW <= 134, `Expected enlarged minimized bodyW, got ${z1Open.bodyW} -> ${z1Min.bodyW}`);
+  assert.ok(z5Min.bodyW >= z5Open.bodyW + 20 && z5Min.bodyW <= 150, `Expected enlarged ZIF5 bodyW, got ${z5Open.bodyW} -> ${z5Min.bodyW}`);
+  // Inter-socket corridor gaps stay compact rather than stretching into huge empty channels
+  assert.ok(z1Min.gap >= z1Open.gap && z1Min.gap <= 28, `Expected compact inter-socket gap <= 28px, got ${z1Min.gap}`);
+  // 24-pin ZIF5 gets dedicated extra horizontal width and generous row pitch
+  assert.ok(z5Open.width > z1Open.width + 15, `Expected ZIF5 width (${z5Open.width}) > ZIF1 (${z1Open.width})`);
+  assert.ok(z5Open.pinStepY >= 26.5, `Expected generous ZIF5 pinStepY >= 26.5, got ${z5Open.pinStepY}`);
+  assert.ok(z5Min.baseX + z5Min.width <= 1740 - 30, 'ZIF5 must stay cleanly inside right chassis margin');
   assert.ok(z5Min.baseX > z5Open.baseX);
 
-  const regWide = buildTerminalRegistry(1820);
-  const regOpen = buildTerminalRegistry(1440);
+  // Top-row hardware modules scale their internal controls proportionally
+  const topOpen = getTopRowLayout(1400);
+  const topMin = getTopRowLayout(1740);
+  assert.ok(topMin.leds.bezelR > topOpen.leds.bezelR + 1.2, 'Output LED bezels should enlarge proportionally');
+  assert.ok(topMin.leds.domeR > topOpen.leds.domeR + 1.0, 'Output LED domes should enlarge proportionally');
+  assert.ok(topMin.power.rockerW > topOpen.power.rockerW + 8, 'Power rocker should enlarge proportionally');
+  assert.ok(topMin.clock.btnW > topOpen.clock.btnW + 6, 'Clock controls should enlarge proportionally');
+  assert.ok(topMin.display.digitScale > topOpen.display.digitScale + 0.08, '7-seg display should enlarge proportionally');
+
+  const regWide = buildTerminalRegistry(1740);
+  const regOpen = buildTerminalRegistry(1400);
   assert.ok(regWide['SW:15'].x > regOpen['SW:15'].x);
+  assert.ok(regWide['ZIF1:1'].radius > regOpen['ZIF1:1'].radius + 0.5, 'ZIF jack radii should enlarge proportionally');
+  assert.ok(regWide['LED:0'].radius > regOpen['LED:0'].radius + 0.5, 'LED jack radii should enlarge proportionally');
+
+  // Split 7-Segment Display vertical columns have spacious horizontal & vertical separation
+  assert.ok(regOpen['DISP1:f'].x - regOpen['DISP1:a'].x >= 45, '7-seg columns must have >= 45px separation');
+  assert.ok(regOpen['DISP1:b'].y - regOpen['DISP1:a'].y >= 26, '7-seg rows must have >= 26px pitch');
+
+  // 4-bit nibble grouping on both Output LEDs and Input Switches
+  const ledIntraStep = regOpen['LED:3'].x - regOpen['LED:2'].x;
+  const ledNibbleStep = regOpen['LED:4'].x - regOpen['LED:3'].x;
+  assert.ok(ledNibbleStep > ledIntraStep + 10, `Expected LED nibble gap, got ${ledNibbleStep} vs ${ledIntraStep}`);
+
+  const swIntraStep = regOpen['SW:3'].x - regOpen['SW:2'].x;
+  const swNibbleStep = regOpen['SW:4'].x - regOpen['SW:3'].x;
+  assert.ok(swNibbleStep > swIntraStep + 8, `Expected switch nibble gap, got ${swNibbleStep} vs ${swIntraStep}`);
 });
 
 test('parseOverlineSegments converts all tilde and grouped active-low notations into overline segments without visible tildes', () => {

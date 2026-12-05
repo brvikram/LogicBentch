@@ -7,6 +7,8 @@ import {
   evaluateTruthTableRow,
   findLoadedExperimentPart,
   findMatchingTruthTableRowId,
+  gradePresetTruthTableIsolated,
+  gradeTruthTableRowDeterministically,
   parseSwitchInputs,
 } from '../src/experiments/liveChecker';
 

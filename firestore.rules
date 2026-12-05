@@ -27,6 +27,35 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isValidClockMap(clk) {
+      return clk is map
+        && clk.keys().hasAll(['mode', 'autoRunning', 'frequencyHz', 'dutyCyclePercent', 'level'])
+        && clk.keys().hasOnly(['mode', 'autoRunning', 'frequencyHz', 'dutyCyclePercent', 'level'])
+        && (clk.mode == 'manual' || clk.mode == 'auto' || clk.mode == 'single-step')
+        && clk.autoRunning is bool
+        && (clk.frequencyHz is int || clk.frequencyHz is float)
+        && clk.frequencyHz >= 0.25
+        && clk.frequencyHz <= 20
+        && (clk.dutyCyclePercent is int || clk.dutyCyclePercent is float)
+        && clk.dutyCyclePercent >= 10
+        && clk.dutyCyclePercent <= 90
+        && (clk.level == 0 || clk.level == 1);
+    }
+
+    function isValidPulseMap(pls) {
+      return pls is map
+        && pls.keys().hasAll(['running', 'frequencyHz', 'dutyCyclePercent', 'level'])
+        && pls.keys().hasOnly(['running', 'frequencyHz', 'dutyCyclePercent', 'level'])
+        && pls.running is bool
+        && (pls.frequencyHz is int || pls.frequencyHz is float)
+        && pls.frequencyHz >= 0.5
+        && pls.frequencyHz <= 25
+        && (pls.dutyCyclePercent is int || pls.dutyCyclePercent is float)
+        && pls.dutyCyclePercent >= 10
+        && pls.dutyCyclePercent <= 90
+        && (pls.level == 0 || pls.level == 1);
+    }
+
     function isValidCircuitMap(circuit) {
       return circuit is map
         && circuit.keys().hasAll(['powerOn', 'switches', 'clock', 'pulse', 'placedICs', 'wires'])
@@ -35,14 +64,34 @@ service cloud.firestore {
         && circuit.switches is list
         && circuit.switches.size() == 16
         && circuit.switches[0] is int
+        && (circuit.switches[0] == 0 || circuit.switches[0] == 1)
+        && (circuit.switches[15] == 0 || circuit.switches[15] == 1)
         && circuit.clock is map
+        && isValidClockMap(circuit.clock)
         && circuit.pulse is map
+        && isValidPulseMap(circuit.pulse)
         && circuit.placedICs is list
         && circuit.placedICs.size() <= 5
-        && (circuit.placedICs.size() == 0 || circuit.placedICs[0] is map)
+        && (circuit.placedICs.size() == 0 || (
+          circuit.placedICs[0] is map
+          && circuit.placedICs[0].keys().hasAll(['instanceId', 'partNumber', 'placement'])
+          && circuit.placedICs[0].keys().hasOnly(['instanceId', 'partNumber', 'placement'])
+          && circuit.placedICs[0].instanceId is string
+          && circuit.placedICs[0].partNumber is string
+          && circuit.placedICs[0].placement is map
+        ))
         && circuit.wires is list
         && circuit.wires.size() <= 200
-        && (circuit.wires.size() == 0 || circuit.wires[0] is map);
+        && (circuit.wires.size() == 0 || (
+          circuit.wires[0] is map
+          && circuit.wires[0].keys().hasAll(['id', 'from', 'to', 'color', 'kind'])
+          && circuit.wires[0].keys().hasOnly(['id', 'from', 'to', 'color', 'kind', 'controlOffset'])
+          && circuit.wires[0].id is string
+          && circuit.wires[0].from is string
+          && circuit.wires[0].to is string
+          && circuit.wires[0].color is string
+          && circuit.wires[0].kind is string
+        ));
     }
 
     // Pillar 2: Validation Blueprint for CircuitProject ( synchronized with firebase-blueprint.json )
