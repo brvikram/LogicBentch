@@ -160,11 +160,11 @@ test('Adaptive DKT boardWidth proportionally enlarges internal components across
   const z5Open = getZifLayout('ZIF5', 1400);
   const z5Wide = getZifLayout('ZIF5', 2200);
 
-  // ZIF cradles & DIP IC bodies enlarge noticeably when Inspector is minimized (zoomed presence, not stretched voids)
-  assert.ok(z1Open.bodyW >= 92 && z1Open.bodyW <= 108, `Unexpected open bodyW ${z1Open.bodyW}`);
-  assert.ok(z1Min.bodyW >= z1Open.bodyW + 20 && z1Min.bodyW <= 140, `Expected enlarged 1740 bodyW, got ${z1Open.bodyW} -> ${z1Min.bodyW}`);
-  assert.ok(z1Wide.bodyW >= z1Min.bodyW + 25 && z1Wide.bodyW <= 170, `Expected enlarged 2200 bodyW, got ${z1Min.bodyW} -> ${z1Wide.bodyW}`);
-  assert.ok(z5Wide.bodyW >= z5Open.bodyW + 55 && z5Wide.bodyW <= 190, `Expected enlarged ZIF5 2200 bodyW, got ${z5Open.bodyW} -> ${z5Wide.bodyW}`);
+  // Compact Textool ZIF cradles & socket bays enlarge proportionally when Inspector is minimized
+  assert.ok(z1Open.bodyW >= 64 && z1Open.bodyW <= 76, `Unexpected compact open bodyW ${z1Open.bodyW}`);
+  assert.ok(z1Min.bodyW >= z1Open.bodyW + 8 && z1Min.bodyW <= 88, `Expected enlarged 1740 bodyW, got ${z1Open.bodyW} -> ${z1Min.bodyW}`);
+  assert.ok(z1Wide.bodyW >= z1Min.bodyW + 10 && z1Wide.bodyW <= 100, `Expected enlarged 2200 bodyW, got ${z1Min.bodyW} -> ${z1Wide.bodyW}`);
+  assert.ok(z5Wide.bodyW >= z5Open.bodyW + 20 && z5Wide.bodyW <= 108, `Expected enlarged ZIF5 2200 bodyW, got ${z5Open.bodyW} -> ${z5Wide.bodyW}`);
   // Inter-socket corridor gaps stay compact even at maximum 2200px board width
   assert.ok(z1Wide.gap >= z1Open.gap && z1Wide.gap <= 26, `Expected compact inter-socket gap <= 26px, got ${z1Wide.gap}`);
   // 24-pin ZIF5 gets dedicated extra horizontal width and generous row pitch
@@ -180,7 +180,7 @@ test('Adaptive DKT boardWidth proportionally enlarges internal components across
   assert.ok(topWide.leds.domeR > topOpen.leds.domeR + 1.8, 'Output LED domes should enlarge proportionally');
   assert.ok(topWide.power.rockerW > topOpen.power.rockerW + 20, 'Power rocker should enlarge proportionally');
   assert.ok(topWide.clock.btnW > topOpen.clock.btnW + 18, 'Clock controls should enlarge proportionally');
-  assert.ok(topWide.display.digitScale > topOpen.display.digitScale + 0.12, '7-seg display should enlarge proportionally');
+  assert.ok(topWide.display.digitScale > topOpen.display.digitScale + 0.08, '7-seg display should enlarge proportionally');
 
   const regWide = buildTerminalRegistry(2200);
   const regOpen = buildTerminalRegistry(1400);
@@ -188,9 +188,9 @@ test('Adaptive DKT boardWidth proportionally enlarges internal components across
   assert.ok(regWide['ZIF1:1'].radius > regOpen['ZIF1:1'].radius + 1.5, 'ZIF jack radii should enlarge proportionally');
   assert.ok(regWide['LED:0'].radius > regOpen['LED:0'].radius + 1.5, 'LED jack radii should enlarge proportionally');
 
-  // Split 7-Segment Display vertical columns have spacious horizontal & vertical separation
-  assert.ok(regOpen['DISP1:f'].x - regOpen['DISP1:a'].x >= 45, '7-seg columns must have >= 45px separation');
-  assert.ok(regOpen['DISP1:b'].y - regOpen['DISP1:a'].y >= 26, '7-seg rows must have >= 26px pitch');
+  // Centered 7-Segment Display left/right columns and bottom row have spacious separation
+  assert.ok(regOpen['DISP1:CA'].x - regOpen['DISP1:a'].x >= 110, '7-seg outer columns must have >= 110px separation around centered display');
+  assert.ok(regOpen['DISP1:b'].y - regOpen['DISP1:a'].y >= 24, '7-seg side rows must have >= 24px pitch');
 
   // 4-bit nibble grouping on both Output LEDs and Input Switches
   const ledIntraStep = regOpen['LED:3'].x - regOpen['LED:2'].x;

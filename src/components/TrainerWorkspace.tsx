@@ -2,12 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Box,
   Cable,
   CheckCircle2,
   ChevronDown,
   Cpu,
   Download,
   Info,
+  Layers,
   PanelRightClose,
   PanelRightOpen,
   RotateCcw,
@@ -28,152 +30,149 @@ import {
 import { saveProjectFileToDisk } from '../storage/projectStorage';
 import { useLabStore } from '../store/useLabStore';
 import { BOARD_HEIGHT, BOARD_WIDTH, MAX_BOARD_WIDTH, WIRE_COLOR_HEX } from '../trainer/boardLayout';
+import {
+  buildICSearchResults,
+  resolveActiveSearchHighlight,
+} from '../trainer/icSearchSelection';
 import { ICDefinition, PlacedIC, WireColor, ZIFSocketId } from '../types/circuit';
 import { ICInternalDiagram } from './ICInternalDiagram';
 import { InspectorExperimentPanel } from './InspectorExperimentPanel';
 import { LogicText } from './LogicLabel';
+import { TrainerBoard3D } from './TrainerBoard3D';
 import { TrainerBoardSVG } from './TrainerBoardSVG';
 
 /**
- * Crisp miniature DIP IC package symbol displayed beside each IC in the search picker
- * (inspired by the user's reference image, rendered in LogicBench's instrument aesthetic).
+ * Realistic 3D-shaded miniature DIP IC package symbol displayed beside each IC
+ * in the search bar popover and socket picker (beveled epoxy body, extruded 3D
+ * skirt, bent tinned-silver gull-wing leads, concave Pin-1 notch & micro marking).
  */
-const MiniDipChipIcon: React.FC<{ pinCount: number; selected?: boolean }> = ({
-  pinCount,
-  selected = false,
-}) => {
+const MiniDipChipIcon: React.FC<{
+  pinCount: number;
+  partNumber?: string;
+  selected?: boolean;
+}> = ({ pinCount, partNumber, selected = false }) => {
   const pinsPerSide = Math.min(8, Math.floor(pinCount / 2));
+  const uid = `dip-${pinCount}-${selected ? 'sel' : 'std'}-${partNumber ?? 'x'}`;
 
   return (
     <svg
-      width={28}
-      height={34}
-      viewBox="0 0 28 34"
-      className="shrink-0"
+      width={34}
+      height={40}
+      viewBox="0 0 34 40"
+      className="shrink-0 drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]"
       aria-hidden="true"
     >
+      <defs>
+        <linearGradient id={`${uid}-top`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={selected ? '#383E49' : '#353B45'} />
+          <stop offset="52%" stopColor={selected ? '#1E2229' : '#21252C'} />
+          <stop offset="100%" stopColor="#121419" />
+        </linearGradient>
+        <linearGradient id={`${uid}-skirt`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1A1D24" />
+          <stop offset="100%" stopColor="#090B0E" />
+        </linearGradient>
+        <linearGradient id={`${uid}-pinL`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#8E99A6" />
+          <stop offset="45%" stopColor="#E6EDF4" />
+          <stop offset="100%" stopColor="#7C8794" />
+        </linearGradient>
+        <linearGradient id={`${uid}-pinR`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#7C8794" />
+          <stop offset="55%" stopColor="#E6EDF4" />
+          <stop offset="100%" stopColor="#8E99A6" />
+        </linearGradient>
+      </defs>
+
+      {/* Ambient contact shadow under chip */}
+      <rect x={8} y={6} width={19} height={31} rx={2.5} fill="rgba(0,0,0,0.28)" />
+
+      {/* Metallic 3D bent gull-wing leads (left & right rails) */}
       {Array.from({ length: pinsPerSide }).map((_, idx) => {
-        const y = 4 + idx * (26 / Math.max(1, pinsPerSide - 1)) - 1.2;
+        const y = 5.4 + idx * (25.6 / Math.max(1, pinsPerSide - 1));
         return (
           <g key={idx}>
+            {/* Left bent lead: shadow foot + bright tinned shoulder */}
+            <rect x={2.2} y={y + 1.4} width={5.6} height={1.4} rx={0.4} fill="#505A66" />
             <rect
-              x={2}
+              x={2.6}
               y={y}
-              width={5}
-              height={2.4}
-              rx={0.6}
-              fill={selected ? 'var(--accent)' : '#8A9199'}
+              width={5.6}
+              height={1.9}
+              rx={0.5}
+              fill={selected ? '#F0B699' : `url(#${uid}-pinL)`}
             />
+            <rect x={3.2} y={y + 0.25} width={4.2} height={0.55} fill="rgba(255,255,255,0.55)" />
+
+            {/* Right bent lead: shadow foot + bright tinned shoulder */}
+            <rect x={26.2} y={y + 1.4} width={5.6} height={1.4} rx={0.4} fill="#505A66" />
             <rect
-              x={21}
+              x={25.8}
               y={y}
-              width={5}
-              height={2.4}
-              rx={0.6}
-              fill={selected ? 'var(--accent)' : '#8A9199'}
+              width={5.6}
+              height={1.9}
+              rx={0.5}
+              fill={selected ? '#F0B699' : `url(#${uid}-pinR)`}
             />
+            <rect x={26.6} y={y + 0.25} width={4.2} height={0.55} fill="rgba(255,255,255,0.55)" />
           </g>
         );
       })}
+
+      {/* 3D Lower extruded epoxy side skirt */}
       <rect
-        x={6.5}
-        y={2}
-        width={15}
-        height={30}
-        rx={2}
-        fill={selected ? '#1A1C20' : '#2B2F36'}
-        stroke={selected ? 'var(--accent)' : 'rgba(138,145,153,0.45)'}
-        strokeWidth={1.1}
+        x={7.5}
+        y={4.5}
+        width={19}
+        height={31.5}
+        rx={2.2}
+        fill={`url(#${uid}-skirt)`}
       />
-      <path d="M 11.5 2 A 2.5 2.5 0 0 0 16.5 2" fill="var(--surface)" />
+
+      {/* Molded beveled top epoxy surface */}
+      <rect
+        x={7.5}
+        y={2}
+        width={19}
+        height={30.5}
+        rx={2}
+        fill={`url(#${uid}-top)`}
+        stroke={selected ? '#FF5A1F' : 'rgba(180,192,208,0.32)'}
+        strokeWidth={selected ? 1.25 : 0.8}
+      />
+
+      {/* Top specular chamfer highlight */}
+      <line
+        x1={9.2}
+        y1={2.9}
+        x2={24.8}
+        y2={2.9}
+        stroke="rgba(255,255,255,0.26)"
+        strokeWidth={0.75}
+      />
+
+      {/* Molded Pin-1 semicircular notch + orientation dimple */}
+      <path d="M 14 2 A 3 3 0 0 0 20 2" fill="#0B0D11" stroke="rgba(255,255,255,0.16)" strokeWidth={0.5} />
+      <circle cx={10.8} cy={6.2} r={1.05} fill={selected ? '#FF6B2B' : '#6A7585'} />
+
+      {/* Subtle laser-etched micro part code on chip face */}
+      {partNumber && (
+        <text
+          x={17}
+          y={20.5}
+          textAnchor="middle"
+          fontSize={5.2}
+          fontFamily="monospace"
+          fontWeight={700}
+          fill={selected ? '#FFD5C2' : 'rgba(215,224,234,0.72)'}
+          letterSpacing="0.2"
+        >
+          {partNumber.slice(0, 5)}
+        </text>
+      )}
     </svg>
   );
 };
-
-const BASIC_GATE_PRIORITY: string[] = [
-  '7400',
-  '7402',
-  '7404',
-  '7408',
-  '7432',
-  '7486',
-  '4077',
-  '7410',
-  '7420',
-  '7427',
-];
-
-const IC_SEARCH_KEYWORDS: Record<string, string[]> = {
-  '7400': ['nand', 'quad 2-input nand', 'basic gate', 'universal gate', 'ttl', '74ls00'],
-  '7402': ['nor', 'quad 2-input nor', 'basic gate', 'universal gate', 'ttl', '74ls02'],
-  '7404': ['not', 'inverter', 'hex inverter', 'complement', 'basic gate', '74ls04'],
-  '7408': ['and', 'quad 2-input and', 'basic gate', 'product', '74ls08'],
-  '7410': ['nand', '3-input nand', 'triple 3-input nand', 'gate', '74ls10'],
-  '7420': ['nand', '4-input nand', 'dual 4-input nand', 'gate', '74ls20'],
-  '7427': ['nor', '3-input nor', 'triple 3-input nor', 'gate', '74ls27'],
-  '7432': ['or', 'quad 2-input or', 'basic gate', 'sum', '74ls32'],
-  '7486': ['xor', 'exor', 'ex-or', 'exclusive or', 'parity', 'half adder', 'basic gate', '74ls86'],
-  '4077': ['xnor', 'exnor', 'ex-nor', 'exclusive nor', 'equivalence', 'cmos', 'cd4077'],
-  '7483': ['adder', 'full adder', '4-bit binary full adder', 'carry', 'arithmetic', 'sum', '74ls83'],
-  '7485': ['comparator', 'magnitude comparator', '4-bit comparator', 'equal', 'greater', 'less', '74ls85'],
-  '74138': ['decoder', 'demux', 'demultiplexer', '3-to-8', '3 to 8 decoder', '74ls138'],
-  '74139': ['decoder', 'demux', 'dual 2-to-4', '2 to 4 decoder', '74ls139'],
-  '74148': ['encoder', 'priority encoder', '8-to-3', '8 to 3 encoder', 'octal', '74ls148'],
-  '74151': ['mux', 'multiplexer', 'data selector', '8-to-1', '8 to 1 mux', '74ls151'],
-  '74153': ['mux', 'multiplexer', 'dual 4-to-1', '4 to 1 mux', '74ls153'],
-  '7446': ['bcd', '7-segment', 'seven segment', 'decoder driver', 'display', '30v', '74ls46'],
-  '7447': ['bcd', '7-segment', 'seven segment', 'decoder driver', 'display', 'lts542', '74ls47'],
-  '7474': ['flip-flop', 'flip flop', 'd flip-flop', 'dual d', 'register', 'edge triggered', 'sequential', '74ls74'],
-  '7476': ['flip-flop', 'flip flop', 'jk flip-flop', 'j-k', 'master-slave', 'toggle', 'sequential', '74ls76'],
-  '7490': ['counter', 'decade counter', 'bcd counter', 'mod-10', 'mod 10', 'divide by 10', 'sequential', '74ls90'],
-  '7493': ['counter', 'binary counter', '4-bit counter', 'mod-16', 'mod 16', 'ripple counter', 'sequential', '74ls93'],
-  '7495': ['shift register', 'shift', 'parallel', 'serial', 'left shift', 'right shift', 'sequential', '74ls95'],
-  '74192': ['counter', 'up/down counter', 'synchronous counter', 'decade up down', 'presettable', '74ls192'],
-  '6116': ['ram', 'sram', 'memory', 'static ram', '2kx8', 'hm6116', 'read write', '24-pin'],
-};
-
-function scoreICForQuery(ic: ICDefinition, rawQuery: string, matchedCategories: Set<string>): number {
-  const q = rawQuery.trim().toLowerCase();
-  if (!q) return 0;
-
-  const part = ic.partNumber.toLowerCase();
-  const partLs = part.startsWith('74') ? `74ls${part.slice(2)}` : part;
-  const name = ic.name.toLowerCase();
-  const desc = ic.description.toLowerCase();
-  const keywords = IC_SEARCH_KEYWORDS[ic.partNumber] ?? [];
-
-  let score = 0;
-
-  if (part === q || partLs === q) score += 200;
-  else if (part.startsWith(q) || partLs.startsWith(q)) score += 140;
-  else if (part.includes(q) || partLs.includes(q)) score += 100;
-
-  if (name === q) score += 160;
-  else if (name.includes(q)) score += 110;
-
-  for (const kw of keywords) {
-    if (kw === q) score += 120;
-    else if (kw.startsWith(q)) score += 85;
-    else if (kw.includes(q)) score += 60;
-  }
-
-  // Multi-token search support
-  const tokens = q.split(/\s+/).filter(Boolean);
-  if (tokens.length > 1) {
-    const haystack = `${part} ${partLs} ${name} ${desc} ${keywords.join(' ')}`;
-    const allPresent = tokens.every((t) => haystack.includes(t));
-    if (allPresent) score += 90;
-  }
-
-  if (desc.includes(q)) score += 35;
-
-  // Boost related ICs in the same category as the primary search hits
-  if (score === 0 && matchedCategories.has(ic.category)) {
-    score += 20;
-  }
-
-  return score;
-}
 
 function formatTerminalDisplay(terminalId: string, placedICs: PlacedIC[]): string {
   if (terminalId.startsWith('PWR:+5V:')) {
@@ -246,6 +245,8 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
   const [quickICPart, setQuickICPart] = useState('7400');
   const [icSearchOpen, setIcSearchOpen] = useState(false);
   const [icSearchQuery, setIcSearchQuery] = useState('');
+  const [manualSearchPick, setManualSearchPick] = useState<string | null>(null);
+  const [boardViewMode, setBoardViewMode] = useState<'3d' | '2d'>('3d');
   const icSearchContainerRef = useRef<HTMLDivElement>(null);
   const icSearchInputRef = useRef<HTMLInputElement>(null);
 
@@ -359,63 +360,46 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
     return () => clearTimeout(timer);
   }, [targetInsertSocketId, quickICPart]);
 
-  // Helper to compute default + ranked search results for any IC picker query
-  const computeICSearchResults = (queryText: string) => {
-    const q = queryText.trim();
-    if (!q) {
-      const basicGates = BASIC_GATE_PRIORITY.map((p) => allICs.find((ic) => ic.partNumber === p)).filter(
-        (ic): ic is ICDefinition => Boolean(ic)
-      );
-      const advancedICs = allICs.filter((ic) => !BASIC_GATE_PRIORITY.includes(ic.partNumber));
-      return {
-        mode: 'default' as const,
-        basicGates,
-        advancedICs,
-        ranked: [] as Array<{ ic: ICDefinition; isRelated: boolean }>,
-      };
-    }
-
-    const directCategories = new Set<string>();
-    const directScores = new Map<string, number>();
-    for (const ic of allICs) {
-      const s = scoreICForQuery(ic, q, new Set());
-      if (s > 0) {
-        directScores.set(ic.partNumber, s);
-        directCategories.add(ic.category);
-      }
-    }
-
-    const scoredList: Array<{ ic: ICDefinition; score: number; isRelated: boolean }> = [];
-    for (const ic of allICs) {
-      const direct = directScores.get(ic.partNumber) ?? 0;
-      if (direct > 0) {
-        scoredList.push({ ic, score: direct, isRelated: false });
-      } else if (directCategories.has(ic.category)) {
-        scoredList.push({ ic, score: 20, isRelated: true });
-      }
-    }
-
-    scoredList.sort((a, b) => b.score - a.score || a.ic.partNumber.localeCompare(b.ic.partNumber));
-
-    return {
-      mode: 'search' as const,
-      basicGates: [] as ICDefinition[],
-      advancedICs: [] as ICDefinition[],
-      ranked: scoredList.map((item) => ({ ic: item.ic, isRelated: item.isRelated })),
-    };
-  };
-
   // Compute organized IC cards for the top-bar search picker
   const searchResults = useMemo(
-    () => computeICSearchResults(icSearchQuery),
+    () => buildICSearchResults(allICs, icSearchQuery),
     [allICs, icSearchQuery]
+  );
+
+  // Dynamically highlight the top matching IC whenever the user types a search query
+  // (e.g., typing "7404" immediately highlights 7404 instead of staying stuck on 7400)
+  const activeSearchPart = useMemo(
+    () =>
+      resolveActiveSearchHighlight(
+        icSearchQuery,
+        searchResults,
+        quickICPart,
+        manualSearchPick
+      ),
+    [icSearchQuery, searchResults, quickICPart, manualSearchPick]
+  );
+
+  const activeSearchICDef = useMemo(
+    () => getICDefinition(activeSearchPart) ?? selectedQuickICDef,
+    [activeSearchPart, selectedQuickICDef]
   );
 
   // Compute organized IC cards for the dedicated in-lab Socket IC Picker Modal
   const socketPickerResults = useMemo(
-    () => computeICSearchResults(socketPickerQuery),
+    () => buildICSearchResults(allICs, socketPickerQuery),
     [allICs, socketPickerQuery]
   );
+
+  // Keep socket picker highlight synchronized with top search match while typing inside the modal
+  useEffect(() => {
+    if (!targetInsertSocketId || !socketPickerQuery.trim()) return;
+    const firstCompat = socketPickerResults.ranked.find(
+      ({ ic }) => canInsertIntoZif(ic.partNumber, targetInsertSocketId).ok
+    );
+    if (firstCompat) {
+      setSocketPickerSelectedPart(firstCompat.ic.partNumber);
+    }
+  }, [socketPickerQuery, socketPickerResults, targetInsertSocketId]);
 
   // Escape key cancels active patch cord routing, pending IC placement, modals, or wire selection;
   // Delete / Backspace deletes all selected wires
@@ -558,31 +542,62 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
   const errorCount = simulation.diagnostics.filter((d) => d.severity === 'error').length;
   const warnCount = simulation.diagnostics.filter((d) => d.severity === 'warning').length;
 
+  const occupiedSocketMap = useMemo(() => {
+    const map = new Map<ZIFSocketId, string>();
+    for (const ic of circuit.placedICs) {
+      if (ic.placement.kind === 'zif') {
+        map.set(ic.placement.socketId, ic.partNumber);
+      }
+    }
+    return map;
+  }, [circuit.placedICs]);
+
+  const placeActiveSearchICIntoSocket = (socketId: ZIFSocketId) => {
+    if (!activeSearchPart) return;
+    const compat = canInsertIntoZif(activeSearchPart, socketId);
+    if (!compat.ok) return;
+    setQuickICPart(activeSearchPart);
+    insertIC(activeSearchPart, { kind: 'zif', socketId });
+    setIcSearchOpen(false);
+    setManualSearchPick(null);
+  };
+
   const renderICPickerCard = (ic: ICDefinition, isRelated = false) => {
-    const isSelected = ic.partNumber === quickICPart;
+    const isHighlighted = ic.partNumber === activeSearchPart;
     return (
       <button
         key={ic.partNumber}
         type="button"
         data-testid={`ic-card-${ic.partNumber}`}
+        data-highlighted={isHighlighted ? 'true' : 'false'}
         onClick={() => {
+          setManualSearchPick(ic.partNumber);
+          setQuickICPart(ic.partNumber);
+        }}
+        onDoubleClick={() => {
           insertICIntoNextAvailableSocket(ic.partNumber);
           setIcSearchOpen(false);
+          setManualSearchPick(null);
         }}
-        className={`flex items-center gap-2.5 px-3 py-2 rounded-[4px] border text-left transition-all cursor-pointer ${
-          isSelected
-            ? 'bg-accent/15 border-accent ring-1 ring-accent'
+        title="Click to select for socket placement below, or double-click for auto-insert"
+        className={`flex items-center gap-2.5 px-2.5 py-2 rounded-[4px] border text-left transition-all cursor-pointer ${
+          isHighlighted
+            ? 'bg-accent/15 border-accent ring-1 ring-accent shadow-sm'
             : isRelated
             ? 'bg-canvas/70 border-ink/10 hover:border-accent/60 hover:bg-canvas'
             : 'bg-canvas border-ink/15 hover:border-accent hover:bg-surface-canvas'
         }`}
       >
-        <MiniDipChipIcon pinCount={ic.pinCount} selected={isSelected} />
+        <MiniDipChipIcon
+          pinCount={ic.pinCount}
+          partNumber={ic.partNumber}
+          selected={isHighlighted}
+        />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1">
             <span
               className={`text-xs font-mono font-bold truncate ${
-                isSelected ? 'text-accent' : 'text-ink'
+                isHighlighted ? 'text-accent' : 'text-ink'
               }`}
             >
               {ic.partNumber}
@@ -633,7 +648,11 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             : 'bg-canvas border-ink/15 hover:border-accent hover:bg-surface-canvas cursor-pointer'
         }`}
       >
-        <MiniDipChipIcon pinCount={ic.pinCount} selected={isSelected} />
+        <MiniDipChipIcon
+          pinCount={ic.pinCount}
+          partNumber={ic.partNumber}
+          selected={isSelected}
+        />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1">
             <span
@@ -685,9 +704,10 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             <div
               onClick={() => {
                 setIcSearchOpen(true);
+                setManualSearchPick(null);
                 setTimeout(() => icSearchInputRef.current?.focus(), 10);
               }}
-              className={`flex items-center gap-1.5 px-2 py-[3px] bg-canvas border rounded-[4px] text-[11px] cursor-pointer transition-colors w-[180px] sm:w-[210px] xl:w-[235px] ${
+              className={`flex items-center gap-1.5 px-2 py-[3px] bg-canvas border rounded-[4px] text-[11px] cursor-pointer transition-colors w-[180px] sm:w-[215px] xl:w-[245px] ${
                 icSearchOpen
                   ? 'border-accent ring-1 ring-accent'
                   : 'border-ink/15 hover:border-accent'
@@ -700,20 +720,18 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                   type="text"
                   data-testid="ic-search-input"
                   value={icSearchQuery}
-                  onChange={(e) => setIcSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    setIcSearchQuery(e.target.value);
+                    setManualSearchPick(null);
+                  }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      const topMatch =
-                        searchResults.mode === 'search'
-                          ? searchResults.ranked[0]?.ic
-                          : searchResults.basicGates[0];
-                      if (topMatch) {
-                        insertICIntoNextAvailableSocket(topMatch.partNumber);
-                        setIcSearchOpen(false);
-                      }
+                    if (e.key === 'Enter' && activeSearchPart) {
+                      insertICIntoNextAvailableSocket(activeSearchPart);
+                      setIcSearchOpen(false);
+                      setManualSearchPick(null);
                     }
                   }}
-                  placeholder="Search 7400, NAND, Adder, 6116..."
+                  placeholder="Search 7400, 7404, NAND, Adder, 6116..."
                   className="w-full bg-transparent text-xs font-mono text-ink placeholder-ink/40 focus:outline-none"
                 />
               ) : (
@@ -735,6 +753,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                   onClick={(e) => {
                     e.stopPropagation();
                     setIcSearchQuery('');
+                    setManualSearchPick(null);
                     icSearchInputRef.current?.focus();
                   }}
                   className="p-0.5 text-ink/60 hover:text-ink cursor-pointer"
@@ -747,67 +766,169 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             {icSearchOpen && (
               <div
                 data-testid="ic-search-popover"
-                className="absolute left-0 top-full mt-1.5 z-50 w-[92vw] max-w-[760px] max-h-[440px] overflow-y-auto bg-surface border border-ink/20 rounded-[4px] shadow-2xl p-3.5 space-y-3"
+                className="absolute left-0 top-full mt-1.5 z-50 w-[92vw] max-w-[780px] max-h-[480px] flex flex-col overflow-hidden bg-surface border border-ink/20 rounded-[5px] shadow-2xl"
               >
-                {searchResults.mode === 'default' ? (
-                  <>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between border-b border-ink/10 pb-1">
-                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-accent">
-                          Essential Basic Logic Gates (Default)
-                        </span>
-                        <span className="text-[10px] font-mono text-ink/55">
-                          Click any IC card to insert into the next open socket
-                        </span>
+                {/* Scrollable IC Catalog Grid */}
+                <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
+                  {searchResults.mode === 'default' ? (
+                    <>
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 pb-1">
+                          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-accent">
+                            Essential Basic Logic Gates (Default)
+                          </span>
+                          <span className="text-[10px] font-mono text-ink/55">
+                            Click IC → pick socket below · Double-click for auto-place
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                          {searchResults.basicGates.map((ic) => renderICPickerCard(ic, false))}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                        {searchResults.basicGates.map((ic) => renderICPickerCard(ic, false))}
-                      </div>
-                    </div>
 
-                    <div className="space-y-2 pt-1">
-                      <div className="flex items-center justify-between border-b border-ink/10 pb-1">
-                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-ink">
-                          Combinational, Sequential &amp; Static RAM ICs
+                      <div className="space-y-2 pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 pb-1">
+                          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-ink">
+                            Combinational, Sequential &amp; Static RAM ICs
+                          </span>
+                          <span className="text-[10px] font-mono text-ink/55">
+                            Adders · Decoders · MUX · Flip-Flops · Counters · 6116 RAM
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                          {searchResults.advancedICs.map((ic) => renderICPickerCard(ic, false))}
+                        </div>
+                      </div>
+                    </>
+                  ) : searchResults.ranked.length === 0 ? (
+                    <div className="py-6 text-center text-xs font-mono text-ink/60">
+                      No matching IC found for &ldquo;{icSearchQuery}&rdquo;. Try searching 7400, 7404,
+                      NAND, Adder, Counter, Decoder, MUX, or 6116.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 pb-1">
+                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-accent">
+                          Top Search Matches &amp; Related ICs ({searchResults.ranked.length})
                         </span>
                         <span className="text-[10px] font-mono text-ink/55">
-                          Adders · Decoders · MUX · Flip-Flops · Counters · 6116 RAM
+                          Pick socket below or press Enter to auto-place
                         </span>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                        {searchResults.advancedICs.map((ic) => renderICPickerCard(ic, false))}
+                        {searchResults.ranked.map(({ ic, isRelated }) =>
+                          renderICPickerCard(ic, isRelated)
+                        )}
                       </div>
                     </div>
-                  </>
-                ) : searchResults.ranked.length === 0 ? (
-                  <div className="py-6 text-center text-xs font-mono text-ink/60">
-                    No matching IC found for &ldquo;{icSearchQuery}&rdquo;. Try searching 7400, NAND,
-                    Adder, Counter, Decoder, MUX, or 6116.
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between border-b border-ink/10 pb-1">
-                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-accent">
-                        Top Search Matches &amp; Related ICs ({searchResults.ranked.length})
+                  )}
+                </div>
+
+                {/* Sticky Bottom Socket Placement Bar inside the IC Search Popover */}
+                <div
+                  data-testid="search-popover-socket-bar"
+                  className="shrink-0 border-t border-ink/15 bg-surface-subtle dark:bg-canvas px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-accent/12 border border-accent/35 font-mono text-[11px] font-bold text-accent shrink-0">
+                      {activeSearchICDef.partNumber}
+                      <span className="text-[9.5px] font-normal text-ink/70">
+                        {activeSearchICDef.pinCount}P
                       </span>
-                      <span className="text-[10px] font-mono text-ink/55">
-                        Press Enter to select top match
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                      {searchResults.ranked.map(({ ic, isRelated }) =>
-                        renderICPickerCard(ic, isRelated)
-                      )}
-                    </div>
+                    </span>
+                    <span className="text-[11px] font-mono text-ink/65 truncate">
+                      Place into ZIF socket:
+                    </span>
                   </div>
-                )}
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {(['ZIF1', 'ZIF2', 'ZIF3', 'ZIF4', 'ZIF5'] as const).map((sockId, idx) => {
+                      const sockLabel = `+Soc${idx + 1}`;
+                      const isUniversal = sockId === 'ZIF5';
+                      const compat = canInsertIntoZif(activeSearchICDef.partNumber, sockId);
+                      const occupant = occupiedSocketMap.get(sockId);
+                      return (
+                        <button
+                          key={sockId}
+                          type="button"
+                          disabled={!compat.ok}
+                          data-testid={`popover-place-${sockId}`}
+                          onClick={() => placeActiveSearchICIntoSocket(sockId)}
+                          title={
+                            !compat.ok
+                              ? `${activeSearchICDef.partNumber} requires 24-pin Soc-5`
+                              : occupant
+                              ? `Place ${activeSearchICDef.partNumber} in Soc-${idx + 1} (currently ${occupant})`
+                              : `Insert ${activeSearchICDef.partNumber} into Soc-${idx + 1}`
+                          }
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] font-mono text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                            !compat.ok
+                              ? 'bg-canvas/50 border border-ink/10 text-ink/35 cursor-not-allowed'
+                              : isUniversal
+                              ? 'bg-accent text-white hover:bg-accent-hover cursor-pointer shadow-xs'
+                              : 'bg-canvas border border-ink/20 text-ink hover:border-accent hover:text-accent cursor-pointer'
+                          }`}
+                        >
+                          <span>{sockLabel}</span>
+                          {occupant && (
+                            <span
+                              className={`text-[9px] font-normal ${
+                                isUniversal ? 'text-white/80' : 'text-ink/50'
+                              }`}
+                            >
+                              ({occupant})
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
           </div>
         </div>
 
-        {/* Patch Cord Color & Bench Actions */}
+        {/* 3D/2D Mode Toggle, Patch Cord Color & Bench Actions */}
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
+          <div
+            data-testid="board-view-mode-toggle"
+            role="group"
+            aria-label="DKT Board view mode"
+            className="inline-flex items-center bg-canvas border border-ink/15 rounded-[4px] p-[2px]"
+          >
+            <button
+              type="button"
+              data-testid="view-mode-3d"
+              onClick={() => setBoardViewMode('3d')}
+              aria-pressed={boardViewMode === '3d'}
+              title="Interactive 3D DKT Board"
+              className={`inline-flex items-center gap-1 px-2 py-[2px] rounded-[3px] font-mono text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                boardViewMode === '3d'
+                  ? 'bg-accent text-white'
+                  : 'text-ink/70 hover:text-ink'
+              }`}
+            >
+              <Box className="w-3 h-3" />
+              3D
+            </button>
+            <button
+              type="button"
+              data-testid="view-mode-2d"
+              onClick={() => setBoardViewMode('2d')}
+              aria-pressed={boardViewMode === '2d'}
+              title="Flat 2D Precision Schematic Board"
+              className={`inline-flex items-center gap-1 px-2 py-[2px] rounded-[3px] font-mono text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                boardViewMode === '2d'
+                  ? 'bg-accent text-white'
+                  : 'text-ink/70 hover:text-ink'
+              }`}
+            >
+              <Layers className="w-3 h-3" />
+              2D
+            </button>
+          </div>
+
           <div className="flex items-center gap-1 bg-canvas border border-ink/15 rounded-[4px] px-1.5 py-[3px]">
             <span className="text-[10.5px] font-mono text-ink/60 mr-0.5 hidden xl:inline">Cord:</span>
             {wireColors.map((c) => {
@@ -922,13 +1043,22 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
             </div>
           )}
 
-          <div
-            data-testid="trainer-board-container"
-            style={boardContainerStyle}
-            className="w-full shrink-0"
-          >
-            <TrainerBoardSVG boardWidth={adaptiveBoardWidth} />
-          </div>
+          {boardViewMode === '3d' ? (
+            <div
+              data-testid="trainer-board-container"
+              className="w-full h-full min-h-[420px]"
+            >
+              <TrainerBoard3D />
+            </div>
+          ) : (
+            <div
+              data-testid="trainer-board-container"
+              style={boardContainerStyle}
+              className="w-full shrink-0"
+            >
+              <TrainerBoardSVG boardWidth={adaptiveBoardWidth} />
+            </div>
+          )}
         </div>
 
         {/* Right Engineering Inspector — Horizontally Minimizable & Retractable */}
@@ -1672,7 +1802,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     onChange={(e) => {
                       const val = e.target.value;
                       setSocketPickerQuery(val);
-                      const nextResults = computeICSearchResults(val);
+                      const nextResults = buildICSearchResults(allICs, val);
                       if (nextResults.mode === 'search') {
                         const firstCompat = nextResults.ranked.find(
                           (item) => canInsertIntoZif(item.ic.partNumber, targetInsertSocketId).ok

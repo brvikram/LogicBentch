@@ -37,10 +37,10 @@ import { SvgLogicText, stripTildeText } from './LogicLabel';
 
 
 function ledFill(lvl: LogicLevel, powerOn: boolean): { fill: string; ring: string; lit: boolean } {
-  if (!powerOn) return { fill: 'url(#dkt-led-off)', ring: 'rgba(18, 28, 23, 0.85)', lit: false };
-  if (lvl === 1) return { fill: 'url(#dkt-led-high)', ring: 'rgba(130, 236, 174, 0.55)', lit: true };
+  if (!powerOn) return { fill: 'url(#dkt-led-unlit)', ring: 'rgba(18, 22, 28, 0.88)', lit: false };
+  if (lvl === 1) return { fill: 'url(#dkt-led-red)', ring: 'rgba(255, 68, 68, 0.65)', lit: true };
   if (lvl === 'X') return { fill: 'url(#dkt-led-warn)', ring: 'rgba(246, 198, 102, 0.55)', lit: true };
-  return { fill: 'url(#dkt-led-off)', ring: 'rgba(22, 34, 27, 0.85)', lit: false };
+  return { fill: 'url(#dkt-led-unlit)', ring: 'rgba(18, 22, 28, 0.88)', lit: false };
 }
 
 function computePlugTangentDeg(
@@ -907,449 +907,279 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           {occupant ? `${occupant.partNumber} (${occupantDef?.pinCount}P)` : 'OPEN'}
         </text>
 
-        {/* Side-Mounted Top +5V Rail Engraving (Zero overlap with ZIF cradle & cam lever) */}
+        {/* Top-Center +5V Silkscreen directly below the Red +5V Jack + Top Slotted Chassis Screw */}
         <g pointerEvents="none">
-          <line x1={layout.vccX - 24} y1={layout.vccY} x2={layout.vccX - 13} y2={layout.vccY} stroke="#633330" strokeWidth={1.1} />
           <text
-            x={layout.vccX - 28}
-            y={layout.vccY + 3.8}
-            textAnchor="end"
-            fill="#FF8A80"
+            x={layout.vccX}
+            y={layout.vccY + 20}
+            textAnchor="middle"
+            fill="#F4F1EA"
             fontSize={10.4}
             fontWeight={700}
+            letterSpacing="0.04em"
             fontFamily="IBM Plex Mono, monospace"
           >
-            +5V
+            + 5V
           </text>
+          {renderChassisScrew(cradleCenterX, layout.topScrewY)}
         </g>
 
-        {/* Photorealistic 3M / Textool Industrial ZIF Socket Housing */}
+        {/* Authentic Compact Textool Teal-Green ZIF Socket Housing Centered in the Bay */}
         {(() => {
-          const slideY = leverLocked ? 1.35 : 0;
+          const slideY = leverLocked ? 1.25 : 0;
           const bx = layout.bodyX;
           const by = layout.cradleTopY;
           const bw = layout.bodyW;
           const bh = layout.cradleH;
-          const deckX = bx + 2.2;
-          const deckY = by + 2.2 + slideY;
-          const deckW = bw - 4.4;
-          const deckH = bh - 4.4;
-          const channelX = bx + 17.5;
-          const channelW = bw - 35;
-          const channelTopY = by + 13 + slideY;
-          const channelH = bh - 26;
+          const deckX = bx + 3.0;
+          const deckY = by + 3.0 + slideY;
+          const deckW = bw - 6.0;
+          const deckH = bh - 6.0;
+          const troughW = Math.max(12, Math.round(bw * 0.21));
+          const troughX = cradleCenterX - troughW / 2;
+          const troughTopY = deckY + 17;
+          const troughH = deckH - 34;
           return (
             <g pointerEvents="none">
-              {/* Stationary Molded Glass-Filled PPS Base Flange with Soft Feathered Cast Shadow */}
+              {/* Outer Molded Matte-Black / Dark-Charcoal Base Bezel Frame */}
               <rect
-                x={bx - 1.2}
-                y={by - 0.8}
-                width={bw + 2.4}
-                height={bh + 1.8}
-                rx={3.8}
+                x={bx - 1.5}
+                y={by - 1.2}
+                width={bw + 3.0}
+                height={bh + 3.4}
+                rx={4.2}
                 fill="url(#dkt-zif-base-grad)"
                 filter="url(#dkt-shadow-deep)"
               />
-              {/* Subtle outer flange bottom-right depth lip & top-left molded sheen */}
+              {/* Left-shoulder cam-lever housing pocket */}
+              <rect
+                x={bx - 3.6}
+                y={by + 2}
+                width={6.4}
+                height={bh * 0.42}
+                rx={2.2}
+                fill="#0E1318"
+                stroke="rgba(180, 200, 210, 0.14)"
+                strokeWidth={0.6}
+              />
               <rect
                 x={bx - 1.0}
-                y={by - 0.6}
+                y={by - 0.8}
                 width={bw + 2.0}
-                height={bh + 1.4}
-                rx={3.6}
+                height={bh + 2.2}
+                rx={3.8}
                 fill="none"
-                stroke="rgba(195, 224, 232, 0.14)"
-                strokeWidth={0.65}
+                stroke="rgba(210, 232, 238, 0.16)"
+                strokeWidth={0.7}
               />
-              {/* 4 Corner Molded Alignment Bosses on Stationary Base */}
-              {[
-                [bx + 3.2, by + 3.2],
-                [bx + bw - 3.2, by + 3.2],
-                [bx + 3.2, by + bh - 3.2],
-                [bx + bw - 3.2, by + bh - 3.2],
-              ].map(([cxm, cym], idx) => (
-                <g key={idx}>
-                  <circle cx={cxm} cy={cym} r={2.2} fill="#101A1D" />
-                  <circle cx={cxm - 0.3} cy={cym - 0.3} r={1.2} fill="#23363C" />
-                </g>
-              ))}
 
-              {/* 3D Extruded Two-Tier Contact Shadow & Molded Polymer Skirt under Sliding Upper Actuator Plate */}
+              {/* Extruded 3D Shadow Skirt under Sliding Textool Teal Actuator Plate */}
               <rect
-                x={deckX + 1.5}
-                y={deckY + 2.4}
+                x={deckX + 1.2}
+                y={deckY + 2.0}
                 width={deckW}
                 height={deckH}
-                rx={2.8}
-                fill="rgba(2, 6, 8, 0.72)"
+                rx={3.0}
+                fill="rgba(2, 8, 10, 0.78)"
                 style={{ transition: 'y 220ms cubic-bezier(0.22, 1, 0.36, 1)' }}
               />
-              {/* Visible lower/right 3D extruded wall thickness of the sliding actuator deck */}
               <rect
-                x={deckX + 0.9}
-                y={deckY + 1.5}
+                x={deckX + 0.6}
+                y={deckY + 1.2}
                 width={deckW}
                 height={deckH}
-                rx={2.8}
-                fill="#111C20"
+                rx={3.0}
+                fill="#0D4B46"
                 style={{ transition: 'y 220ms cubic-bezier(0.22, 1, 0.36, 1)' }}
               />
 
-              {/* Sliding Upper ZIF Actuator Plate (visibly translates ~1.35px when cam-locked) */}
+              {/* Sliding Upper Textool Teal-Green ZIF Actuator Plate */}
               <rect
                 x={deckX}
                 y={deckY}
                 width={deckW}
                 height={deckH}
-                rx={2.8}
+                rx={3.0}
                 fill={isEmptyHover ? 'url(#dkt-zif-top-hover)' : 'url(#dkt-zif-top-grad)'}
                 style={{ transition: 'y 220ms cubic-bezier(0.22, 1, 0.36, 1)' }}
               />
-              {/* Molded Side Tactile Grip Ridges along Actuator Edges */}
-              {[0.2, 0.4, 0.6, 0.8].map((frac) => {
-                const ry = deckY + deckH * frac;
-                return (
-                  <g key={frac} opacity={0.45}>
-                    <line x1={deckX + 1.1} y1={ry - 4} x2={deckX + 1.1} y2={ry + 4} stroke="rgba(218,242,248,0.34)" strokeWidth={0.85} />
-                    <line x1={deckX + deckW - 1.1} y1={ry - 4} x2={deckX + deckW - 1.1} y2={ry + 4} stroke="rgba(4,10,12,0.75)" strokeWidth={0.85} />
-                  </g>
-                );
-              })}
-              {/* Molded 4-Side Chamfer Catch-Lights (NO black ink outlines) */}
+              {/* Molded 4-Side Chamfer Catch-Lights on Teal ZIF Body */}
               <line
-                x1={deckX + 2.5}
-                y1={deckY + 0.6}
-                x2={deckX + deckW - 2.5}
-                y2={deckY + 0.6}
-                stroke="rgba(218, 240, 246, 0.24)"
+                x1={deckX + 2.8}
+                y1={deckY + 0.7}
+                x2={deckX + deckW - 2.8}
+                y2={deckY + 0.7}
+                stroke="rgba(220, 255, 252, 0.42)"
+                strokeWidth={0.9}
+              />
+              <line
+                x1={deckX + 0.7}
+                y1={deckY + 2.8}
+                x2={deckX + 0.7}
+                y2={deckY + deckH - 2.8}
+                stroke="rgba(210, 252, 248, 0.28)"
+                strokeWidth={0.8}
+              />
+              <line
+                x1={deckX + 2.8}
+                y1={deckY + deckH - 0.7}
+                x2={deckX + deckW - 2.8}
+                y2={deckY + deckH - 0.7}
+                stroke="rgba(4, 24, 22, 0.78)"
+                strokeWidth={1.1}
+              />
+
+              {/* Central Recessed Longitudinal Rectangular Trough between Dual Pin Columns */}
+              <rect
+                x={troughX}
+                y={troughTopY}
+                width={troughW}
+                height={troughH}
+                rx={1.5}
+                fill="url(#dkt-zif-trough-grad)"
+                stroke="rgba(6, 26, 24, 0.75)"
                 strokeWidth={0.85}
               />
               <line
-                x1={deckX + 0.6}
-                y1={deckY + 2.5}
-                x2={deckX + 0.6}
-                y2={deckY + deckH - 2.5}
-                stroke="rgba(204, 232, 240, 0.16)"
+                x1={troughX + 0.8}
+                y1={troughTopY + 1}
+                x2={troughX + 0.8}
+                y2={troughTopY + troughH - 1}
+                stroke="rgba(2, 12, 11, 0.72)"
+                strokeWidth={0.9}
+              />
+              <line
+                x1={troughX + troughW - 0.8}
+                y1={troughTopY + 1}
+                x2={troughX + troughW - 0.8}
+                y2={troughTopY + troughH - 1}
+                stroke="rgba(180, 248, 242, 0.22)"
                 strokeWidth={0.75}
               />
-              <line
-                x1={deckX + 2.5}
-                y1={deckY + deckH - 0.6}
-                x2={deckX + deckW - 2.5}
-                y2={deckY + deckH - 0.6}
-                stroke="rgba(4, 10, 12, 0.72)"
-                strokeWidth={1.1}
-              />
-              <line
-                x1={deckX + deckW - 0.6}
-                y1={deckY + 2.5}
-                x2={deckX + deckW - 0.6}
-                y2={deckY + deckH - 2.5}
-                stroke="rgba(5, 11, 14, 0.62)"
-                strokeWidth={1.0}
-              />
 
-              {/* Recessed Molded Central DIP Seating Deck & Extraction Spine */}
-              <rect
-                x={channelX}
-                y={channelTopY}
-                width={channelW}
-                height={channelH}
-                rx={1.8}
-                fill="url(#dkt-zif-trough-grad)"
-              />
-              {/* Top & Left Recessed Inner Bevel Shadow */}
-              <line
-                x1={channelX + 1}
-                y1={channelTopY + 0.8}
-                x2={channelX + channelW - 1}
-                y2={channelTopY + 0.8}
-                stroke="rgba(2, 6, 8, 0.78)"
-                strokeWidth={1.35}
-              />
-              <line
-                x1={channelX + 0.8}
-                y1={channelTopY + 1}
-                x2={channelX + 0.8}
-                y2={channelTopY + channelH - 1}
-                stroke="rgba(2, 6, 8, 0.52)"
-                strokeWidth={1.0}
-              />
-              {/* Bottom & Right Inner Bevel Bounce-Light */}
-              <line
-                x1={channelX + 1.5}
-                y1={channelTopY + channelH - 0.6}
-                x2={channelX + channelW - 1.5}
-                y2={channelTopY + channelH - 0.6}
-                stroke="rgba(196, 224, 232, 0.14)"
-                strokeWidth={0.75}
-              />
-              <line
-                x1={channelX + channelW - 0.6}
-                y1={channelTopY + 1.5}
-                x2={channelX + channelW - 0.6}
-                y2={channelTopY + channelH - 1.5}
-                stroke="rgba(196, 224, 232, 0.1)"
-                strokeWidth={0.7}
-              />
+              {/* Top & Bottom Silver Slotted Faceplate Screws on Textool Teal Body */}
+              {[deckY + 8.5, deckY + deckH - 8.5].map((sy, sIdx) => (
+                <g key={sIdx}>
+                  <circle cx={cradleCenterX} cy={sy} r={3.6} fill="#0B3B37" />
+                  <circle cx={cradleCenterX} cy={sy} r={2.8} fill="url(#dkt-chrome-bezel)" />
+                  <line
+                    x1={cradleCenterX - 2.0}
+                    y1={sy - 0.5}
+                    x2={cradleCenterX + 2.0}
+                    y2={sy + 0.5}
+                    stroke="#10181C"
+                    strokeWidth={0.95}
+                    strokeLinecap="round"
+                  />
+                </g>
+              ))}
 
-              {/* Subtle Molded Longitudinal Relief Channel & Center Rib Down ZIF Floor */}
-              <rect
-                x={cradleCenterX - 6.5}
-                y={channelTopY + 6}
-                width={13}
-                height={channelH - 12}
-                rx={1.5}
-                fill="rgba(5, 11, 14, 0.36)"
-              />
-              <line
-                x1={cradleCenterX - 6.5}
-                y1={channelTopY + 6.5}
-                x2={cradleCenterX - 6.5}
-                y2={channelTopY + channelH - 6.5}
-                stroke="rgba(2, 6, 8, 0.45)"
-                strokeWidth={0.7}
-              />
-              <line
-                x1={cradleCenterX + 6.5}
-                y1={channelTopY + 6.5}
-                x2={cradleCenterX + 6.5}
-                y2={channelTopY + channelH - 6.5}
-                stroke="rgba(190, 220, 228, 0.08)"
-                strokeWidth={0.6}
-              />
-
-              {/* Molded Half-Moon Pin-1 Orientation Scoop + Subtle Debossed Pin-1 Index Mark */}
-              <path
-                d={`M ${cradleCenterX - 9.5} ${deckY} A 9.5 8.5 0 0 0 ${cradleCenterX + 9.5} ${deckY}`}
-                fill="#0D1619"
-              />
-              <path
-                d={`M ${cradleCenterX - 8.2} ${deckY + 0.6} A 8.2 7.3 0 0 0 ${cradleCenterX + 8.2} ${deckY + 0.6}`}
-                fill="none"
-                stroke="rgba(190, 222, 232, 0.18)"
-                strokeWidth={0.75}
-              />
-              <polygon
-                points={`${bx + 7.2},${deckY + 4.4} ${bx + 11.8},${deckY + 6.9} ${bx + 7.2},${deckY + 9.4}`}
-                fill="#92AFB8"
-                opacity={0.78}
-              />
-
-              {/* Subtle Debossed Mold Lettering along Bottom ZIF Lip */}
+              {/* Subtle Debossed TEXTOOL Lettering */}
               <text
                 x={cradleCenterX}
-                y={deckY + deckH - 3.6}
+                y={deckY + 15.2}
                 textAnchor="middle"
-                fill="rgba(182, 210, 218, 0.36)"
-                fontSize={6.4}
+                fill="rgba(220, 255, 252, 0.52)"
+                fontSize={5.4}
                 fontWeight={700}
-                letterSpacing="0.16em"
+                letterSpacing="0.14em"
                 fontFamily="IBM Plex Mono, monospace"
               >
-                {is24 ? 'TEXTOOL 224' : 'TEXTOOL 216'}
+                TEXTOOL
               </text>
             </g>
           );
         })()}
 
-        {/* Photorealistic Machined Stainless-Steel ZIF Cam-Lock Toggle Lever (toggles vertically UP=OPEN / DOWN=LOCKED — never rotates into pins) */}
+        {/* Authentic Textool Top-Left Cam-Lock Lever with Chrome Shaft & Teal-Green Rounded Knob Tip */}
         {(() => {
-          const pivotX = layout.bodyX + layout.bodyW - 7.0;
-          const pivotY = layout.cradleTopY - 5.2;
+          const pivotX = layout.bodyX + 1.5;
+          const pivotY = layout.cradleTopY + 4.5;
           return (
             <g
               pointerEvents="none"
               data-testid={`zif-lever-${socketId}`}
               data-lever-state={leverLocked ? 'locked' : 'open'}
             >
-              {/* Machined Stainless Pivot Clevis Block mounted cleanly on top-right ZIF shoulder */}
+              {/* Left-shoulder recessed cam clevis slot */}
               <rect
-                x={pivotX - 6.2}
-                y={pivotY - 4.0}
-                width={12.4}
-                height={10.8}
-                rx={1.8}
-                fill="url(#dkt-steel-bezel)"
-                filter="url(#dkt-shadow-soft)"
+                x={pivotX - 3.6}
+                y={pivotY - 2.6}
+                width={7.2}
+                height={9.5}
+                rx={1.6}
+                fill="#0D1217"
+                stroke="rgba(180,200,212,0.28)"
+                strokeWidth={0.7}
               />
-              <line
-                x1={pivotX - 5.2}
-                y1={pivotY - 3.3}
-                x2={pivotX + 5.2}
-                y2={pivotY - 3.3}
-                stroke="rgba(255,255,255,0.48)"
-                strokeWidth={0.75}
-              />
-              {/* Recessed Vertical Toggle Cam Channel */}
-              <rect
-                x={pivotX - 2.3}
-                y={pivotY - 3.0}
-                width={4.6}
-                height={8.8}
-                rx={1.2}
-                fill="#0B0E11"
-              />
-              {/* Subtle Cam Lock Engagement Indicator Pip on Clevis Shoulder */}
-              <circle
-                cx={pivotX - 4.1}
-                cy={pivotY + 4.3}
-                r={1.15}
-                fill={leverLocked ? '#58D084' : '#3C4650'}
-              />
-
-              {/* Horizontal Turned Stainless Axle Cross-Pin & Side End Caps */}
-              <rect
-                x={pivotX - 7.0}
-                y={pivotY - 1.35}
-                width={1.2}
-                height={2.7}
-                rx={0.5}
-                fill="url(#dkt-chrome-v)"
-              />
-              <rect
-                x={pivotX + 5.8}
-                y={pivotY - 1.35}
-                width={1.2}
-                height={2.7}
-                rx={0.5}
-                fill="url(#dkt-chrome-v)"
-              />
-              <line
-                x1={pivotX - 5.8}
-                y1={pivotY}
-                x2={pivotX + 5.8}
-                y2={pivotY}
-                stroke="url(#dkt-chrome-v)"
-                strokeWidth={2.0}
-                strokeLinecap="round"
-              />
-
-              {/* True 3D Vertical-Flip Cam Toggle Lever: UP (OPEN) vs DOWN (LOCKED), strictly above all pins */}
               {!leverLocked ? (
                 <g filter="url(#dkt-shadow-soft)">
-                  {/* Toggled UP (OPEN): Tapered brushed stainless stem extending straight up into clear top bay */}
-                  <path
-                    d={`M ${(pivotX - 1.55).toFixed(1)} ${(pivotY + 0.4).toFixed(1)}
-                        L ${(pivotX - 2.15).toFixed(1)} ${(pivotY - 10.6).toFixed(1)}
-                        L ${(pivotX + 2.15).toFixed(1)} ${(pivotY - 10.6).toFixed(1)}
-                        L ${(pivotX + 1.55).toFixed(1)} ${(pivotY + 0.4).toFixed(1)} Z`}
-                    fill="url(#dkt-nickel-bat)"
-                  />
+                  {/* Toggled UP (OPEN): Chrome shaft extending up from top-left ZIF shoulder + Teal Ovoid Knob */}
                   <line
-                    x1={pivotX - 0.65}
-                    y1={pivotY - 0.8}
-                    x2={pivotX - 0.85}
-                    y2={pivotY - 10.0}
-                    stroke="rgba(255,255,255,0.68)"
-                    strokeWidth={0.75}
+                    x1={pivotX}
+                    y1={pivotY + 2}
+                    x2={pivotX - 1.2}
+                    y2={pivotY - 13.5}
+                    stroke="url(#dkt-nickel-bat)"
+                    strokeWidth={3.0}
                     strokeLinecap="round"
                   />
-                  {/* Molded Matte-Black Knurled Grip Sleeve (top end strictly below header rule) */}
-                  <rect
-                    x={pivotX - 3.15}
-                    y={pivotY - 19.6}
-                    width={6.3}
-                    height={10.2}
-                    rx={2.6}
-                    fill="url(#dkt-rubber-grip)"
-                  />
-                  {[17.1, 14.8, 12.5].map((dy) => (
-                    <g key={dy}>
-                      <line
-                        x1={pivotX - 2.35}
-                        y1={pivotY - dy}
-                        x2={pivotX + 2.35}
-                        y2={pivotY - dy}
-                        stroke="rgba(4, 7, 10, 0.74)"
-                        strokeWidth={0.75}
-                      />
-                      <line
-                        x1={pivotX - 2.35}
-                        y1={pivotY - dy + 0.65}
-                        x2={pivotX + 2.35}
-                        y2={pivotY - dy + 0.65}
-                        stroke="rgba(255, 255, 255, 0.16)"
-                        strokeWidth={0.5}
-                      />
-                    </g>
-                  ))}
                   <ellipse
-                    cx={pivotX - 0.6}
-                    cy={pivotY - 18.2}
-                    rx={1.7}
-                    ry={0.75}
-                    fill="rgba(255, 255, 255, 0.30)"
+                    cx={pivotX - 1.5}
+                    cy={pivotY - 17.5}
+                    rx={4.4}
+                    ry={6.2}
+                    fill="url(#dkt-zif-knob-teal)"
+                    stroke="#0A3D38"
+                    strokeWidth={0.8}
+                  />
+                  <ellipse
+                    cx={pivotX - 2.6}
+                    cy={pivotY - 19.2}
+                    rx={1.5}
+                    ry={2.4}
+                    fill="rgba(225, 255, 252, 0.45)"
                   />
                 </g>
               ) : (
                 <g filter="url(#dkt-shadow-soft)">
-                  {/* Toggled DOWN (LOCKED): Snapped flush down onto ZIF top bevel (max y=291.2, strictly above all pins) */}
-                  <path
-                    d={`M ${(pivotX - 1.55).toFixed(1)} ${(pivotY - 0.4).toFixed(1)}
-                        L ${(pivotX - 2.05).toFixed(1)} ${(pivotY + 6.4).toFixed(1)}
-                        L ${(pivotX + 2.05).toFixed(1)} ${(pivotY + 6.4).toFixed(1)}
-                        L ${(pivotX + 1.55).toFixed(1)} ${(pivotY - 0.4).toFixed(1)} Z`}
-                    fill="url(#dkt-nickel-bat)"
-                  />
+                  {/* Toggled DOWN (LOCKED): Cam lever folded neatly down into left shoulder slot */}
                   <line
-                    x1={pivotX - 0.65}
-                    y1={pivotY + 0.6}
-                    x2={pivotX - 0.8}
-                    y2={pivotY + 5.8}
-                    stroke="rgba(255,255,255,0.62)"
-                    strokeWidth={0.75}
+                    x1={pivotX}
+                    y1={pivotY}
+                    x2={pivotX - 1.4}
+                    y2={pivotY + 12.5}
+                    stroke="url(#dkt-nickel-bat)"
+                    strokeWidth={3.0}
                     strokeLinecap="round"
                   />
-                  {/* Ergonomic Matte-Black Locked Grip Cap seated cleanly on top bevel */}
-                  <rect
-                    x={pivotX - 3.05}
-                    y={pivotY + 5.2}
-                    width={6.1}
-                    height={7.4}
-                    rx={2.4}
-                    fill="url(#dkt-rubber-grip)"
-                  />
-                  {[7.4, 9.6].map((dy) => (
-                    <g key={dy}>
-                      <line
-                        x1={pivotX - 2.25}
-                        y1={pivotY + dy}
-                        x2={pivotX + 2.25}
-                        y2={pivotY + dy}
-                        stroke="rgba(4, 7, 10, 0.74)"
-                        strokeWidth={0.75}
-                      />
-                      <line
-                        x1={pivotX - 2.25}
-                        y1={pivotY + dy + 0.65}
-                        x2={pivotX + 2.25}
-                        y2={pivotY + dy + 0.65}
-                        stroke="rgba(255, 255, 255, 0.15)"
-                        strokeWidth={0.5}
-                      />
-                    </g>
-                  ))}
                   <ellipse
-                    cx={pivotX - 0.6}
-                    cy={pivotY + 11.2}
-                    rx={1.6}
-                    ry={0.7}
-                    fill="rgba(255, 255, 255, 0.24)"
+                    cx={pivotX - 1.6}
+                    cy={pivotY + 15.8}
+                    rx={4.2}
+                    ry={5.6}
+                    fill="url(#dkt-zif-knob-teal)"
+                    stroke="#0A3D38"
+                    strokeWidth={0.8}
+                  />
+                  <ellipse
+                    cx={pivotX - 2.6}
+                    cy={pivotY + 14.2}
+                    rx={1.4}
+                    ry={2.1}
+                    fill="rgba(225, 255, 252, 0.4)"
                   />
                 </g>
               )}
-
-              {/* Machined Stainless Pivot Boss Saddle Cap */}
-              <circle cx={pivotX} cy={pivotY} r={2.35} fill="url(#dkt-bat-tip)" />
-              <circle cx={pivotX} cy={pivotY} r={0.85} fill="#252C34" />
+              <circle cx={pivotX} cy={pivotY + 1} r={2.1} fill="url(#dkt-bat-tip)" />
             </g>
           );
         })()}
 
-        {/* Socket Rows: Precision Funnel-Entry Pin Cavities, Recessed Bronze-Gold Wipers & Clean Etched Pin Silkscreen */}
+        {/* Dual-Row Rectangular Textool ZIF Pin Slots + PCB Traces + Outer Blue Banana Jack Pin Labels */}
         {Array.from({ length: layout.rows }).map((_, rowIdx) => {
-          const y = layout.pinStartY + rowIdx * layout.pinStepY;
+          const jackY = layout.pinStartY + rowIdx * layout.pinStepY;
+          const zifY = layout.zifPinStartY + rowIdx * layout.zifPinStepY;
           const leftSocketPin = rowIdx + 1;
           const rightSocketPin = layout.maxPins - rowIdx;
 
@@ -1359,84 +1189,130 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           const leftIsNC = leftInfo.displayedPin === 'NC';
           const rightIsNC = rightInfo.displayedPin === 'NC';
           const et = layout.expandT;
-          const numFontSize = Number(((is24 ? 10.6 : 11.8) + et * 2.1).toFixed(1));
+          const numFontSize = Number(((is24 ? 10.6 : 11.6) + et * 1.8).toFixed(1));
           const getPinNameSize = (name: string) => {
             const visibleLen = stripTildeText(name).length;
-            const boost = et * 1.8;
-            if (visibleLen >= 5) return Number(((is24 ? 8.3 : 9.2) + boost).toFixed(1));
-            if (visibleLen === 4) return Number(((is24 ? 9.2 : 10.2) + boost).toFixed(1));
-            return Number(((is24 ? 10.2 : 11.0) + boost).toFixed(1));
+            const boost = et * 1.5;
+            if (visibleLen >= 5) return Number(((is24 ? 8.2 : 9.0) + boost).toFixed(1));
+            if (visibleLen === 4) return Number(((is24 ? 9.0 : 10.0) + boost).toFixed(1));
+            return Number(((is24 ? 9.8 : 10.6) + boost).toFixed(1));
           };
-          const plateHalfH = is24 ? 8.8 : 9.8;
-          const plateH = plateHalfH * 2;
-          const leftPlateW = Math.max(24, layout.bodyX - layout.leftTermX - (11.5 + et * 2.5));
-          const rightPlateW = Math.max(24, layout.rightTermX - (layout.bodyX + layout.bodyW) - (11.5 + et * 2.5));
           const clampShift = leverLocked ? 0.65 : 0;
+          const slotW = Math.max(9.5, Math.round(layout.bodyW * 0.22));
+          const slotH = is24 ? 6.2 : 7.8;
+          const leftSlotX = layout.bodyX + 6.5;
+          const rightSlotX = layout.bodyX + layout.bodyW - 6.5 - slotW;
 
           return (
             <g key={rowIdx}>
-              {/* Fine Etched PCB Copper Trace Lines */}
-              <line
-                x1={layout.leftTermX}
-                y1={y}
-                x2={layout.bodyX + 4}
-                y2={y}
-                stroke={leftIsNC ? '#2B3036' : '#58626C'}
-                strokeWidth={1.35}
+              {/* Subtle Etched PCB Copper Trace routing from outer blue banana jack to compact ZIF pin slot */}
+              <path
+                d={`M ${layout.leftTermX} ${jackY} L ${layout.leftTermX + 26 + et * 8} ${jackY} L ${layout.bodyX - 4} ${zifY} L ${leftSlotX + 2} ${zifY}`}
+                fill="none"
+                stroke={leftIsNC ? 'rgba(65, 76, 88, 0.28)' : 'rgba(130, 152, 174, 0.36)'}
+                strokeWidth={1.15}
               />
-              <line
-                x1={layout.bodyX + layout.bodyW - 4}
-                y1={y}
-                x2={layout.rightTermX}
-                y2={y}
-                stroke={rightIsNC ? '#2B3036' : '#58626C'}
-                strokeWidth={1.35}
+              <path
+                d={`M ${layout.rightTermX} ${jackY} L ${layout.rightTermX - 26 - et * 8} ${jackY} L ${layout.bodyX + layout.bodyW + 4} ${zifY} L ${rightSlotX + slotW - 2} ${zifY}`}
+                fill="none"
+                stroke={rightIsNC ? 'rgba(65, 76, 88, 0.28)' : 'rgba(130, 152, 174, 0.36)'}
+                strokeWidth={1.15}
               />
 
-              {/* Left Precision Molded Funnel-Entry ZIF Contact Slot + Recessed Dual Wiper Glint */}
-              <rect x={layout.bodyX + 4.4} y={y - 3.6} width={10.2} height={7.2} rx={1.2} fill="#18272C" />
-              <rect x={layout.bodyX + 5.2} y={y - 2.8} width={8.6} height={5.6} rx={0.8} fill="#080D10" />
-              <line x1={layout.bodyX + 5.4} y1={y + 3.2} x2={layout.bodyX + 14.0} y2={y + 3.2} stroke="rgba(195,226,236,0.14)" strokeWidth={0.55} />
-              <rect x={layout.bodyX + 6.8 + clampShift} y={y - 1.75} width={4.8} height={1.15} rx={0.3} fill="url(#dkt-contact-gold)" opacity={0.82} />
-              <rect x={layout.bodyX + 6.8 + clampShift} y={y + 0.6} width={4.8} height={1.15} rx={0.3} fill="url(#dkt-contact-gold)" opacity={0.82} />
-
-              {/* Right Precision Molded Funnel-Entry ZIF Contact Slot + Recessed Dual Wiper Glint */}
-              <rect x={layout.bodyX + layout.bodyW - 14.6} y={y - 3.6} width={10.2} height={7.2} rx={1.2} fill="#18272C" />
-              <rect x={layout.bodyX + layout.bodyW - 13.8} y={y - 2.8} width={8.6} height={5.6} rx={0.8} fill="#080D10" />
-              <line x1={layout.bodyX + layout.bodyW - 14.0} y1={y + 3.2} x2={layout.bodyX + layout.bodyW - 5.4} y2={y + 3.2} stroke="rgba(195,226,236,0.14)" strokeWidth={0.55} />
-              <rect x={layout.bodyX + layout.bodyW - 11.6 - clampShift} y={y - 1.75} width={4.8} height={1.15} rx={0.3} fill="url(#dkt-contact-gold)" opacity={0.82} />
-              <rect x={layout.bodyX + layout.bodyW - 11.6 - clampShift} y={y + 0.6} width={4.8} height={1.15} rx={0.3} fill="url(#dkt-contact-gold)" opacity={0.82} />
-
-              {/* Left Recessed Satin Silkscreen Legend Track */}
+              {/* Left Rectangular Funnel-Entry Textool ZIF Pin Slot + Dual Metallic Wiper Contacts */}
               <rect
-                x={layout.leftTermX + 9.2 + et * 2.5}
-                y={y - plateHalfH}
-                width={leftPlateW}
-                height={plateH}
-                rx={1.5}
-                fill="rgba(11, 13, 16, 0.56)"
-                stroke={leftIsNC ? 'rgba(62, 66, 72, 0.25)' : 'rgba(218, 215, 206, 0.14)'}
-                strokeWidth={0.6}
+                x={leftSlotX}
+                y={zifY - slotH / 2}
+                width={slotW}
+                height={slotH}
+                rx={1.0}
+                fill="#082422"
+                stroke="rgba(190, 252, 246, 0.25)"
+                strokeWidth={0.55}
               />
-              {/* Left Pin Number */}
+              <rect
+                x={leftSlotX + 1.0}
+                y={zifY - slotH / 2 + 0.9}
+                width={slotW - 2.0}
+                height={slotH - 1.8}
+                rx={0.6}
+                fill="#041110"
+              />
+              <rect
+                x={leftSlotX + 2.2 + clampShift}
+                y={zifY - 1.8}
+                width={slotW - 4.4}
+                height={1.15}
+                rx={0.3}
+                fill="url(#dkt-chrome-h)"
+                opacity={0.9}
+              />
+              <rect
+                x={leftSlotX + 2.2 + clampShift}
+                y={zifY + 0.65}
+                width={slotW - 4.4}
+                height={1.15}
+                rx={0.3}
+                fill="url(#dkt-contact-gold)"
+                opacity={0.88}
+              />
+
+              {/* Right Rectangular Funnel-Entry Textool ZIF Pin Slot + Dual Metallic Wiper Contacts */}
+              <rect
+                x={rightSlotX}
+                y={zifY - slotH / 2}
+                width={slotW}
+                height={slotH}
+                rx={1.0}
+                fill="#082422"
+                stroke="rgba(190, 252, 246, 0.25)"
+                strokeWidth={0.55}
+              />
+              <rect
+                x={rightSlotX + 1.0}
+                y={zifY - slotH / 2 + 0.9}
+                width={slotW - 2.0}
+                height={slotH - 1.8}
+                rx={0.6}
+                fill="#041110"
+              />
+              <rect
+                x={rightSlotX + 2.2 - clampShift}
+                y={zifY - 1.8}
+                width={slotW - 4.4}
+                height={1.15}
+                rx={0.3}
+                fill="url(#dkt-chrome-h)"
+                opacity={0.9}
+              />
+              <rect
+                x={rightSlotX + 2.2 - clampShift}
+                y={zifY + 0.65}
+                width={slotW - 4.4}
+                height={1.15}
+                rx={0.3}
+                fill="url(#dkt-contact-gold)"
+                opacity={0.88}
+              />
+
+              {/* Left Pin Number & Function Label cleanly beside Left Blue Banana Jack */}
               <text
-                x={layout.leftTermX + 12.2 + et * 2.8}
-                y={y + 4.1}
+                x={layout.leftTermX + 12.2 + et * 2.5}
+                y={jackY + 4.0}
                 textAnchor="start"
-                fill={leftIsNC ? '#5B626A' : '#ECE8DF'}
+                fill={leftIsNC ? '#68737E' : '#F4F1EA'}
                 fontSize={numFontSize}
                 fontWeight={700}
                 fontFamily="IBM Plex Mono, monospace"
               >
                 {leftInfo.displayedPin}
               </text>
-              {/* Left IC Pin Function Name */}
               {leftInfo.icPinName && !leftIsNC && (
                 <SvgLogicText
-                  x={layout.bodyX - 4.5}
-                  y={y + 4.0}
+                  x={layout.leftTermX + 30 + et * 5.0}
+                  y={jackY + 4.0}
                   text={leftInfo.icPinName}
-                  textAnchor="end"
+                  textAnchor="start"
                   fill={pinDirectionColor(leftInfo.icPinDirection)}
                   fontSize={getPinNameSize(leftInfo.icPinName)}
                   fontWeight={700}
@@ -1444,47 +1320,35 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                 />
               )}
 
-              {/* Right Recessed Satin Silkscreen Legend Track */}
-              <rect
-                x={layout.bodyX + layout.bodyW + 2.2}
-                y={y - plateHalfH}
-                width={rightPlateW}
-                height={plateH}
-                rx={1.5}
-                fill="rgba(11, 13, 16, 0.56)"
-                stroke={rightIsNC ? 'rgba(62, 66, 72, 0.25)' : 'rgba(218, 215, 206, 0.14)'}
-                strokeWidth={0.6}
-              />
-              {/* Right IC Pin Function Name */}
-              {rightInfo.icPinName && !rightIsNC && (
-                <SvgLogicText
-                  x={layout.bodyX + layout.bodyW + 5}
-                  y={y + 4.0}
-                  text={rightInfo.icPinName}
-                  textAnchor="start"
-                  fill={pinDirectionColor(rightInfo.icPinDirection)}
-                  fontSize={getPinNameSize(rightInfo.icPinName)}
-                  fontWeight={700}
-                  fontFamily="IBM Plex Mono, monospace"
-                />
-              )}
-              {/* Right Shifted/Standard Pin Number */}
+              {/* Right Pin Number & Function Label cleanly beside Right Blue Banana Jack */}
               <text
-                x={layout.rightTermX - (12.2 + et * 2.8)}
-                y={y + 4.1}
+                x={layout.rightTermX - (12.2 + et * 2.5)}
+                y={jackY + 4.0}
                 textAnchor="end"
-                fill={rightIsNC ? '#5B626A' : isShifted ? '#F3C872' : '#ECE8DF'}
+                fill={rightIsNC ? '#68737E' : isShifted ? '#F5CE78' : '#F4F1EA'}
                 fontSize={numFontSize}
                 fontWeight={700}
                 fontFamily="IBM Plex Mono, monospace"
               >
                 {rightInfo.displayedPin}
               </text>
+              {rightInfo.icPinName && !rightIsNC && (
+                <SvgLogicText
+                  x={layout.rightTermX - (30 + et * 5.0)}
+                  y={jackY + 4.0}
+                  text={rightInfo.icPinName}
+                  textAnchor="end"
+                  fill={pinDirectionColor(rightInfo.icPinDirection)}
+                  fontSize={getPinNameSize(rightInfo.icPinName)}
+                  fontWeight={700}
+                  fontFamily="IBM Plex Mono, monospace"
+                />
+              )}
             </g>
           );
         })}
 
-        {/* Clean Industrial Click-to-Insert Surface inside Empty ZIF Socket (Zero cartoon boxes or neon badges) */}
+        {/* Clean Industrial Click-to-Insert Surface inside Empty Textool ZIF Socket */}
         {!occupant && !pendingInsertIC && (
           <g
             role="button"
@@ -1511,7 +1375,6 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
               }
             }}
           >
-            {/* Full-socket transparent click target */}
             <rect
               x={layout.bodyX}
               y={layout.cradleTopY}
@@ -1520,78 +1383,23 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
               rx={3.5}
               fill="transparent"
             />
-            {/* Subtle recessed hover illumination inside the central trough */}
             {isEmptyHover && (
               <rect
-                x={layout.bodyX + 18}
-                y={layout.cradleTopY + 13.5}
-                width={layout.bodyW - 36}
-                height={layout.cradleH - 27}
-                rx={1.8}
-                fill="rgba(164, 214, 224, 0.08)"
-                stroke="rgba(182, 228, 236, 0.34)"
-                strokeWidth={0.8}
+                x={layout.bodyX + 4}
+                y={layout.cradleTopY + 4}
+                width={layout.bodyW - 8}
+                height={layout.cradleH - 8}
+                rx={2.5}
+                fill="rgba(180, 255, 248, 0.14)"
+                stroke="rgba(210, 255, 250, 0.55)"
+                strokeWidth={1.0}
                 pointerEvents="none"
               />
             )}
-            {/* Understated laser-etched reticle & vertical engraved legend directly on the ZIF trough floor */}
-            <g pointerEvents="none" opacity={isEmptyHover ? 0.96 : 0.62}>
-              {/* Minimalist precision cross-reticle */}
-              <circle
-                cx={cradleCenterX}
-                cy={cradleCenterY - 26}
-                r={7.5}
-                fill={isEmptyHover ? 'rgba(180, 226, 234, 0.12)' : 'rgba(8, 14, 17, 0.45)'}
-                stroke={isEmptyHover ? 'rgba(208, 238, 244, 0.52)' : 'rgba(148, 178, 188, 0.28)'}
-                strokeWidth={0.85}
-              />
-              <line
-                x1={cradleCenterX - 3.6}
-                y1={cradleCenterY - 26}
-                x2={cradleCenterX + 3.6}
-                y2={cradleCenterY - 26}
-                stroke={isEmptyHover ? '#E4F5F8' : '#8FA8B2'}
-                strokeWidth={1.15}
-                strokeLinecap="round"
-              />
-              <line
-                x1={cradleCenterX}
-                y1={cradleCenterY - 29.6}
-                x2={cradleCenterX}
-                y2={cradleCenterY - 22.4}
-                stroke={isEmptyHover ? '#E4F5F8' : '#8FA8B2'}
-                strokeWidth={1.15}
-                strokeLinecap="round"
-              />
-              <text
-                x={cradleCenterX}
-                y={cradleCenterY + 6}
-                textAnchor="middle"
-                fill={isEmptyHover ? '#E6F5F8' : '#96B0BA'}
-                fontSize={8.2}
-                fontWeight={600}
-                letterSpacing="0.16em"
-                fontFamily="IBM Plex Mono, monospace"
-              >
-                INSERT IC
-              </text>
-              <text
-                x={cradleCenterX}
-                y={cradleCenterY + 20}
-                textAnchor="middle"
-                fill={isEmptyHover ? '#B8D4DC' : '#6C848E'}
-                fontSize={7.4}
-                fontWeight={600}
-                letterSpacing="0.1em"
-                fontFamily="IBM Plex Mono, monospace"
-              >
-                {is24 ? 'DIP-24 MAX' : 'DIP-16 MAX'}
-              </text>
-            </g>
           </g>
         )}
 
-        {/* Photorealistic 3D Extruded Molded Matte-Black Phenolic DIP IC Package with Real Active Thermal Dissipation */}
+        {/* Photorealistic DIP IC Package Mounted Directly into the Compact Textool ZIF Socket Slots */}
         {occupant && occupantDef && (() => {
           const thermal = computeICThermalProfile(
             circuit.powerOn,
@@ -1602,12 +1410,12 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           );
           const isWarm = thermal.state !== 'cold';
           const half = occupantDef.pinCount / 2;
-          const chipTop = layout.pinStartY - 12;
-          const chipHeight = (half - 1) * layout.pinStepY + 24;
-          const chipX = layout.bodyX + 13.2;
-          const chipW = layout.bodyW - 26.4;
+          const chipTop = layout.zifPinStartY - 10;
+          const chipHeight = (half - 1) * layout.zifPinStepY + 20;
+          const chipX = layout.bodyX + Math.round(layout.bodyW * 0.22);
+          const chipW = layout.bodyW - 2 * Math.round(layout.bodyW * 0.22);
           const isSelected = selectedICInstanceId === occupant.instanceId;
-          const bev = 3.4;
+          const bev = 2.8;
           const silkscreen =
             occupant.partNumber === '6116'
               ? 'HM6116P-3 SRAM'
@@ -1645,25 +1453,24 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                   partNumber: occupant.partNumber,
                   silkscreen,
                   pinCount: occupantDef.pinCount,
-                  pinStepY: layout.pinStepY,
+                  pinStepY: layout.zifPinStepY,
                   originSocketId: socketId,
                   originX,
                   originY,
                   currentX: pt.x,
                   currentY: pt.y,
-                  chipW: layout.bodyW - 24,
+                  chipW,
                   chipH: chipHeight,
                   phase: 'dragging',
                 });
               }}
             >
-              {/* Subtle Diffused Thermal Conduction Aura on ZIF Floor beneath Actively Simulated IC */}
               {isWarm && !isBeingDragged && (
                 <ellipse
                   cx={cradleCenterX}
                   cy={chipTop + chipHeight * 0.5}
-                  rx={chipW * 0.62}
-                  ry={chipHeight * 0.42}
+                  rx={chipW * 0.65}
+                  ry={chipHeight * 0.44}
                   fill={thermal.state === 'stressed' ? '#FF5218' : '#E86A1E'}
                   opacity={thermal.haloOpacity}
                   filter="url(#dkt-thermal-blur)"
@@ -1672,88 +1479,47 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                 />
               )}
 
-              {/* 3-Plane Formed Stamped Tinned-Copper DIP Gull-Wing Leads (Shoulder -> Knee -> Vertical Cavity Leg) */}
+              {/* Stamped Tinned-Copper DIP Gull-Wing Leads Seated Directly into Textool ZIF Pin Slots */}
               {Array.from({ length: half }).map((_, i) => {
-                const py = layout.pinStartY + i * layout.pinStepY;
+                const py = layout.zifPinStartY + i * layout.zifPinStepY;
                 const leftPinNum = i + 1;
                 const rightPinNum = occupantDef.pinCount - i;
                 const leftActiveHigh = isWarm && occupantRt?.pinStates[leftPinNum] === 1;
                 const rightActiveHigh = isWarm && occupantRt?.pinStates[rightPinNum] === 1;
+                const leadExt = Math.max(5.2, Math.round(layout.bodyW * 0.11));
                 return (
                   <g key={i}>
-                    {/* Left Lead: Cast shadow + vertical cavity leg + curved bend knee + upper shoulder */}
-                    <rect x={layout.bodyX + 6.4} y={py - 0.8} width={7.6} height={4.4} rx={0.4} fill="rgba(2,5,8,0.58)" />
-                    <rect x={layout.bodyX + 6.2} y={py - 1.55} width={2.4} height={3.1} rx={0.3} fill="#5C6672" />
-                    <rect x={layout.bodyX + 8.0} y={py - 2.35} width={5.6} height={4.7} rx={0.5} fill="url(#dkt-chrome-v)" />
-                    <rect x={layout.bodyX + 8.2} y={py - 2.0} width={1.6} height={4.0} rx={0.3} fill="#E6ECF2" opacity={0.85} />
-                    <line x1={layout.bodyX + 9.2} y1={py - 1.5} x2={layout.bodyX + 13.3} y2={py - 1.5} stroke="rgba(255,255,255,0.68)" strokeWidth={0.75} />
+                    {/* Left Lead entering left ZIF slot */}
+                    <rect x={chipX - leadExt - 1} y={py - 1.6} width={leadExt + 2} height={3.6} rx={0.4} fill="rgba(2,5,8,0.58)" />
+                    <rect x={chipX - leadExt} y={py - 2.1} width={leadExt + 1} height={4.2} rx={0.5} fill="url(#dkt-chrome-v)" />
+                    <line x1={chipX - leadExt + 0.8} y1={py - 1.2} x2={chipX} y2={py - 1.2} stroke="rgba(255,255,255,0.72)" strokeWidth={0.7} />
                     {leftActiveHigh && (
-                      <rect x={layout.bodyX + 8.4} y={py - 2.0} width={4.8} height={4.0} rx={0.4} fill="#FF8C3B" opacity={0.14} pointerEvents="none" />
+                      <rect x={chipX - leadExt} y={py - 1.8} width={leadExt} height={3.6} rx={0.4} fill="#FF8C3B" opacity={0.18} pointerEvents="none" />
                     )}
 
-                    {/* Right Lead: Cast shadow + vertical cavity leg + curved bend knee + upper shoulder */}
-                    <rect x={layout.bodyX + layout.bodyW - 14.0} y={py - 0.8} width={7.6} height={4.4} rx={0.4} fill="rgba(2,5,8,0.58)" />
-                    <rect x={layout.bodyX + layout.bodyW - 8.6} y={py - 1.55} width={2.4} height={3.1} rx={0.3} fill="#5C6672" />
-                    <rect x={layout.bodyX + layout.bodyW - 13.6} y={py - 2.35} width={5.6} height={4.7} rx={0.5} fill="url(#dkt-chrome-v)" />
-                    <rect x={layout.bodyX + layout.bodyW - 9.8} y={py - 2.0} width={1.6} height={4.0} rx={0.3} fill="#D8E0E8" opacity={0.78} />
-                    <line x1={layout.bodyX + layout.bodyW - 13.3} y1={py - 1.5} x2={layout.bodyX + layout.bodyW - 9.2} y2={py - 1.5} stroke="rgba(255,255,255,0.62)" strokeWidth={0.75} />
+                    {/* Right Lead entering right ZIF slot */}
+                    <rect x={chipX + chipW - 1} y={py - 1.6} width={leadExt + 2} height={3.6} rx={0.4} fill="rgba(2,5,8,0.58)" />
+                    <rect x={chipX + chipW - 1} y={py - 2.1} width={leadExt + 1} height={4.2} rx={0.5} fill="url(#dkt-chrome-v)" />
+                    <line x1={chipX + chipW} y1={py - 1.2} x2={chipX + chipW + leadExt - 0.8} y2={py - 1.2} stroke="rgba(255,255,255,0.68)" strokeWidth={0.7} />
                     {rightActiveHigh && (
-                      <rect x={layout.bodyX + layout.bodyW - 13.2} y={py - 2.0} width={4.8} height={4.0} rx={0.4} fill="#FF8C3B" opacity={0.14} pointerEvents="none" />
+                      <rect x={chipX + chipW} y={py - 1.8} width={leadExt} height={3.6} rx={0.4} fill="#FF8C3B" opacity={0.18} pointerEvents="none" />
                     )}
                   </g>
                 );
               })}
 
-              {/* 3D Extruded Molded Matte-Black Phenolic DIP Body (Visible Side-Wall Thickness + Cast Shadow + 4 Chamfers) */}
+              {/* 3D Extruded Molded Matte-Black Phenolic DIP Body */}
               <g filter="url(#dkt-shadow-deep)">
-                {/* Extruded Lower-Right 3D Phenolic Side Wall (gives real vertical thickness above ZIF deck) */}
-                <rect
-                  x={chipX + 2.2}
-                  y={chipTop + 3.0}
-                  width={chipW}
-                  height={chipHeight}
-                  rx={2.2}
-                  fill="#090C10"
-                />
-                {/* Molded Epoxy Parting-Line Skirt */}
-                <rect
-                  x={chipX + 1.0}
-                  y={chipTop + 1.4}
-                  width={chipW}
-                  height={chipHeight}
-                  rx={2.2}
-                  fill="#10141A"
-                />
-                {/* Main Upper Body Silhouette */}
-                <rect
-                  x={chipX}
-                  y={chipTop}
-                  width={chipW}
-                  height={chipHeight}
-                  rx={2.2}
-                  fill="#171B21"
-                />
-                {/* Top chamfer bevel (catches overhead studio light) */}
+                <rect x={chipX + 1.8} y={chipTop + 2.4} width={chipW} height={chipHeight} rx={2.0} fill="#090C10" />
+                <rect x={chipX} y={chipTop} width={chipW} height={chipHeight} rx={2.0} fill="#171B21" />
                 <polygon
                   points={`${chipX + 1},${chipTop + 0.5} ${chipX + chipW - 1},${chipTop + 0.5} ${chipX + chipW - bev},${chipTop + bev} ${chipX + bev},${chipTop + bev}`}
                   fill="#373F4A"
                 />
-                {/* Left chamfer bevel */}
                 <polygon
                   points={`${chipX + 0.5},${chipTop + 1} ${chipX + bev},${chipTop + bev} ${chipX + bev},${chipTop + chipHeight - bev} ${chipX + 0.5},${chipTop + chipHeight - 1}`}
                   fill="#2B323B"
                 />
-                {/* Right shadow bevel */}
-                <polygon
-                  points={`${chipX + chipW - 0.5},${chipTop + 1} ${chipX + chipW - bev},${chipTop + bev} ${chipX + chipW - bev},${chipTop + chipHeight - bev} ${chipX + chipW - 0.5},${chipTop + chipHeight - 1}`}
-                  fill="#0F1217"
-                />
-                {/* Bottom shadow bevel */}
-                <polygon
-                  points={`${chipX + 1},${chipTop + chipHeight - 0.5} ${chipX + chipW - 1},${chipTop + chipHeight - 0.5} ${chipX + chipW - bev},${chipTop + chipHeight - bev} ${chipX + bev},${chipTop + chipHeight - bev}`}
-                  fill="#0A0D11"
-                />
-                {/* Main flat satin matte phenolic crown face */}
                 <rect
                   x={chipX + bev}
                   y={chipTop + bev}
@@ -1762,26 +1528,14 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                   rx={0.8}
                   fill="url(#dkt-ic-top-grad)"
                 />
-                {/* Crisp overhead specular hairline along top-left crown ridge */}
-                <line
-                  x1={chipX + bev}
-                  y1={chipTop + bev + 0.35}
-                  x2={chipX + chipW - bev}
-                  y2={chipTop + bev + 0.35}
-                  stroke="rgba(225, 235, 245, 0.16)"
-                  strokeWidth={0.65}
-                  pointerEvents="none"
-                />
               </g>
 
-              {/* Realistic Localized Silicon-Die Thermal Heat-Dissipation Color-Shift Overlay (Active Simulation) */}
               {isWarm && (
                 <g
                   pointerEvents="none"
                   className="dkt-ic-thermal-glow"
                   data-testid={`ic-thermal-overlay-${socketId}`}
                 >
-                  {/* Soft elliptical burnt-orange die warmth over the central epoxy crown */}
                   <rect
                     x={chipX + bev}
                     y={chipTop + bev}
@@ -1792,97 +1546,57 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                     opacity={thermal.coreOpacity}
                     style={{ mixBlendMode: 'screen' }}
                   />
-                  {/* Subtle warm sheen grazing the upper chamfer when active */}
-                  <rect
-                    x={chipX + 1}
-                    y={chipTop + 1}
-                    width={chipW - 2}
-                    height={chipHeight - 2}
-                    rx={2}
-                    fill="none"
-                    stroke={thermal.state === 'stressed' ? '#FF6B2B' : '#EB7B2E'}
-                    strokeOpacity={thermal.state === 'stressed' ? 0.38 : 0.18}
-                    strokeWidth={0.85}
-                  />
                 </g>
               )}
 
-              {/* Subtle warm-silver hairline only when user explicitly selects this IC */}
               {isSelected && (
                 <rect
                   x={chipX}
                   y={chipTop}
                   width={chipW}
                   height={chipHeight}
-                  rx={2.2}
+                  rx={2.0}
                   fill="none"
-                  stroke="rgba(222, 232, 240, 0.76)"
+                  stroke="rgba(222, 232, 240, 0.85)"
                   strokeWidth={1.15}
                   pointerEvents="none"
                 />
               )}
 
-              {/* Molded Concave Pin-1 End Orientation Notch */}
+              {/* Molded Concave Pin-1 End Orientation Notch & Pin-1 Dimple */}
               <path
-                d={`M ${cradleCenterX - 7.2} ${chipTop} A 7.2 6.8 0 0 0 ${cradleCenterX + 7.2} ${chipTop}`}
+                d={`M ${cradleCenterX - 5.5} ${chipTop} A 5.5 5.2 0 0 0 ${cradleCenterX + 5.5} ${chipTop}`}
                 fill="#0E1116"
               />
-              <path
-                d={`M ${cradleCenterX - 6.0} ${chipTop + 0.5} A 6.0 5.6 0 0 0 ${cradleCenterX + 6.0} ${chipTop + 0.5}`}
-                fill="none"
-                stroke="rgba(255,255,255,0.18)"
-                strokeWidth={0.7}
-                pointerEvents="none"
-              />
+              <circle cx={chipX + 6.0} cy={chipTop + 8.5} r={1.8} fill="#0F1216" />
+              <circle cx={chipX + 5.6} cy={chipTop + 8.1} r={0.7} fill="rgba(218,226,234,0.52)" />
 
-              {/* Authentic Circular Mold-Ejector Pin Dimples + Recessed Pin-1 Index Dot */}
-              <circle cx={chipX + 7.6} cy={chipTop + 10.5} r={2.4} fill="#0F1216" />
-              <circle cx={chipX + 7.1} cy={chipTop + 10.0} r={0.85} fill="rgba(218,226,234,0.48)" />
-              <circle
-                cx={cradleCenterX}
-                cy={chipTop + 20}
-                r={3.8}
-                fill="rgba(0,0,0,0.26)"
-                stroke="rgba(255,255,255,0.06)"
-                strokeWidth={0.6}
-                pointerEvents="none"
-              />
-              <circle
-                cx={cradleCenterX}
-                cy={chipTop + chipHeight - 16}
-                r={3.8}
-                fill="rgba(0,0,0,0.28)"
-                stroke="rgba(255,255,255,0.06)"
-                strokeWidth={0.6}
-                pointerEvents="none"
-              />
-
-              {/* Vertical Laser-Etched Matte-Silver IC Part Marking + Subtle Foundry Micro-Lot Stamp */}
+              {/* Vertical Laser-Etched Matte-Silver IC Part Marking */}
               <text
-                x={cradleCenterX - (3.5 + layout.expandT * 1.0)}
+                x={cradleCenterX - 2.2}
                 y={chipTop + chipHeight / 2}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                fill={isWarm ? '#EDE2D8' : '#D4DBE2'}
-                fontSize={Number((12.0 + layout.expandT * 1.4).toFixed(1))}
-                fontWeight={600}
-                letterSpacing="0.05em"
+                fill={isWarm ? '#F4E8DE' : '#E2E8F0'}
+                fontSize={Number((10.2 + layout.expandT * 1.2).toFixed(1))}
+                fontWeight={700}
+                letterSpacing="0.04em"
                 fontFamily="IBM Plex Mono, monospace"
-                transform={`rotate(-90, ${cradleCenterX - (3.5 + layout.expandT * 1.0)}, ${chipTop + chipHeight / 2})`}
+                transform={`rotate(-90, ${cradleCenterX - 2.2}, ${chipTop + chipHeight / 2})`}
               >
                 {silkscreen}
               </text>
               <text
-                x={cradleCenterX + (9.2 + layout.expandT * 1.6)}
+                x={cradleCenterX + 7.2}
                 y={chipTop + chipHeight / 2}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                fill={isWarm ? 'rgba(232, 198, 170, 0.56)' : 'rgba(164, 176, 188, 0.44)'}
-                fontSize={Number((7.1 + layout.expandT * 0.8).toFixed(1))}
+                fill={isWarm ? 'rgba(232, 198, 170, 0.62)' : 'rgba(176, 190, 204, 0.52)'}
+                fontSize={Number((6.2 + layout.expandT * 0.7).toFixed(1))}
                 fontWeight={600}
-                letterSpacing="0.12em"
+                letterSpacing="0.1em"
                 fontFamily="IBM Plex Mono, monospace"
-                transform={`rotate(-90, ${cradleCenterX + (9.2 + layout.expandT * 1.6)}, ${chipTop + chipHeight / 2})`}
+                transform={`rotate(-90, ${cradleCenterX + 7.2}, ${chipTop + chipHeight / 2})`}
               >
                 {foundryCode}
               </text>
@@ -1890,23 +1604,20 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           );
         })()}
 
-        {/* Side-Mounted Bottom GND Engraving with IEC Ground Symbol (Zero overlap with ZIF cradle) */}
+        {/* Bottom Center Slotted Chassis Screw + Green GND Jack Engraving */}
         <g pointerEvents="none">
-          {/* Crisp 3-bar IEC Earth Ground Symbol on left */}
-          <line x1={layout.gndX - 24} y1={layout.gndY - 5} x2={layout.gndX - 24} y2={layout.gndY + 1} stroke="#8E9AA6" strokeWidth={1.2} />
-          <line x1={layout.gndX - 30} y1={layout.gndY + 1} x2={layout.gndX - 18} y2={layout.gndY + 1} stroke="#8E9AA6" strokeWidth={1.3} />
-          <line x1={layout.gndX - 28} y1={layout.gndY + 3.8} x2={layout.gndX - 20} y2={layout.gndY + 3.8} stroke="#8E9AA6" strokeWidth={1.2} />
-          <line x1={layout.gndX - 26} y1={layout.gndY + 6.4} x2={layout.gndX - 22} y2={layout.gndY + 6.4} stroke="#8E9AA6" strokeWidth={1.1} />
+          {renderChassisScrew(cradleCenterX, layout.bottomScrewY)}
           <text
-            x={layout.gndX + 15}
-            y={layout.gndY + 3.8}
-            textAnchor="start"
-            fill="#DCDAD2"
-            fontSize={10.4}
+            x={layout.gndX}
+            y={layout.gndY - 13}
+            textAnchor="middle"
+            fill="#8CE0AC"
+            fontSize={9.8}
             fontWeight={700}
+            letterSpacing="0.04em"
             fontFamily="IBM Plex Mono, monospace"
           >
-            GND · 0V
+            GND
           </text>
         </g>
 
@@ -1925,14 +1636,14 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
               width={layout.bodyW}
               height={layout.cradleH}
               rx={4}
-              fill={canInsertHere ? 'rgba(88,121,101,0.34)' : 'rgba(189,139,67,0.24)'}
+              fill={canInsertHere ? 'rgba(42, 168, 158, 0.38)' : 'rgba(189,139,67,0.24)'}
             />
             <text
               x={layout.bodyX + layout.bodyW / 2}
               y={layout.cradleTopY + layout.cradleH / 2}
               textAnchor="middle"
               fill="#FFFFFF"
-              fontSize={11.5}
+              fontSize={10.5}
               fontWeight={700}
               fontFamily="IBM Plex Mono, monospace"
             >
@@ -1949,21 +1660,26 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
       const isSource = wiringFrom === term.id;
       const isSnapTarget = Boolean(wiringFrom && wiringFrom !== term.id && hoverTerminal === term.id);
       const isOccupied = occupiedSockets.has(term.id);
-      const isVccPost = term.id.startsWith('PWR:+5V') || term.id === 'DISP1:CA';
+      const isVccPost = term.id.startsWith('PWR:+5V');
       const isGndPost = term.id.startsWith('PWR:GND');
-      const isPowerPost = isVccPost || isGndPost;
+      const isDispCa = term.id === 'DISP1:CA';
+      const isDispSeg = term.group === 'display' && !isDispCa;
+      const isZifPin = term.group === 'zif';
+      const isPowerPost = isVccPost || isGndPost || isDispCa;
 
-      const ringFill = isVccPost
-        ? '#C8372E'
-        : isGndPost
-        ? '#1A1E24'
-        : isSource
+      const ringFill = isSource
         ? '#F6CA5E'
         : isSnapTarget
         ? '#7AD09F'
-        : term.group === 'zif'
-        ? 'url(#dkt-gold-ring)'
-        : 'url(#dkt-chrome-v)';
+        : isVccPost
+        ? '#D63228'
+        : isGndPost || isDispCa
+        ? 'url(#dkt-plug-green)'
+        : isZifPin
+        ? 'url(#dkt-plug-blue)'
+        : isDispSeg
+        ? 'url(#dkt-plug-yellow)'
+        : 'url(#dkt-gold-ring)';
 
       return (
         <g
@@ -2012,10 +1728,20 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
             cx={term.x + 0.65}
             cy={term.y + 0.95}
             r={term.radius + (isSource || isSnapTarget ? 1.0 : 0.1)}
-            fill={isVccPost ? '#681915' : isGndPost ? '#0E1216' : term.group === 'zif' ? '#583F12' : '#353E48'}
+            fill={
+              isVccPost
+                ? '#681915'
+                : isGndPost || isDispCa
+                ? '#0E3820'
+                : isZifPin
+                ? '#0E2E52'
+                : isDispSeg
+                ? '#5C420A'
+                : '#583F12'
+            }
             pointerEvents="none"
           />
-          {/* Turned Brass / Anodized Shrouded Banana Jack Collar */}
+          {/* Turned Brass / Color-Coded Shrouded Banana Jack Collar */}
           <circle
             cx={term.x}
             cy={term.y}
@@ -2092,8 +1818,8 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
     if (!def) return;
     const layout = getZifLayout(targetIC.placement.socketId, boardWidth);
     const half = def.pinCount / 2;
-    const chipTop = layout.pinStartY - 11;
-    const chipHeight = (half - 1) * layout.pinStepY + 22;
+    const chipTop = layout.zifPinStartY - 9;
+    const chipHeight = (half - 1) * layout.zifPinStepY + 18;
     const originX = layout.bodyX + layout.bodyW / 2;
     const originY = chipTop + chipHeight / 2;
     const silkscreen =
@@ -2108,13 +1834,13 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
       partNumber: targetIC.partNumber,
       silkscreen,
       pinCount: def.pinCount,
-      pinStepY: layout.pinStepY,
+      pinStepY: layout.zifPinStepY,
       originSocketId: targetIC.placement.socketId,
       originX,
       originY,
       currentX: originX,
       currentY: originY,
-      chipW: layout.bodyW - 24,
+      chipW: Math.round(layout.bodyW * 0.56),
       chipH: chipHeight,
       phase: 'deleting-drop',
     });
@@ -2258,27 +1984,32 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
             <stop offset="100%" stopColor="#1D2026" />
           </linearGradient>
 
-          {/* Authentic 3M / Textool Glass-Filled PPS ZIF Socket Polymer Shaders */}
+          {/* Authentic Textool Teal-Green Glass-Filled ZIF Socket Shaders */}
           <linearGradient id="dkt-zif-base-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#24353A" />
-            <stop offset="55%" stopColor="#1A282C" />
-            <stop offset="100%" stopColor="#111C1F" />
+            <stop offset="0%" stopColor="#1E252D" />
+            <stop offset="55%" stopColor="#14191F" />
+            <stop offset="100%" stopColor="#0C1014" />
           </linearGradient>
           <linearGradient id="dkt-zif-top-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#354E55" />
-            <stop offset="48%" stopColor="#273C42" />
-            <stop offset="100%" stopColor="#1D2E33" />
+            <stop offset="0%" stopColor="#2BB5AA" />
+            <stop offset="50%" stopColor="#1E968D" />
+            <stop offset="100%" stopColor="#14736B" />
           </linearGradient>
           <linearGradient id="dkt-zif-top-hover" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#3E5C64" />
-            <stop offset="48%" stopColor="#2F484F" />
-            <stop offset="100%" stopColor="#23373D" />
+            <stop offset="0%" stopColor="#38C8BD" />
+            <stop offset="50%" stopColor="#26A89E" />
+            <stop offset="100%" stopColor="#1A827A" />
           </linearGradient>
           <linearGradient id="dkt-zif-trough-grad" x1="0" y1="0" x2="1" y2="0.4">
-            <stop offset="0%" stopColor="#142024" />
-            <stop offset="50%" stopColor="#19282C" />
-            <stop offset="100%" stopColor="#1D2D32" />
+            <stop offset="0%" stopColor="#0C4540" />
+            <stop offset="50%" stopColor="#125C56" />
+            <stop offset="100%" stopColor="#166E67" />
           </linearGradient>
+          <radialGradient id="dkt-zif-knob-teal" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stopColor="#4CE0D4" />
+            <stop offset="50%" stopColor="#22A399" />
+            <stop offset="100%" stopColor="#11635C" />
+          </radialGradient>
           <linearGradient id="dkt-contact-gold" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#C9A658" />
             <stop offset="50%" stopColor="#94712A" />
@@ -2373,15 +2104,15 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           </radialGradient>
           <radialGradient id="dkt-plug-blue" cx="34%" cy="28%" r="70%">
             <stop offset="0%" stopColor="#69A7DA" />
-            <stop offset="48%" stopColor="#3774A8" />
-            <stop offset="85%" stopColor="#1E4A70" />
-            <stop offset="100%" stopColor="#14324D" />
+            <stop offset="48%" stopColor="#2668B2" />
+            <stop offset="85%" stopColor="#164378" />
+            <stop offset="100%" stopColor="#0E2C52" />
           </radialGradient>
           <radialGradient id="dkt-plug-green" cx="34%" cy="28%" r="70%">
-            <stop offset="0%" stopColor="#6BC492" />
-            <stop offset="48%" stopColor="#378A5B" />
-            <stop offset="85%" stopColor="#1D5636" />
-            <stop offset="100%" stopColor="#133B24" />
+            <stop offset="0%" stopColor="#62CE92" />
+            <stop offset="48%" stopColor="#1D9858" />
+            <stop offset="85%" stopColor="#126439" />
+            <stop offset="100%" stopColor="#0B4225" />
           </radialGradient>
 
           {/* Illuminated Contura Mains Rocker & Tactile Pushbutton Gradients */}
@@ -2424,21 +2155,25 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
             <stop offset="100%" stopColor="#633A09" />
           </radialGradient>
           <radialGradient id="dkt-led-red" cx="35%" cy="30%" r="70%">
-            <stop offset="0%" stopColor="#FFE0DC" />
-            <stop offset="26%" stopColor="#F05E53" />
-            <stop offset="68%" stopColor="#BA2920" />
-            <stop offset="100%" stopColor="#5A100C" />
+            <stop offset="0%" stopColor="#FFE8E6" />
+            <stop offset="24%" stopColor="#FF3B30" />
+            <stop offset="68%" stopColor="#C8140C" />
+            <stop offset="100%" stopColor="#6E0704" />
+          </radialGradient>
+          <radialGradient id="dkt-led-unlit" cx="34%" cy="28%" r="72%">
+            <stop offset="0%" stopColor="#242930" />
+            <stop offset="50%" stopColor="#14181D" />
+            <stop offset="100%" stopColor="#0A0D10" />
           </radialGradient>
           <radialGradient id="dkt-led-off" cx="34%" cy="28%" r="72%">
-            <stop offset="0%" stopColor="#2E4438" />
-            <stop offset="46%" stopColor="#192820" />
-            <stop offset="84%" stopColor="#0E1712" />
-            <stop offset="100%" stopColor="#090F0C" />
+            <stop offset="0%" stopColor="#242930" />
+            <stop offset="50%" stopColor="#14181D" />
+            <stop offset="100%" stopColor="#0A0D10" />
           </radialGradient>
           <radialGradient id="dkt-led-off-red" cx="34%" cy="28%" r="72%">
-            <stop offset="0%" stopColor="#442726" />
-            <stop offset="48%" stopColor="#261515" />
-            <stop offset="100%" stopColor="#120A0A" />
+            <stop offset="0%" stopColor="#281E20" />
+            <stop offset="50%" stopColor="#171113" />
+            <stop offset="100%" stopColor="#0C090A" />
           </radialGradient>
         </defs>
 
@@ -3100,12 +2835,14 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           />
         </g>
 
-        {/* ================= C. SPLIT 7-SEGMENT DISPLAY MODULE (LTS542) ================= */}
+        {/* ================= C. CENTERED 7-SEGMENT DISPLAY MODULE (LTS542) ================= */}
         {(() => {
           const disp = topRow.display;
-          const leftZoneCx = (dx + disp.dividerX) / 2;
-          const digitTopY = 73.5 - expandT * 2.5;
-          const digitTx = leftZoneCx - (74 * disp.digitScale) / 2;
+          const digitW = 74 * disp.digitScale;
+          const digitH = 106 * disp.digitScale;
+          const digitTx = disp.centerX - digitW / 2;
+          const digitTopY = disp.centerY - digitH / 2;
+          const refR = Number((6.6 + expandT * 1.6).toFixed(2));
           return (
             <g>
               <rect
@@ -3119,14 +2856,14 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                 strokeWidth={1.0}
               />
               <line x1={dx + 6} y1={disp.y + 22} x2={dx + dw - 6} y2={disp.y + 22} stroke="rgba(218, 214, 204, 0.16)" strokeWidth={0.85} />
-              <text x={dx + 10} y={disp.y + 15.2} fill="#EAE6DC" fontSize={11.2 + expandT * 1.0} fontWeight={700} letterSpacing="0.04em" fontFamily="IBM Plex Mono, monospace">
-                7-SEG DISPLAY
+              <text x={dx + 10} y={disp.y + 15.2} fill="#EAE6DC" fontSize={10.2 + expandT * 0.8} fontWeight={700} letterSpacing="0.03em" fontFamily="IBM Plex Mono, monospace">
+                SEVEN SEGMENT DISPLAY
               </text>
-              <text x={dx + dw - 10} y={disp.y + 15.2} textAnchor="end" fill="rgba(218, 214, 204, 0.56)" fontSize={9.4 + expandT * 0.8} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
+              <text x={dx + dw - 10} y={disp.y + 15.2} textAnchor="end" fill="rgba(218, 214, 204, 0.62)" fontSize={8.8 + expandT * 0.6} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
                 LTS542
               </text>
 
-              {/* Left Optical Window — proportionally scaled with expandT */}
+              {/* Centered Optical 7-Segment Display Window + Flanking Mounting Screws */}
               <g transform={`translate(${digitTx.toFixed(1)}, ${digitTopY.toFixed(1)}) scale(${disp.digitScale})`}>
                 <SevenSegDigitSVG
                   x={0}
@@ -3136,43 +2873,33 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                   powerOn={circuit.powerOn}
                 />
               </g>
+              {renderChassisScrew(Math.round(digitTx - 12), disp.centerY)}
+              {renderChassisScrew(Math.round(digitTx + digitW + 12), disp.centerY)}
+
               <text
-                x={leftZoneCx}
-                y={199 + expandT * 4.0}
+                x={disp.centerX}
+                y={digitTopY + digitH + 11.5}
                 textAnchor="middle"
-                fill="rgba(218, 214, 204, 0.65)"
-                fontSize={8.8 + expandT * 0.9}
+                fill="rgba(232, 228, 218, 0.74)"
+                fontSize={8.2 + expandT * 0.7}
                 fontWeight={700}
+                letterSpacing="0.05em"
                 fontFamily="IBM Plex Mono, monospace"
               >
-                COM. ANODE
-              </text>
-              <text
-                x={leftZoneCx}
-                y={211.5 + expandT * 3.5}
-                textAnchor="middle"
-                fill="#E07C73"
-                fontSize={8.6 + expandT * 0.9}
-                fontWeight={700}
-                fontFamily="IBM Plex Mono, monospace"
-              >
-                CA → +5V
+                BCD TO DECIMAL
               </text>
 
-              {/* Vertical Divider separating Ruby Display from Spacious 2-Column Pin Bay */}
-              <line x1={disp.dividerX} y1={74} x2={disp.dividerX} y2={212} stroke="rgba(218, 214, 204, 0.16)" strokeWidth={0.9} />
-
-              {/* Column 1 Labels: a, b, c, d, e */}
-              {(['a', 'b', 'c', 'd', 'e'] as const).map((seg, i) => {
-                const py = disp.pinStartY + i * disp.pinStepY;
+              {/* Left Column Segment Labels: a, b, c, d */}
+              {(['a', 'b', 'c', 'd'] as const).map((seg, i) => {
+                const py = disp.sideRowYs[i];
                 return (
                   <text
                     key={seg}
-                    x={disp.col1X - 13 - expandT * 3.6}
+                    x={disp.leftColX + 11.5 + expandT * 2.5}
                     y={py + 4}
-                    textAnchor="end"
-                    fill="#EAE6DC"
-                    fontSize={11.4 + expandT * 1.4}
+                    textAnchor="start"
+                    fill="#F4F1EA"
+                    fontSize={11.2 + expandT * 1.2}
                     fontWeight={700}
                     fontFamily="IBM Plex Mono, monospace"
                   >
@@ -3181,64 +2908,60 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                 );
               })}
 
-              {/* Column 2 Labels: f, g, dp, CA */}
-              {(['f', 'g', 'dp', 'CA'] as const).map((seg, i) => {
-                const py = disp.pinStartY + i * disp.pinStepY;
-                const isCA = seg === 'CA';
-                const caBoxW = 24 + expandT * 6;
+              {/* Bottom Horizontal Row Segment Labels: e, f, g, dp */}
+              {(['e', 'f', 'g', 'dp'] as const).map((seg, i) => {
+                const bx = disp.bottomColXs[i];
                 return (
-                  <g key={seg}>
-                    {isCA ? (
-                      <>
-                        <rect
-                          x={disp.col2X - 14 - expandT * 3.6 - caBoxW}
-                          y={py - 8.5}
-                          width={caBoxW}
-                          height={17}
-                          rx={2}
-                          fill="#2D1617"
-                          stroke="#A6403A"
-                          strokeWidth={0.9}
-                        />
-                        <text
-                          x={disp.col2X - 14 - expandT * 3.6 - caBoxW / 2}
-                          y={py + 3.8}
-                          textAnchor="middle"
-                          fill="#FF8B82"
-                          fontSize={10.5 + expandT * 1.1}
-                          fontWeight={700}
-                          fontFamily="IBM Plex Mono, monospace"
-                        >
-                          CA
-                        </text>
-                      </>
-                    ) : (
-                      <text
-                        x={disp.col2X - 14 - expandT * 3.6}
-                        y={py + 4}
-                        textAnchor="end"
-                        fill="#EAE6DC"
-                        fontSize={11.2 + expandT * 1.4}
-                        fontWeight={700}
-                        fontFamily="IBM Plex Mono, monospace"
-                      >
-                        {seg}
-                      </text>
-                    )}
+                  <text
+                    key={seg}
+                    x={bx}
+                    y={disp.bottomRowY - 10.5 - expandT * 1.5}
+                    textAnchor="middle"
+                    fill="#F4F1EA"
+                    fontSize={10.8 + expandT * 1.1}
+                    fontWeight={700}
+                    fontFamily="IBM Plex Mono, monospace"
+                  >
+                    {seg}
+                  </text>
+                );
+              })}
+
+              {/* Right Column: Top CA (+5V) label + B, C, D matching green reference jacks */}
+              <text
+                x={disp.rightColX - 11.5 - expandT * 2.5}
+                y={disp.sideRowYs[0] + 4}
+                textAnchor="end"
+                fill="#8CE0AC"
+                fontSize={10.6 + expandT * 1.1}
+                fontWeight={700}
+                fontFamily="IBM Plex Mono, monospace"
+              >
+                CA
+              </text>
+              {(['B', 'C', 'D'] as const).map((lbl, idx) => {
+                const ry = disp.sideRowYs[idx + 1];
+                const rx = disp.rightColX;
+                return (
+                  <g key={lbl} pointerEvents="none">
+                    <circle cx={rx + 1.1} cy={ry + 1.6} r={refR + 0.6} fill="rgba(2,5,8,0.55)" />
+                    <circle cx={rx} cy={ry} r={refR} fill="url(#dkt-plug-green)" stroke="rgba(12,16,20,0.45)" strokeWidth={0.6} />
+                    <circle cx={rx} cy={ry} r={refR - 2.1} fill="url(#dkt-steel-bezel)" />
+                    <circle cx={rx} cy={ry} r={refR - 3.5} fill="#080B0F" />
+                    <text
+                      x={rx - 11.5 - expandT * 2.5}
+                      y={ry + 4}
+                      textAnchor="end"
+                      fill="rgba(218, 224, 218, 0.78)"
+                      fontSize={10.4 + expandT * 1.0}
+                      fontWeight={700}
+                      fontFamily="IBM Plex Mono, monospace"
+                    >
+                      {lbl}
+                    </text>
                   </g>
                 );
               })}
-              <text
-                x={disp.col2X}
-                y={disp.pinStartY + 4 * disp.pinStepY + 3.5}
-                textAnchor="middle"
-                fill="rgba(218, 214, 204, 0.56)"
-                fontSize={8.5 + expandT * 0.5}
-                fontWeight={600}
-                fontFamily="IBM Plex Mono, monospace"
-              >
-                ACTIVE-LO
-              </text>
             </g>
           );
         })()}
@@ -3322,7 +3045,7 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                   data-led-label={connectedName ?? `L${i}`}
                 >
                   {isHighLit && (
-                    <circle cx={x} cy={ledY} r={bezelR + 1.2} fill="#44D47D" opacity={0.42} filter="url(#dkt-led-bloom)" pointerEvents="none" />
+                    <circle cx={x} cy={ledY} r={bezelR + 1.8} fill="#FF2424" opacity={0.54} filter="url(#dkt-led-bloom)" pointerEvents="none" />
                   )}
                   {isWarnLit && (
                     <circle cx={x} cy={ledY} r={bezelR + 1.2} fill="#EFA83A" opacity={0.42} filter="url(#dkt-led-bloom)" pointerEvents="none" />
@@ -3345,23 +3068,23 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                     cx={x}
                     cy={ledY}
                     r={cupR}
-                    fill="#0C1013"
+                    fill="#0A0C0F"
                     stroke={
                       isHighLit
-                        ? 'rgba(130, 236, 174, 0.48)'
+                        ? 'rgba(255, 84, 84, 0.58)'
                         : isWarnLit
                         ? 'rgba(248, 200, 108, 0.45)'
-                        : 'rgba(28, 38, 34, 0.65)'
+                        : 'rgba(24, 28, 34, 0.75)'
                     }
                     strokeWidth={0.7}
                   />
-                  {/* T-1¾ Smoked-Glass / Lit Translucent Epoxy Dome */}
+                  {/* T-1¾ Smoked-Glass Unlit (0/Z/OFF) vs Lit Crimson Red (1) Epoxy Dome */}
                   <circle cx={x} cy={ledY} r={domeR} fill={colors.fill} />
                   {/* Internal semiconductor lead-frame anvil silhouette */}
                   <path
                     d={`M ${(x - 2.9 * scaleK).toFixed(1)} ${(ledY + 2.5 * scaleK).toFixed(1)} L ${(x - 1.1 * scaleK).toFixed(1)} ${(ledY - 0.5 * scaleK).toFixed(1)} L ${(x + 1.2 * scaleK).toFixed(1)} ${(ledY - 0.5 * scaleK).toFixed(1)} L ${(x + 2.9 * scaleK).toFixed(1)} ${(ledY + 2.5 * scaleK).toFixed(1)}`}
                     fill="none"
-                    stroke={isHighLit || isWarnLit ? 'rgba(255,255,255,0.22)' : 'rgba(6, 12, 9, 0.55)'}
+                    stroke={isHighLit || isWarnLit ? 'rgba(255,255,255,0.24)' : 'rgba(6, 8, 11, 0.65)'}
                     strokeWidth={1.0}
                     strokeLinecap="round"
                     pointerEvents="none"
@@ -3372,10 +3095,10 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                     fill="none"
                     stroke={
                       isHighLit
-                        ? 'rgba(220, 255, 234, 0.52)'
+                        ? 'rgba(255, 214, 210, 0.58)'
                         : isWarnLit
                         ? 'rgba(255, 240, 200, 0.48)'
-                        : 'rgba(160, 215, 185, 0.14)'
+                        : 'rgba(140, 150, 162, 0.08)'
                     }
                     strokeWidth={1.05}
                     strokeLinecap="round"
@@ -3387,7 +3110,7 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                     cy={ledY - 2.7 * scaleK}
                     rx={2.3 * scaleK}
                     ry={1.25 * scaleK}
-                    fill={isHighLit || isWarnLit ? 'rgba(255,255,255,0.62)' : 'rgba(230,248,238,0.22)'}
+                    fill={isHighLit || isWarnLit ? 'rgba(255,255,255,0.68)' : 'rgba(210,220,230,0.12)'}
                     transform={`rotate(-30 ${(x - 2.3 * scaleK).toFixed(1)} ${(ledY - 2.7 * scaleK).toFixed(1)})`}
                     pointerEvents="none"
                   />
@@ -3396,7 +3119,7 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                     cy={ledY - 3.7 * scaleK}
                     r={0.8 * scaleK}
                     fill="#FFFFFF"
-                    fillOpacity={isHighLit || isWarnLit ? 0.88 : 0.36}
+                    fillOpacity={isHighLit || isWarnLit ? 0.9 : 0.18}
                     pointerEvents="none"
                   />
                   {/* High-contrast logic state glyph */}
@@ -4392,14 +4115,20 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
 
         {/* ================= FLOATING DRAGGED / ANIMATING IC OVERLAY ================= */}
         {dragIC && (() => {
+          const distToBin = Math.hypot(
+            dragIC.currentX - topRow.dustbin.centerX,
+            dragIC.currentY - topRow.dustbin.centerY
+          );
+          const proxT = Math.max(0, Math.min(1, (180 - distToBin) / 115));
+          const proximityScale = Number((1.02 - proxT * 0.64).toFixed(3));
           const scale =
             dragIC.phase === 'deleting-drop'
-              ? 0.14
+              ? 0.12
               : dragIC.phase === 'deleting-close'
-              ? 0.03
+              ? 0.02
               : isDragOverBin
-              ? 0.25
-              : 1.02;
+              ? 0.32
+              : proximityScale;
           const opacity =
             dragIC.phase === 'deleting-close'
               ? 0

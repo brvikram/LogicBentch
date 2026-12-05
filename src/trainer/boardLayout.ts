@@ -115,6 +115,13 @@ export interface TopRowLayout {
     offsetX: number;
     dividerX: number;
     digitScale: number;
+    centerX: number;
+    centerY: number;
+    leftColX: number;
+    rightColX: number;
+    sideRowYs: [number, number, number, number];
+    bottomRowY: number;
+    bottomColXs: [number, number, number, number];
     col1X: number;
     col2X: number;
     pinStartY: number;
@@ -200,13 +207,28 @@ export function getTopRowLayout(boardWidth: number = BOARD_WIDTH): TopRowLayout 
   const row0JackY = Number((123 + t * 1.4).toFixed(1));
   const row1JackY = Number((199 + t * 1.4).toFixed(1));
 
-  // Split 7-Segment Display Bay: enlarged recessed digit on left, balanced 2-column vertical jacks on right
-  const digitScale = Number((1 + t * 0.16).toFixed(3));
-  const dividerX = Math.round(displayX + Math.max(94, displayW * 0.435));
-  const pinAreaRight = displayX + displayW - 10;
-  const pinAreaW = Math.max(110, pinAreaRight - dividerX);
-  const col1X = Math.round(dividerX + pinAreaW * 0.30);
-  const col2X = Math.round(dividerX + pinAreaW * 0.79);
+  // Centered 7-Segment Display Bay matching real DKT hardware (display window in the middle,
+  // a/b/c/d along left column, e/f/g/dp along bottom row, CA + reference jacks along right column)
+  const digitScale = Number((0.82 + t * 0.14).toFixed(3));
+  const dispCenterX = Math.round(displayX + displayW * 0.5);
+  const dispCenterY = 126;
+  const sideInset = Math.round(21 + t * 7);
+  const leftColX = displayX + sideInset;
+  const rightColX = displayX + displayW - sideInset;
+  const sideRowYs: [number, number, number, number] = [80, 108, 136, 164];
+  const bottomRowY = 201;
+  const botSpan = Math.round(displayW * 0.54);
+  const botStartX = Math.round(dispCenterX - botSpan * 0.5);
+  const botStepX = botSpan / 3;
+  const bottomColXs: [number, number, number, number] = [
+    Math.round(botStartX),
+    Math.round(botStartX + botStepX),
+    Math.round(botStartX + botStepX * 2),
+    Math.round(botStartX + botStepX * 3),
+  ];
+  const dividerX = dispCenterX;
+  const col1X = leftColX;
+  const col2X = rightColX;
 
   return {
     expandT: t,
@@ -241,9 +263,16 @@ export function getTopRowLayout(boardWidth: number = BOARD_WIDTH): TopRowLayout 
       offsetX: Math.round((displayW - 224) / 2),
       dividerX,
       digitScale,
+      centerX: dispCenterX,
+      centerY: dispCenterY,
+      leftColX,
+      rightColX,
+      sideRowYs,
+      bottomRowY,
+      bottomColXs,
       col1X,
       col2X,
-      pinStartY: 84,
+      pinStartY: 80,
       pinStepY: 28,
     },
     leds: {
@@ -289,6 +318,10 @@ export interface ZifSocketLayout {
   bodyW: number;
   cradleTopY: number;
   cradleH: number;
+  zifPinStartY: number;
+  zifPinStepY: number;
+  topScrewY: number;
+  bottomScrewY: number;
   pinStartY: number;
   pinStepY: number;
   vccTermId: TerminalId;
@@ -305,35 +338,39 @@ export function getZifLayout(socketId: ZIFSocketId, boardWidth: number = BOARD_W
   const is24 = socketId === 'ZIF5';
   const safeW = Math.max(1380, boardWidth);
   const innerW = safeW - 64;
-  // Channel extra horizontal width when the Inspector is minimized into LARGER ZIF cradles,
-  // DIP IC bodies, and pin label plates (zoomed physical presence) rather than gaping empty voids.
   const t = getBoardExpandT(safeW);
   const gap = Math.round((15 + t * 9) * 10) / 10;
-  const bonus24 = Math.round(20 + t * 14); // Dedicated extra horizontal width for 24-pin SOC-5 (6116 SRAM)
+  const bonus24 = Math.round(20 + t * 14);
   const w16 = (innerW - 4 * gap - bonus24) / 5;
   const width = is24 ? w16 + bonus24 : w16;
   const baseX = 32 + index * (w16 + gap);
   const topY = 234;
   const height = 422;
 
+  // Outer blue banana jack columns (keep exact coordinates for all existing wire routing)
   const pinStartY = is24 ? 301 : 310;
   const pinStepY = is24 ? 27.2 : 39.5;
-  const cradleTopY = 284;
-  const cradleH = 336;
 
-  // Enlarge both ZIF cradle / DIP body and pin plates smoothly so sockets look genuinely zoomed-in
+  // Compact, realistically proportioned Textool ZIF socket centered in the middle of the bay
+  // with top & bottom centerline mounting screws between +5V / ZIF and ZIF / GND
+  const cradleTopY = is24 ? 338 : 352;
+  const cradleH = is24 ? 220 : 192;
+  const rows = is24 ? 12 : 8;
+  const zifPinStepY = is24 ? 15.6 : 20.8;
+  const zifPinSpan = (rows - 1) * zifPinStepY;
+  const zifPinStartY = Number((cradleTopY + (cradleH - zifPinSpan) / 2).toFixed(2));
+  const topScrewY = is24 ? 316 : 324;
+  const bottomScrewY = is24 ? 580 : 572;
+
   const termInset = Math.round(18 + t * 6);
-  const targetPlateW = is24 ? 54 + t * 34 : 50 + t * 30;
-  const bodyW = Math.round(
-    Math.max(94, Math.min(is24 ? 186 : 168, width - 2 * (termInset + 11.5 + t * 2.5 + targetPlateW)))
-  );
+  const bodyW = Math.round((is24 ? 76 : 68) + t * 24);
   const bodyX = baseX + (width - bodyW) / 2;
 
   return {
     socketId,
     index,
     maxPins: is24 ? 24 : 16,
-    rows: is24 ? 12 : 8,
+    rows,
     baseX,
     width,
     gap,
@@ -345,14 +382,18 @@ export function getZifLayout(socketId: ZIFSocketId, boardWidth: number = BOARD_W
     bodyW,
     cradleTopY,
     cradleH,
+    zifPinStartY,
+    zifPinStepY,
+    topScrewY,
+    bottomScrewY,
     pinStartY,
     pinStepY,
     vccTermId: `PWR:+5V:${index}`,
     vccX: baseX + width / 2,
-    vccY: topY + 33,
+    vccY: topY + 35,
     gndTermId: `PWR:GND:${index}`,
     gndX: baseX + width / 2,
-    gndY: topY + height - 18,
+    gndY: topY + height - 22,
     expandT: t,
   };
 }
@@ -384,29 +425,40 @@ export function buildTerminalRegistry(boardWidth: number = BOARD_WIDTH): Record<
   add({ id: 'CLK:OUT_N', x: topRow.clock.clkNX, y: 108, label: '~CLK OUT', group: 'clock', radius: clkR });
   add({ id: 'PULSE:OUT', x: topRow.clock.pulseX, y: 186, label: 'PULSE OUT', group: 'pulse', radius: clkR });
 
-  // Single Onboard 7-Segment Display (DISP1) — spacious 2-column vertical pin bay beside digit
-  const dispR = Number((7.0 + t * 1.9).toFixed(2));
-  const segCol1 = ['a', 'b', 'c', 'd', 'e'] as const;
-  const segCol2 = ['f', 'g', 'dp', 'CA'] as const;
-  segCol1.forEach((seg, idx) => {
+  // Centered Onboard 7-Segment Display (DISP1):
+  // Left vertical column: a, b, c, d
+  // Bottom horizontal row: e, f, g, dp
+  // Top-right jack: CA (+5V Common Anode)
+  const dispR = Number((7.0 + t * 1.8).toFixed(2));
+  const leftSegs = ['a', 'b', 'c', 'd'] as const;
+  leftSegs.forEach((seg, idx) => {
     add({
       id: `DISP1:${seg}`,
-      x: topRow.display.col1X,
-      y: topRow.display.pinStartY + idx * topRow.display.pinStepY,
+      x: topRow.display.leftColX,
+      y: topRow.display.sideRowYs[idx],
       label: `DISP1 ${seg}`,
       group: 'display',
       radius: dispR,
     });
   });
-  segCol2.forEach((seg, idx) => {
+  const bottomSegs = ['e', 'f', 'g', 'dp'] as const;
+  bottomSegs.forEach((seg, idx) => {
     add({
       id: `DISP1:${seg}`,
-      x: topRow.display.col2X,
-      y: topRow.display.pinStartY + idx * topRow.display.pinStepY,
+      x: topRow.display.bottomColXs[idx],
+      y: topRow.display.bottomRowY,
       label: `DISP1 ${seg}`,
       group: 'display',
       radius: dispR,
     });
+  });
+  add({
+    id: 'DISP1:CA',
+    x: topRow.display.rightColX,
+    y: topRow.display.sideRowYs[0],
+    label: 'DISP1 CA (+5V)',
+    group: 'display',
+    radius: dispR,
   });
 
   // 16 Output LEDs (2 rows of 8 with 4-bit nibble grouping — terminal below label plate)
