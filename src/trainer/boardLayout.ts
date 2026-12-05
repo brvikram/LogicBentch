@@ -75,10 +75,11 @@ export const WIRE_COLOR_HEX: Record<
 };
 
 export const ALL_ZIF_SOCKETS: ZIFSocketId[] = ['ZIF1', 'ZIF2', 'ZIF3', 'ZIF4', 'ZIF5'];
+export const MAX_BOARD_WIDTH = 2200;
 
 export function getBoardExpandT(boardWidth: number = BOARD_WIDTH): number {
   const safeW = Math.max(1380, boardWidth);
-  return Math.max(0, Math.min(1, (safeW - 1400) / 340));
+  return Math.max(0, Math.min(1, (safeW - BOARD_WIDTH) / (MAX_BOARD_WIDTH - BOARD_WIDTH)));
 }
 
 export interface TopRowLayout {
@@ -151,16 +152,17 @@ export function getLedColX(col: number, leds: TopRowLayout['leds']): number {
 
 export function getTopRowLayout(boardWidth: number = BOARD_WIDTH): TopRowLayout {
   const safeW = Math.max(1380, boardWidth);
-  const extraW = Math.max(0, safeW - 1400);
   const t = getBoardExpandT(safeW);
-  const gap = Math.round(12 + t * 4);
+  const gap = Math.round(12 + t * 5);
+  const innerW = safeW - 64;
+  const extraPanelW = Math.max(0, innerW - 4 * gap - 1288);
   const y = 46;
   const height = 176;
 
-  const powerW = Math.round(198 + extraW * 0.145);
-  const clockW = Math.round(298 + extraW * 0.26);
-  const displayW = Math.round(224 + extraW * 0.145);
-  const ledsW = Math.round(456 + extraW * 0.36);
+  const powerW = Math.round(198 + extraPanelW * 0.145);
+  const clockW = Math.round(298 + extraPanelW * 0.275);
+  const displayW = Math.round(224 + extraPanelW * 0.155);
+  const ledsW = Math.round(456 + extraPanelW * 0.345);
 
   const powerX = 32;
   const clockX = powerX + powerW + gap;
@@ -170,34 +172,37 @@ export function getTopRowLayout(boardWidth: number = BOARD_WIDTH): TopRowLayout 
   const dustbinW = Math.max(112, safeW - 32 - dustbinX);
 
   // Power Supply enlarged rocker dimensions
-  const rockerW = Math.round(54 + t * 11);
-  const rockerH = Math.round(44 + t * 4);
+  const rockerW = Math.round(54 + t * 24);
+  const rockerH = Math.round(44 + t * 6);
 
   // Clock & Pulse Generator enlarged tactile controls + balanced oscilloscope bay
-  const bayW = Math.round(68 + t * 12);
+  const bayW = Math.round(68 + t * 28);
   const clockRight = clockX + clockW;
   const clkX = Math.round(clockRight - bayW * 0.76);
   const clkNX = Math.round(clockRight - bayW * 0.28);
   const pulseX = Math.round(clockRight - bayW * 0.52);
-  const btnW = Math.round(46 + t * 9);
-  const trigW = Math.round(88 + t * 18);
-  const scopeX = clockX + 8 + Math.max(btnW * 3 + 12, trigW + 62 + Math.round(t * 6));
+  const btnW = Math.round(46 + t * 22);
+  const trigW = Math.round(88 + t * 44);
+  const scopeX =
+    clockX +
+    8 +
+    Math.max(btnW * 3 + Math.round(10 + t * 6), trigW + Math.round(62 + t * 20));
 
   // Output LEDs: proportionally enlarged bezels, domes & balanced nibble spacing
-  const ledPadX = Math.round(32 + t * 7);
-  const nibbleGap = Math.round(14 + t * 10);
+  const ledPadX = Math.round(32 + t * 14);
+  const nibbleGap = Math.round(14 + t * 18);
   const colStartX = ledsX + ledPadX;
   const colStepX = (ledsW - ledPadX * 2 - nibbleGap) / 7;
-  const bezelR = Number((10.8 + t * 1.8).toFixed(2));
-  const domeR = Number((7.6 + t * 1.35).toFixed(2));
-  const row0LedY = Number((82 - t * 1.2).toFixed(1));
-  const row1LedY = Number((158 - t * 1.2).toFixed(1));
-  const row0JackY = Number((123 + t * 1.2).toFixed(1));
-  const row1JackY = Number((199 + t * 1.2).toFixed(1));
+  const bezelR = Number((10.8 + t * 3.0).toFixed(2));
+  const domeR = Number((7.6 + t * 2.2).toFixed(2));
+  const row0LedY = Number((82 - t * 1.4).toFixed(1));
+  const row1LedY = Number((158 - t * 1.4).toFixed(1));
+  const row0JackY = Number((123 + t * 1.4).toFixed(1));
+  const row1JackY = Number((199 + t * 1.4).toFixed(1));
 
   // Split 7-Segment Display Bay: enlarged recessed digit on left, balanced 2-column vertical jacks on right
-  const digitScale = Number((1 + t * 0.11).toFixed(3));
-  const dividerX = Math.round(displayX + 94 + t * 14);
+  const digitScale = Number((1 + t * 0.16).toFixed(3));
+  const dividerX = Math.round(displayX + Math.max(94, displayW * 0.435));
   const pinAreaRight = displayX + displayW - 10;
   const pinAreaW = Math.max(110, pinAreaRight - dividerX);
   const col1X = Math.round(dividerX + pinAreaW * 0.30);
@@ -263,7 +268,7 @@ export function getTopRowLayout(boardWidth: number = BOARD_WIDTH): TopRowLayout 
       height,
       centerX: dustbinX + dustbinW / 2,
       centerY: 138,
-      canScale: Number((1 + t * 0.14).toFixed(3)),
+      canScale: Number((1 + t * 0.24).toFixed(3)),
     },
   };
 }
@@ -303,8 +308,8 @@ export function getZifLayout(socketId: ZIFSocketId, boardWidth: number = BOARD_W
   // Channel extra horizontal width when the Inspector is minimized into LARGER ZIF cradles,
   // DIP IC bodies, and pin label plates (zoomed physical presence) rather than gaping empty voids.
   const t = getBoardExpandT(safeW);
-  const gap = Math.round((16 + t * 10) * 10) / 10;
-  const bonus24 = Math.round(20 + t * 8); // Dedicated extra horizontal width for 24-pin SOC-5 (6116 SRAM)
+  const gap = Math.round((15 + t * 9) * 10) / 10;
+  const bonus24 = Math.round(20 + t * 14); // Dedicated extra horizontal width for 24-pin SOC-5 (6116 SRAM)
   const w16 = (innerW - 4 * gap - bonus24) / 5;
   const width = is24 ? w16 + bonus24 : w16;
   const baseX = 32 + index * (w16 + gap);
@@ -317,10 +322,10 @@ export function getZifLayout(socketId: ZIFSocketId, boardWidth: number = BOARD_W
   const cradleH = 336;
 
   // Enlarge both ZIF cradle / DIP body and pin plates smoothly so sockets look genuinely zoomed-in
-  const termInset = Math.round(18 + t * 3);
-  const targetPlateW = is24 ? 54 + t * 11 : 50 + t * 11;
+  const termInset = Math.round(18 + t * 6);
+  const targetPlateW = is24 ? 54 + t * 34 : 50 + t * 30;
   const bodyW = Math.round(
-    Math.max(92, Math.min(is24 ? 148 : 132, width - 2 * (termInset + 11.5 + targetPlateW)))
+    Math.max(94, Math.min(is24 ? 186 : 168, width - 2 * (termInset + 11.5 + t * 2.5 + targetPlateW)))
   );
   const bodyX = baseX + (width - bodyW) / 2;
 
@@ -357,9 +362,9 @@ export const DUSTBIN_LAYOUT = getTopRowLayout(BOARD_WIDTH).dustbin;
 export function getSwitchX(index: number, boardWidth: number = BOARD_WIDTH): number {
   const safeW = Math.max(1380, boardWidth);
   const t = getBoardExpandT(safeW);
-  const startX = Math.round(68 + t * 8);
+  const startX = Math.round(66 + t * 16);
   const endX = safeW - startX;
-  const nibbleGap = Math.round(12 + t * 10);
+  const nibbleGap = Math.round(12 + t * 20);
   const step = (endX - startX - 3 * nibbleGap) / 15;
   const nibbleIdx = Math.floor(index / 4);
   return startX + index * step + nibbleIdx * nibbleGap;
@@ -374,13 +379,13 @@ export function buildTerminalRegistry(boardWidth: number = BOARD_WIDTH): Record<
   };
 
   // Clock & Pulse terminals anchored cleanly to the right terminal bay of the Clock panel
-  const clkR = Number((8.0 + t * 0.85).toFixed(2));
+  const clkR = Number((8.0 + t * 1.8).toFixed(2));
   add({ id: 'CLK:OUT', x: topRow.clock.clkX, y: 108, label: 'CLK OUT', group: 'clock', radius: clkR });
   add({ id: 'CLK:OUT_N', x: topRow.clock.clkNX, y: 108, label: '~CLK OUT', group: 'clock', radius: clkR });
   add({ id: 'PULSE:OUT', x: topRow.clock.pulseX, y: 186, label: 'PULSE OUT', group: 'pulse', radius: clkR });
 
   // Single Onboard 7-Segment Display (DISP1) — spacious 2-column vertical pin bay beside digit
-  const dispR = Number((7.0 + t * 0.9).toFixed(2));
+  const dispR = Number((7.0 + t * 1.9).toFixed(2));
   const segCol1 = ['a', 'b', 'c', 'd', 'e'] as const;
   const segCol2 = ['f', 'g', 'dp', 'CA'] as const;
   segCol1.forEach((seg, idx) => {
@@ -405,7 +410,7 @@ export function buildTerminalRegistry(boardWidth: number = BOARD_WIDTH): Record<
   });
 
   // 16 Output LEDs (2 rows of 8 with 4-bit nibble grouping — terminal below label plate)
-  const ledJackR = Number((7.5 + t * 1.0).toFixed(2));
+  const ledJackR = Number((7.5 + t * 2.0).toFixed(2));
   for (let i = 0; i < 16; i++) {
     const row = Math.floor(i / 8);
     const col = i % 8;
@@ -420,10 +425,10 @@ export function buildTerminalRegistry(boardWidth: number = BOARD_WIDTH): Record<
   }
 
   // 5 ZIF Sockets: ZIF1..ZIF4 (16-pin) and ZIF5 (24-pin RAM)
-  const pwrR = Number((8.5 + t * 0.9).toFixed(2));
+  const pwrR = Number((8.5 + t * 1.9).toFixed(2));
   for (const sock of ALL_ZIF_SOCKETS) {
     const layout = getZifLayout(sock, boardWidth);
-    const pinR = Number(((layout.maxPins === 24 ? 6.8 : 7.4) + t * 0.85).toFixed(2));
+    const pinR = Number(((layout.maxPins === 24 ? 6.8 : 7.4) + t * 2.0).toFixed(2));
 
     add({
       id: layout.vccTermId,
@@ -472,7 +477,7 @@ export function buildTerminalRegistry(boardWidth: number = BOARD_WIDTH): Record<
   }
 
   // 16 Input Switches along bottom bank (4-bit nibble grouped)
-  const swJackR = Number((8.0 + t * 0.9).toFixed(2));
+  const swJackR = Number((8.0 + t * 2.0).toFixed(2));
   for (let i = 0; i < 16; i++) {
     add({
       id: `SW:${i}`,

@@ -153,38 +153,40 @@ test('computeMouseGuidanceOffset gently follows mouse path direction while clamp
   assert.ok(Math.abs(offRight.dx) <= 42 && Math.abs(offRight.dy) <= 42);
 });
 
-test('Adaptive DKT boardWidth proportionally enlarges internal components instead of stretching empty gaps when Inspector is minimized', () => {
+test('Adaptive DKT boardWidth proportionally enlarges internal components across 1400..2200px instead of stretching empty gaps when Inspector is minimized', () => {
   const z1Open = getZifLayout('ZIF1', 1400);
   const z1Min = getZifLayout('ZIF1', 1740);
+  const z1Wide = getZifLayout('ZIF1', 2200);
   const z5Open = getZifLayout('ZIF5', 1400);
-  const z5Min = getZifLayout('ZIF5', 1740);
+  const z5Wide = getZifLayout('ZIF5', 2200);
 
   // ZIF cradles & DIP IC bodies enlarge noticeably when Inspector is minimized (zoomed presence, not stretched voids)
   assert.ok(z1Open.bodyW >= 92 && z1Open.bodyW <= 108, `Unexpected open bodyW ${z1Open.bodyW}`);
-  assert.ok(z1Min.bodyW >= z1Open.bodyW + 20 && z1Min.bodyW <= 134, `Expected enlarged minimized bodyW, got ${z1Open.bodyW} -> ${z1Min.bodyW}`);
-  assert.ok(z5Min.bodyW >= z5Open.bodyW + 20 && z5Min.bodyW <= 150, `Expected enlarged ZIF5 bodyW, got ${z5Open.bodyW} -> ${z5Min.bodyW}`);
-  // Inter-socket corridor gaps stay compact rather than stretching into huge empty channels
-  assert.ok(z1Min.gap >= z1Open.gap && z1Min.gap <= 28, `Expected compact inter-socket gap <= 28px, got ${z1Min.gap}`);
+  assert.ok(z1Min.bodyW >= z1Open.bodyW + 20 && z1Min.bodyW <= 140, `Expected enlarged 1740 bodyW, got ${z1Open.bodyW} -> ${z1Min.bodyW}`);
+  assert.ok(z1Wide.bodyW >= z1Min.bodyW + 25 && z1Wide.bodyW <= 170, `Expected enlarged 2200 bodyW, got ${z1Min.bodyW} -> ${z1Wide.bodyW}`);
+  assert.ok(z5Wide.bodyW >= z5Open.bodyW + 55 && z5Wide.bodyW <= 190, `Expected enlarged ZIF5 2200 bodyW, got ${z5Open.bodyW} -> ${z5Wide.bodyW}`);
+  // Inter-socket corridor gaps stay compact even at maximum 2200px board width
+  assert.ok(z1Wide.gap >= z1Open.gap && z1Wide.gap <= 26, `Expected compact inter-socket gap <= 26px, got ${z1Wide.gap}`);
   // 24-pin ZIF5 gets dedicated extra horizontal width and generous row pitch
   assert.ok(z5Open.width > z1Open.width + 15, `Expected ZIF5 width (${z5Open.width}) > ZIF1 (${z1Open.width})`);
   assert.ok(z5Open.pinStepY >= 26.5, `Expected generous ZIF5 pinStepY >= 26.5, got ${z5Open.pinStepY}`);
-  assert.ok(z5Min.baseX + z5Min.width <= 1740 - 30, 'ZIF5 must stay cleanly inside right chassis margin');
-  assert.ok(z5Min.baseX > z5Open.baseX);
+  assert.ok(z5Wide.baseX + z5Wide.width <= 2200 - 30, 'ZIF5 must stay cleanly inside right chassis margin at 2200px');
+  assert.ok(z5Wide.baseX > z5Open.baseX);
 
-  // Top-row hardware modules scale their internal controls proportionally
+  // Top-row hardware modules scale their internal controls proportionally across 1400 -> 2200
   const topOpen = getTopRowLayout(1400);
-  const topMin = getTopRowLayout(1740);
-  assert.ok(topMin.leds.bezelR > topOpen.leds.bezelR + 1.2, 'Output LED bezels should enlarge proportionally');
-  assert.ok(topMin.leds.domeR > topOpen.leds.domeR + 1.0, 'Output LED domes should enlarge proportionally');
-  assert.ok(topMin.power.rockerW > topOpen.power.rockerW + 8, 'Power rocker should enlarge proportionally');
-  assert.ok(topMin.clock.btnW > topOpen.clock.btnW + 6, 'Clock controls should enlarge proportionally');
-  assert.ok(topMin.display.digitScale > topOpen.display.digitScale + 0.08, '7-seg display should enlarge proportionally');
+  const topWide = getTopRowLayout(2200);
+  assert.ok(topWide.leds.bezelR > topOpen.leds.bezelR + 2.5, 'Output LED bezels should enlarge proportionally');
+  assert.ok(topWide.leds.domeR > topOpen.leds.domeR + 1.8, 'Output LED domes should enlarge proportionally');
+  assert.ok(topWide.power.rockerW > topOpen.power.rockerW + 20, 'Power rocker should enlarge proportionally');
+  assert.ok(topWide.clock.btnW > topOpen.clock.btnW + 18, 'Clock controls should enlarge proportionally');
+  assert.ok(topWide.display.digitScale > topOpen.display.digitScale + 0.12, '7-seg display should enlarge proportionally');
 
-  const regWide = buildTerminalRegistry(1740);
+  const regWide = buildTerminalRegistry(2200);
   const regOpen = buildTerminalRegistry(1400);
   assert.ok(regWide['SW:15'].x > regOpen['SW:15'].x);
-  assert.ok(regWide['ZIF1:1'].radius > regOpen['ZIF1:1'].radius + 0.5, 'ZIF jack radii should enlarge proportionally');
-  assert.ok(regWide['LED:0'].radius > regOpen['LED:0'].radius + 0.5, 'LED jack radii should enlarge proportionally');
+  assert.ok(regWide['ZIF1:1'].radius > regOpen['ZIF1:1'].radius + 1.5, 'ZIF jack radii should enlarge proportionally');
+  assert.ok(regWide['LED:0'].radius > regOpen['LED:0'].radius + 1.5, 'LED jack radii should enlarge proportionally');
 
   // Split 7-Segment Display vertical columns have spacious horizontal & vertical separation
   assert.ok(regOpen['DISP1:f'].x - regOpen['DISP1:a'].x >= 45, '7-seg columns must have >= 45px separation');

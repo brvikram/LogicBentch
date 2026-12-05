@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Clock, FolderOpen, History, RotateCcw, Trash2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
 import { getAllICDefinitions } from '../ic-library';
 import { getPathForView } from '../seo/router';
 import {
@@ -11,28 +10,16 @@ import { AppView, useLabStore } from '../store/useLabStore';
 import { LiveICVisualizer } from './LiveICVisualizer';
 
 export const DashboardView: React.FC = () => {
-  const currentProject = useLabStore((s) => s.project);
-  const recentProjects = useLabStore((s) => s.recentProjects);
-  const projectRevisions = useLabStore((s) => s.projectRevisions);
   const lastSaveResult = useLabStore((s) => s.lastSaveResult);
   const newProject = useLabStore((s) => s.newProject);
   const setActiveView = useLabStore((s) => s.setActiveView);
-  const openProjectById = useLabStore((s) => s.openProjectById);
-  const restoreRevisionById = useLabStore((s) => s.restoreRevisionById);
-  const deleteStoredProject = useLabStore((s) => s.deleteStoredProject);
-  const refreshRecentProjects = useLabStore((s) => s.refreshRecentProjects);
   const importProjectDocument = useLabStore((s) => s.importProjectDocument);
 
   const [newTitle, setNewTitle] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
-  const [showRevisions, setShowRevisions] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const icCount = getAllICDefinitions().length;
-
-  useEffect(() => {
-    void refreshRecentProjects();
-  }, [refreshRecentProjects]);
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, view: AppView) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -237,211 +224,6 @@ export const DashboardView: React.FC = () => {
             </div>
           </section>
 
-          {/* Recent Benches & Recoverable Revisions Panel */}
-          <section
-            data-testid="recent-benches-section"
-            aria-labelledby="recent-benches-heading"
-            className="border border-ink/10 bg-surface dark:bg-canvas p-6 sm:p-7 space-y-4 rounded-[6px] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2
-                  id="recent-benches-heading"
-                  className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-accent"
-                >
-                  Recent benches
-                </h2>
-                <p className="text-xs text-ink/60 mt-0.5">
-                  Reopen saved trainer projects or restore recoverable revision snapshots
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {projectRevisions.length > 0 && (
-                  <button
-                    type="button"
-                    data-testid="toggle-revisions-btn"
-                    onClick={() => setShowRevisions((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border font-mono text-[10.5px] uppercase tracking-wider transition-colors cursor-pointer ${
-                      showRevisions
-                        ? 'bg-accent text-white border-accent'
-                        : 'bg-canvas border-ink/15 text-ink/75 hover:border-accent'
-                    }`}
-                  >
-                    <History className="w-3 h-3" />
-                    Revisions ({projectRevisions.length})
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {recentProjects.length === 0 ? (
-              <div
-                data-testid="recent-benches-empty"
-                className="bg-canvas border border-ink/10 rounded-[5px] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-ink/65"
-              >
-                <span>
-                  Active bench: <strong className="text-ink font-mono">{currentProject.name}</strong>{' '}
-                  ({currentProject.circuit.placedICs.length} ICs · {currentProject.circuit.wires.length} wires).
-                  Save or edit a circuit in the Trainer Lab to list it here.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('workspace')}
-                  className="px-3 py-1.5 rounded-[4px] bg-surface border border-ink/15 hover:border-accent font-mono text-[11px] font-semibold text-ink cursor-pointer"
-                >
-                  Open Active Bench →
-                </button>
-              </div>
-            ) : (
-              <div className="divide-y divide-ink/10 border border-ink/10 rounded-[5px] bg-canvas overflow-hidden">
-                {recentProjects.slice(0, 8).map((proj) => {
-                  const isCurrent = proj.id === currentProject.id;
-                  const isPreset = proj.id.startsWith('proj_preset_');
-                  return (
-                    <div
-                      key={proj.id}
-                      data-testid={`recent-bench-item-${proj.id}`}
-                      className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-surface/60 transition-colors"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-xs font-bold text-ink truncate">
-                            {proj.name}
-                          </span>
-                          {isCurrent && (
-                            <span className="px-1.5 py-0.5 rounded-[3px] bg-accent/15 border border-accent/35 text-accent font-mono text-[9.5px] font-semibold uppercase">
-                              Active
-                            </span>
-                          )}
-                          {isPreset && (
-                            <span className="px-1.5 py-0.5 rounded-[3px] bg-surface border border-ink/15 text-ink/60 font-mono text-[9.5px] uppercase">
-                              Reference Preset
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono text-ink/55 mt-1">
-                          <span>{proj.circuit.placedICs.length} ICs</span>
-                          <span>·</span>
-                          <span>{proj.circuit.wires.length} cords</span>
-                          <span>·</span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
-                            {new Date(proj.updatedAt).toLocaleTimeString([], {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          data-testid={`reopen-bench-${proj.id}`}
-                          onClick={() => void openProjectById(proj.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[4px] bg-surface border border-ink/20 hover:border-accent text-ink font-mono text-[11px] font-semibold cursor-pointer transition-colors"
-                        >
-                          <FolderOpen className="w-3 h-3 text-accent" />
-                          {isCurrent ? 'Open' : 'Reopen'}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Delete saved bench ${proj.name}`}
-                          title={`Delete saved bench ${proj.name}`}
-                          onClick={() => void deleteStoredProject(proj.id)}
-                          className="p-1.5 rounded-[4px] bg-surface border border-ink/15 hover:border-accent text-ink/55 hover:text-accent cursor-pointer transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {showRevisions && projectRevisions.length > 0 && (
-              <div
-                data-testid="recoverable-revisions-list"
-                className="pt-2 space-y-2 border-t border-ink/10"
-              >
-                <div className="flex items-center justify-between text-[11px] font-mono text-ink/65">
-                  <span className="uppercase tracking-wider font-semibold text-accent">
-                    Recoverable Revisions (Restores as Copy)
-                  </span>
-                  <span>Latest {Math.min(6, projectRevisions.length)} snapshots</span>
-                </div>
-                <div className="divide-y divide-ink/10 border border-ink/10 rounded-[5px] bg-canvas overflow-hidden">
-                  {projectRevisions.slice(0, 6).map((rev) => (
-                    <div
-                      key={rev.revisionId}
-                      className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-mono font-semibold text-ink truncate">
-                          {rev.projectName}{' '}
-                          <span className="text-[10px] font-normal text-ink/55">
-                            ({rev.reason})
-                          </span>
-                        </div>
-                        <div className="font-mono text-[10.5px] text-ink/55">
-                          {rev.project.circuit.placedICs.length} ICs ·{' '}
-                          {rev.project.circuit.wires.length} cords ·{' '}
-                          {new Date(rev.savedAt).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            second: '2-digit',
-                          })}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        data-testid={`restore-revision-${rev.revisionId}`}
-                        onClick={() => void restoreRevisionById(rev.revisionId)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-surface border border-ink/20 hover:border-accent text-ink font-mono text-[10.5px] font-semibold cursor-pointer"
-                      >
-                        <RotateCcw className="w-3 h-3 text-accent" />
-                        Restore Copy
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* Project Foundation Panel */}
-          <section
-            data-testid="creator-welcome-panel"
-            aria-labelledby="creator-welcome-heading"
-            className="border border-ink/10 bg-surface dark:bg-canvas p-6 sm:p-7 space-y-3 rounded-[6px] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none transition-all duration-200 ease-out hover:-translate-y-[2px] hover:border-accent/30 hover:shadow-[0_8px_22px_-10px_rgba(22,22,24,0.1)] dark:hover:shadow-[0_8px_24px_-10px_rgba(0,0,0,0.45)]"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2
-                id="creator-welcome-heading"
-                className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-accent"
-              >
-                Project Foundation
-              </h2>
-              <a
-                href={getPathForView('about')}
-                onClick={(e) => handleNavClick(e, 'about')}
-                className="group inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-ink/70 hover:text-accent transition-colors cursor-pointer"
-              >
-                <span>About Us &amp; Platform Guide</span>
-                <span className="inline-block transition-transform duration-200 group-hover:translate-x-0.5">
-                  →
-                </span>
-              </a>
-            </div>
-            <p className="text-sm leading-relaxed text-ink/70">
-              Learning digital electronics should feel exciting — never intimidating. Whether you are
-              testing your first NAND gate or storing data in a 6116 Static RAM chip,{' '}
-              <strong className="text-ink font-semibold">LogicBench</strong> gives you a calm,
-              reliable trainer kit where you can experiment freely and watch every bit come alive.
-              No loose breadboard wires, no bent pins, and no sign-in required.
-            </p>
-          </section>
         </div>
 
         {/* Right Sidebar (360px) */}

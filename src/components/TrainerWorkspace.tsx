@@ -27,7 +27,7 @@ import {
 } from '../simulation/netlist';
 import { saveProjectFileToDisk } from '../storage/projectStorage';
 import { useLabStore } from '../store/useLabStore';
-import { BOARD_HEIGHT, BOARD_WIDTH, WIRE_COLOR_HEX } from '../trainer/boardLayout';
+import { BOARD_HEIGHT, BOARD_WIDTH, MAX_BOARD_WIDTH, WIRE_COLOR_HEX } from '../trainer/boardLayout';
 import { ICDefinition, PlacedIC, WireColor, ZIFSocketId } from '../types/circuit';
 import { ICInternalDiagram } from './ICInternalDiagram';
 import { InspectorExperimentPanel } from './InspectorExperimentPanel';
@@ -302,8 +302,9 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
     };
   }, []);
 
-  // Adaptive proportional trainer board width: fills horizontal stage with tight balanced side margins
-  // while keeping DIP IC bodies, switches, LEDs, and text at their true unstretched physical aspect ratio.
+  // Adaptive full-width proportional trainer board width: fills 100% of horizontal stage
+  // edge-to-edge (eliminating left/right empty margins when the Inspector is minimized)
+  // while scaling internal hardware components proportionally with zero distortion.
   const { adaptiveBoardWidth, boardContainerStyle } = useMemo<{
     adaptiveBoardWidth: number;
     boardContainerStyle: React.CSSProperties | undefined;
@@ -315,10 +316,8 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
     const framePad = 10; // TrainerBoardSVG p-1 (4px*2) + 2px border
     const availW = Math.max(320, stageBox.width - stagePad - framePad);
     const availH = Math.max(200, stageBox.height - stagePad - framePad);
-    // Compute SVG viewBox width that matches stage height cleanly within [1400..1740]
-    // so horizontal expansion enlarges internal hardware components proportionally without stretching.
-    const desiredW = Math.floor(BOARD_HEIGHT * (availW / availH));
-    const width = Math.max(BOARD_WIDTH, Math.min(1740, desiredW));
+    const desiredW = Math.round(BOARD_HEIGHT * (availW / availH));
+    const width = Math.max(BOARD_WIDTH, Math.min(MAX_BOARD_WIDTH, desiredW));
     const aspect = width / BOARD_HEIGHT;
     const svgW = Math.floor(Math.min(availW, availH * aspect));
     const svgH = Math.floor(svgW / aspect);
@@ -531,8 +530,21 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
     tickPulseLevel,
   ]);
 
-  const quickCompat16 = canInsertIntoZif(quickICPart, 'ZIF1');
-  const quickCompat24 = canInsertIntoZif(quickICPart, 'ZIF5');
+  const insertICIntoNextAvailableSocket = (partNumber: string) => {
+    setQuickICPart(partNumber);
+    const occupiedSockets = new Set(
+      circuit.placedICs
+        .filter((p) => p.placement.kind === 'zif')
+        .map((p) => (p.placement.kind === 'zif' ? p.placement.socketId : ''))
+    );
+    const candidateSockets = (['ZIF1', 'ZIF2', 'ZIF3', 'ZIF4', 'ZIF5'] as const).filter(
+      (sockId) => canInsertIntoZif(partNumber, sockId).ok
+    );
+    const openSocket = candidateSockets.find((sockId) => !occupiedSockets.has(sockId));
+    if (openSocket) {
+      insertIC(partNumber, { kind: 'zif', socketId: openSocket });
+    }
+  };
 
   const inspectedIC =
     circuit.placedICs.find((p) => p.instanceId === selectedICInstanceId) ??
@@ -554,7 +566,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
         type="button"
         data-testid={`ic-card-${ic.partNumber}`}
         onClick={() => {
-          setQuickICPart(ic.partNumber);
+          insertICIntoNextAvailableSocket(ic.partNumber);
           setIcSearchOpen(false);
         }}
         className={`flex items-center gap-2.5 px-3 py-2 rounded-[4px] border text-left transition-all cursor-pointer ${
@@ -696,7 +708,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                           ? searchResults.ranked[0]?.ic
                           : searchResults.basicGates[0];
                       if (topMatch) {
-                        setQuickICPart(topMatch.partNumber);
+                        insertICIntoNextAvailableSocket(topMatch.partNumber);
                         setIcSearchOpen(false);
                       }
                     }
@@ -745,7 +757,7 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                           Essential Basic Logic Gates (Default)
                         </span>
                         <span className="text-[10px] font-mono text-ink/55">
-                          Click any IC card to select, then click +Soc1..Soc5
+                          Click any IC card to insert into the next open socket
                         </span>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
@@ -792,31 +804,6 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
               </div>
             )}
           </div>
-
-          {(['ZIF1', 'ZIF2', 'ZIF3', 'ZIF4'] as const).map((sockId, idx) => (
-            <button
-              key={sockId}
-              type="button"
-              disabled={!quickCompat16.ok}
-              title={`Insert IC ${quickICPart} into Soc-${idx + 1}`}
-              aria-label={`Insert ${quickICPart} into Soc-${idx + 1}`}
-              onClick={() => insertIC(quickICPart, { kind: 'zif', socketId: sockId })}
-              className="px-2 py-[3px] text-[10.5px] font-mono font-semibold bg-canvas border border-ink/20 text-ink rounded-[4px] hover:border-accent disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              +Soc{idx + 1}
-            </button>
-          ))}
-
-          <button
-            type="button"
-            disabled={!quickCompat24.ok}
-            title={`Insert IC ${quickICPart} into Soc-5 (14/16/24-pin)`}
-            aria-label={`Insert ${quickICPart} into Soc-5`}
-            onClick={() => insertIC(quickICPart, { kind: 'zif', socketId: 'ZIF5' })}
-            className="px-2 py-[3px] text-[10.5px] font-mono font-semibold bg-accent text-white rounded-[4px] hover:bg-accent-hover disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            +Soc5
-          </button>
         </div>
 
         {/* Patch Cord Color & Bench Actions */}
@@ -1242,8 +1229,8 @@ export const TrainerWorkspace: React.FC<TrainerWorkspaceProps> = ({ onSaveAndExp
                     </>
                   ) : circuit.placedICs.length === 0 ? (
                     <div className="bg-canvas border border-ink/15 rounded-[4px] p-4 text-center text-xs text-ink/60">
-                      No ICs installed. Click any empty socket on the trainer board to pick an IC, or use
-                      the toolbar above (+Soc1..+Soc4 for 14/16-pin, +Soc5 for 14/16/24-pin).
+                      No ICs installed. Click any empty socket on the trainer board or search for an IC
+                      in the toolbar above to insert one.
                     </div>
                   ) : (
                     <>

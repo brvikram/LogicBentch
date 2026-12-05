@@ -22,6 +22,13 @@ import {
   TopRowLayout,
   WIRE_COLOR_HEX,
 } from '../trainer/boardLayout';
+import {
+  computeCordElasticTension,
+  CordSpringState,
+  createCordSpringState,
+  releaseCordSpring,
+  stepCordSpring,
+} from '../trainer/cordPhysics';
 import { computeICThermalProfile } from '../trainer/icThermal';
 import { LogicLevel, TerminalId, ZIFSocketId } from '../types/circuit';
 import { LiveOscilloscopeTrace } from './LiveOscilloscopeTrace';
@@ -280,8 +287,13 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
     wireId: string;
     dx: number;
     dy: number;
+    tension: number;
+    lift: number;
   } | null>(null);
   const liveWireDragRef = useRef<{ wireId: string; dx: number; dy: number; hasMoved: boolean } | null>(null);
+  const cordSpringRef = useRef<CordSpringState | null>(null);
+  const cordRafRef = useRef<number | null>(null);
+  const cordLastTsRef = useRef<number | null>(null);
 
   const [marqueeBox, setMarqueeBox] = useState<{
     startX: number;
@@ -457,10 +469,110 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
     };
   }, [dragIC, circuit.placedICs, moveICToSocket, removeIC]);
 
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const stopCordSpringLoop = () => {
+    if (cordRafRef.current !== null) {
+      cancelAnimationFrame(cordRafRef.current);
+      cordRafRef.current = null;
+    }
+    cordLastTsRef.current = null;
+  };
+
+  const startCordSpringLoop = () => {
+    if (cordRafRef.current !== null) return;
+    const tick = (now: number) => {
+      const spring = cordSpringRef.current;
+      if (!spring) {
+        stopCordSpringLoop();
+        setLiveWireDrag(null);
+        return;
+      }
+      const targetWire = wiresRef.current.find((w) => w.id === spring.wireId);
+      if (!targetWire) {
+        cordSpringRef.current = null;
+        stopCordSpringLoop();
+        setLiveWireDrag(null);
+        return;
+      }
+      const fromG = terminalMapRef.current[targetWire.from];
+      const toG = terminalMapRef.current[targetWire.to];
+      if (!fromG || !toG) {
+        cordSpringRef.current = null;
+        stopCordSpringLoop();
+        setLiveWireDrag(null);
+        return;
+      }
+
+      const dt =
+        cordLastTsRef.current !== null ? Math.max(0.001, (now - cordLastTsRef.current) / 1000) : 1 / 60;
+      cordLastTsRef.current = now;
+
+      const next = stepCordSpring(spring, dt, prefersReducedMotion());
+      cordSpringRef.current = next;
+
+      if (next.settled) {
+        cordSpringRef.current = null;
+        stopCordSpringLoop();
+        setLiveWireDrag(null);
+        return;
+      }
+
+      const speedMag = Math.hypot(next.vx, next.vy);
+      const rawTension = computeCordElasticTension(next.dx, next.dy, fromG, toG, speedMag);
+      // During release settle, smoothly relax visual stretch & collar tug down to 0 so
+      // the final frame hands off seamlessly to the resting cord with zero visual pop.
+      const tensionEnvelope = next.dragging
+        ? 1
+        : Math.min(1, next.lift * 1.15 + Math.min(1, speedMag / 180) * 0.45);
+      const tension = rawTension * tensionEnvelope;
+      setLiveWireDrag({
+        wireId: next.wireId,
+        dx: next.dx,
+        dy: next.dy,
+        tension,
+        lift: next.lift,
+      });
+
+      cordRafRef.current = requestAnimationFrame(tick);
+    };
+
+    cordLastTsRef.current = null;
+    cordRafRef.current = requestAnimationFrame(tick);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopCordSpringLoop();
+    };
+  }, []);
+
   // Window-level mouse move / mouse up listeners while dragging a patch cord from any point.
-  // Commits controlOffset atomically on mouseup/blur (no competing <svg onMouseUp> race).
+  // Drives subtle elastic spring follow during drag and damped settle on release, committing
+  // the exact final controlOffset atomically on mouseup/blur.
   useEffect(() => {
     if (!draggingWireMid) return;
+
+    const existingSpring = cordSpringRef.current;
+    if (existingSpring && existingSpring.wireId === draggingWireMid.wireId) {
+      cordSpringRef.current = {
+        ...existingSpring,
+        targetDx: draggingWireMid.origDx,
+        targetDy: draggingWireMid.origDy,
+        dragging: true,
+        settled: false,
+      };
+    } else {
+      stopCordSpringLoop();
+      cordSpringRef.current = createCordSpringState(
+        draggingWireMid.wireId,
+        draggingWireMid.origDx,
+        draggingWireMid.origDy
+      );
+    }
 
     const onWindowWireMove = (e: MouseEvent) => {
       const pt = toSvgCoords(e.clientX, e.clientY);
@@ -482,16 +594,63 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
         )
       );
       liveWireDragRef.current = { wireId: draggingWireMid.wireId, dx, dy, hasMoved: true };
-      setLiveWireDrag({ wireId: draggingWireMid.wireId, dx, dy });
+      const spring =
+        cordSpringRef.current && cordSpringRef.current.wireId === draggingWireMid.wireId
+          ? cordSpringRef.current
+          : createCordSpringState(draggingWireMid.wireId, draggingWireMid.origDx, draggingWireMid.origDy);
+      cordSpringRef.current = {
+        ...spring,
+        targetDx: dx,
+        targetDy: dy,
+        dragging: true,
+        settled: false,
+      };
+      startCordSpringLoop();
     };
 
     const commitAndEndWireDrag = () => {
       const latest = liveWireDragRef.current;
+      const activeSpring = cordSpringRef.current;
       if (latest && latest.wireId === draggingWireMid.wireId && latest.hasMoved) {
         updateWireOffset(latest.wireId, latest.dx, latest.dy);
+        const wireObj = wiresRef.current.find((w) => w.id === latest.wireId);
+        const fromG = wireObj ? terminalMapRef.current[wireObj.from] : undefined;
+        const toG = wireObj ? terminalMapRef.current[wireObj.to] : undefined;
+        const releaseTension =
+          fromG && toG && activeSpring
+            ? computeCordElasticTension(
+                activeSpring.dx,
+                activeSpring.dy,
+                fromG,
+                toG,
+                Math.hypot(activeSpring.vx, activeSpring.vy)
+              )
+            : 0.25;
+        const baseSpring =
+          activeSpring && activeSpring.wireId === latest.wireId
+            ? activeSpring
+            : createCordSpringState(latest.wireId, latest.dx, latest.dy);
+        const released = releaseCordSpring(
+          baseSpring,
+          latest.dx,
+          latest.dy,
+          releaseTension,
+          prefersReducedMotion()
+        );
+        if (released.settled) {
+          cordSpringRef.current = null;
+          stopCordSpringLoop();
+          setLiveWireDrag(null);
+        } else {
+          cordSpringRef.current = released;
+          startCordSpringLoop();
+        }
+      } else {
+        cordSpringRef.current = null;
+        stopCordSpringLoop();
+        setLiveWireDrag(null);
       }
       liveWireDragRef.current = null;
-      setLiveWireDrag(null);
       setDraggingWireMid(null);
     };
 
@@ -994,126 +1153,199 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           );
         })()}
 
-        {/* Photorealistic Machined Stainless-Steel ZIF Cam-Lock Lever Assembly (mounted on outer right shoulder) */}
-        <g pointerEvents="none">
-          {/* Stamped Stainless Cam-Mount Bracket & Eccentric Pivot Boss */}
-          <rect
-            x={layout.bodyX + layout.bodyW - 11.2}
-            y={layout.cradleTopY - 6.4}
-            width={14.8}
-            height={9.8}
-            rx={1.8}
-            fill="url(#dkt-steel-bezel)"
-            filter="url(#dkt-shadow-soft)"
-          />
-          <line
-            x1={layout.bodyX + layout.bodyW - 10.0}
-            y1={layout.cradleTopY - 5.6}
-            x2={layout.bodyX + layout.bodyW + 2.4}
-            y2={layout.cradleTopY - 5.6}
-            stroke="rgba(255,255,255,0.45)"
-            strokeWidth={0.75}
-          />
-          {/* Molded Side Locking Detent Catch on Right Rail */}
-          <path
-            d={`M ${layout.bodyX + layout.bodyW - 0.4} ${layout.cradleTopY + 21}
-                L ${layout.bodyX + layout.bodyW + 3.6} ${layout.cradleTopY + 22.5}
-                L ${layout.bodyX + layout.bodyW + 3.6} ${layout.cradleTopY + 30.5}
-                L ${layout.bodyX + layout.bodyW - 0.4} ${layout.cradleTopY + 32} Z`}
-            fill="#19282D"
-          />
-          <line
-            x1={layout.bodyX + layout.bodyW + 3.2}
-            y1={layout.cradleTopY + 23}
-            x2={layout.bodyX + layout.bodyW + 3.2}
-            y2={layout.cradleTopY + 30}
-            stroke="rgba(205, 232, 240, 0.22)"
-            strokeWidth={0.65}
-          />
-
-          {/* Smoothly Pivoting Turned Steel Lever Rod + Molded Ribbed Matte-Black Grip Sleeve */}
-          <g
-            style={{
-              transformOrigin: `${layout.bodyX + layout.bodyW - 0.8}px ${layout.cradleTopY - 1.5}px`,
-              transform: leverLocked ? 'rotate(0deg)' : 'rotate(-118deg)',
-              transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
-          >
-            <g filter="url(#dkt-shadow-soft)">
-              {/* Turned Brushed Stainless Lever Shaft (zero cartoon black outline) */}
+        {/* Photorealistic Machined Stainless-Steel ZIF Cam-Lock Toggle Lever (toggles vertically UP=OPEN / DOWN=LOCKED — never rotates into pins) */}
+        {(() => {
+          const pivotX = layout.bodyX + layout.bodyW - 7.0;
+          const pivotY = layout.cradleTopY - 5.2;
+          return (
+            <g
+              pointerEvents="none"
+              data-testid={`zif-lever-${socketId}`}
+              data-lever-state={leverLocked ? 'locked' : 'open'}
+            >
+              {/* Machined Stainless Pivot Clevis Block mounted cleanly on top-right ZIF shoulder */}
               <rect
-                x={layout.bodyX + layout.bodyW - 2.6}
-                y={layout.cradleTopY - 1.8}
-                width={3.6}
-                height={26.5}
+                x={pivotX - 6.2}
+                y={pivotY - 4.0}
+                width={12.4}
+                height={10.8}
                 rx={1.8}
-                fill="url(#dkt-nickel-bat)"
+                fill="url(#dkt-steel-bezel)"
+                filter="url(#dkt-shadow-soft)"
               />
-              {/* Specular rod glint */}
               <line
-                x1={layout.bodyX + layout.bodyW - 1.4}
-                y1={layout.cradleTopY + 0.5}
-                x2={layout.bodyX + layout.bodyW - 1.4}
-                y2={layout.cradleTopY + 19.5}
-                stroke="rgba(255,255,255,0.62)"
+                x1={pivotX - 5.2}
+                y1={pivotY - 3.3}
+                x2={pivotX + 5.2}
+                y2={pivotY - 3.3}
+                stroke="rgba(255,255,255,0.48)"
                 strokeWidth={0.75}
+              />
+              {/* Recessed Vertical Toggle Cam Channel */}
+              <rect
+                x={pivotX - 2.3}
+                y={pivotY - 3.0}
+                width={4.6}
+                height={8.8}
+                rx={1.2}
+                fill="#0B0E11"
+              />
+              {/* Subtle Cam Lock Engagement Indicator Pip on Clevis Shoulder */}
+              <circle
+                cx={pivotX - 4.1}
+                cy={pivotY + 4.3}
+                r={1.15}
+                fill={leverLocked ? '#58D084' : '#3C4650'}
+              />
+
+              {/* Horizontal Turned Stainless Axle Cross-Pin & Side End Caps */}
+              <rect
+                x={pivotX - 7.0}
+                y={pivotY - 1.35}
+                width={1.2}
+                height={2.7}
+                rx={0.5}
+                fill="url(#dkt-chrome-v)"
+              />
+              <rect
+                x={pivotX + 5.8}
+                y={pivotY - 1.35}
+                width={1.2}
+                height={2.7}
+                rx={0.5}
+                fill="url(#dkt-chrome-v)"
+              />
+              <line
+                x1={pivotX - 5.8}
+                y1={pivotY}
+                x2={pivotX + 5.8}
+                y2={pivotY}
+                stroke="url(#dkt-chrome-v)"
+                strokeWidth={2.0}
                 strokeLinecap="round"
               />
-              {/* Ergonomic Matte-Black Textured Polymer Thumb-Grip Tip */}
-              <rect
-                x={layout.bodyX + layout.bodyW - 3.9}
-                y={layout.cradleTopY + 19.5}
-                width={6.2}
-                height={13.0}
-                rx={2.6}
-                fill="url(#dkt-rubber-grip)"
-              />
-              {/* Fine molded tactile grip ribs */}
-              {[22.4, 24.8, 27.2, 29.6].map((gy) => (
-                <g key={gy}>
-                  <line
-                    x1={layout.bodyX + layout.bodyW - 3.1}
-                    y1={layout.cradleTopY + gy}
-                    x2={layout.bodyX + layout.bodyW + 1.5}
-                    y2={layout.cradleTopY + gy}
-                    stroke="rgba(4, 7, 10, 0.72)"
-                    strokeWidth={0.75}
+
+              {/* True 3D Vertical-Flip Cam Toggle Lever: UP (OPEN) vs DOWN (LOCKED), strictly above all pins */}
+              {!leverLocked ? (
+                <g filter="url(#dkt-shadow-soft)">
+                  {/* Toggled UP (OPEN): Tapered brushed stainless stem extending straight up into clear top bay */}
+                  <path
+                    d={`M ${(pivotX - 1.55).toFixed(1)} ${(pivotY + 0.4).toFixed(1)}
+                        L ${(pivotX - 2.15).toFixed(1)} ${(pivotY - 10.6).toFixed(1)}
+                        L ${(pivotX + 2.15).toFixed(1)} ${(pivotY - 10.6).toFixed(1)}
+                        L ${(pivotX + 1.55).toFixed(1)} ${(pivotY + 0.4).toFixed(1)} Z`}
+                    fill="url(#dkt-nickel-bat)"
                   />
                   <line
-                    x1={layout.bodyX + layout.bodyW - 3.1}
-                    y1={layout.cradleTopY + gy + 0.7}
-                    x2={layout.bodyX + layout.bodyW + 1.5}
-                    y2={layout.cradleTopY + gy + 0.7}
-                    stroke="rgba(255, 255, 255, 0.14)"
-                    strokeWidth={0.5}
+                    x1={pivotX - 0.65}
+                    y1={pivotY - 0.8}
+                    x2={pivotX - 0.85}
+                    y2={pivotY - 10.0}
+                    stroke="rgba(255,255,255,0.68)"
+                    strokeWidth={0.75}
+                    strokeLinecap="round"
+                  />
+                  {/* Molded Matte-Black Knurled Grip Sleeve (top end strictly below header rule) */}
+                  <rect
+                    x={pivotX - 3.15}
+                    y={pivotY - 19.6}
+                    width={6.3}
+                    height={10.2}
+                    rx={2.6}
+                    fill="url(#dkt-rubber-grip)"
+                  />
+                  {[17.1, 14.8, 12.5].map((dy) => (
+                    <g key={dy}>
+                      <line
+                        x1={pivotX - 2.35}
+                        y1={pivotY - dy}
+                        x2={pivotX + 2.35}
+                        y2={pivotY - dy}
+                        stroke="rgba(4, 7, 10, 0.74)"
+                        strokeWidth={0.75}
+                      />
+                      <line
+                        x1={pivotX - 2.35}
+                        y1={pivotY - dy + 0.65}
+                        x2={pivotX + 2.35}
+                        y2={pivotY - dy + 0.65}
+                        stroke="rgba(255, 255, 255, 0.16)"
+                        strokeWidth={0.5}
+                      />
+                    </g>
+                  ))}
+                  <ellipse
+                    cx={pivotX - 0.6}
+                    cy={pivotY - 18.2}
+                    rx={1.7}
+                    ry={0.75}
+                    fill="rgba(255, 255, 255, 0.30)"
                   />
                 </g>
-              ))}
-              {/* Subtle rounded polymer crown catch-light */}
-              <ellipse
-                cx={layout.bodyX + layout.bodyW - 1.4}
-                cy={layout.cradleTopY + 21.0}
-                rx={1.5}
-                ry={0.7}
-                fill="rgba(255, 255, 255, 0.24)"
-              />
-            </g>
-          </g>
+              ) : (
+                <g filter="url(#dkt-shadow-soft)">
+                  {/* Toggled DOWN (LOCKED): Snapped flush down onto ZIF top bevel (max y=291.2, strictly above all pins) */}
+                  <path
+                    d={`M ${(pivotX - 1.55).toFixed(1)} ${(pivotY - 0.4).toFixed(1)}
+                        L ${(pivotX - 2.05).toFixed(1)} ${(pivotY + 6.4).toFixed(1)}
+                        L ${(pivotX + 2.05).toFixed(1)} ${(pivotY + 6.4).toFixed(1)}
+                        L ${(pivotX + 1.55).toFixed(1)} ${(pivotY - 0.4).toFixed(1)} Z`}
+                    fill="url(#dkt-nickel-bat)"
+                  />
+                  <line
+                    x1={pivotX - 0.65}
+                    y1={pivotY + 0.6}
+                    x2={pivotX - 0.8}
+                    y2={pivotY + 5.8}
+                    stroke="rgba(255,255,255,0.62)"
+                    strokeWidth={0.75}
+                    strokeLinecap="round"
+                  />
+                  {/* Ergonomic Matte-Black Locked Grip Cap seated cleanly on top bevel */}
+                  <rect
+                    x={pivotX - 3.05}
+                    y={pivotY + 5.2}
+                    width={6.1}
+                    height={7.4}
+                    rx={2.4}
+                    fill="url(#dkt-rubber-grip)"
+                  />
+                  {[7.4, 9.6].map((dy) => (
+                    <g key={dy}>
+                      <line
+                        x1={pivotX - 2.25}
+                        y1={pivotY + dy}
+                        x2={pivotX + 2.25}
+                        y2={pivotY + dy}
+                        stroke="rgba(4, 7, 10, 0.74)"
+                        strokeWidth={0.75}
+                      />
+                      <line
+                        x1={pivotX - 2.25}
+                        y1={pivotY + dy + 0.65}
+                        x2={pivotX + 2.25}
+                        y2={pivotY + dy + 0.65}
+                        stroke="rgba(255, 255, 255, 0.15)"
+                        strokeWidth={0.5}
+                      />
+                    </g>
+                  ))}
+                  <ellipse
+                    cx={pivotX - 0.6}
+                    cy={pivotY + 11.2}
+                    rx={1.6}
+                    ry={0.7}
+                    fill="rgba(255, 255, 255, 0.24)"
+                  />
+                </g>
+              )}
 
-          {/* Turned Stainless Hinge Axle Pin Cap (sits cleanly over pivot) */}
-          <circle
-            cx={layout.bodyX + layout.bodyW - 0.8}
-            cy={layout.cradleTopY - 1.5}
-            r={2.9}
-            fill="url(#dkt-bat-tip)"
-          />
-          <circle
-            cx={layout.bodyX + layout.bodyW - 0.8}
-            cy={layout.cradleTopY - 1.5}
-            r={1.1}
-            fill="#2B333C"
-          />
-        </g>
+              {/* Machined Stainless Pivot Boss Saddle Cap */}
+              <circle cx={pivotX} cy={pivotY} r={2.35} fill="url(#dkt-bat-tip)" />
+              <circle cx={pivotX} cy={pivotY} r={0.85} fill="#252C34" />
+            </g>
+          );
+        })()}
 
         {/* Socket Rows: Precision Funnel-Entry Pin Cavities, Recessed Bronze-Gold Wipers & Clean Etched Pin Silkscreen */}
         {Array.from({ length: layout.rows }).map((_, rowIdx) => {
@@ -1127,18 +1359,18 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
           const leftIsNC = leftInfo.displayedPin === 'NC';
           const rightIsNC = rightInfo.displayedPin === 'NC';
           const et = layout.expandT;
-          const numFontSize = Number(((is24 ? 10.6 : 11.8) + et * 1.15).toFixed(1));
+          const numFontSize = Number(((is24 ? 10.6 : 11.8) + et * 2.1).toFixed(1));
           const getPinNameSize = (name: string) => {
             const visibleLen = stripTildeText(name).length;
-            const boost = et * 1.0;
+            const boost = et * 1.8;
             if (visibleLen >= 5) return Number(((is24 ? 8.3 : 9.2) + boost).toFixed(1));
             if (visibleLen === 4) return Number(((is24 ? 9.2 : 10.2) + boost).toFixed(1));
             return Number(((is24 ? 10.2 : 11.0) + boost).toFixed(1));
           };
           const plateHalfH = is24 ? 8.8 : 9.8;
           const plateH = plateHalfH * 2;
-          const leftPlateW = layout.bodyX - layout.leftTermX - (11.5 + et * 0.9);
-          const rightPlateW = layout.rightTermX - (layout.bodyX + layout.bodyW) - (11.5 + et * 0.9);
+          const leftPlateW = Math.max(24, layout.bodyX - layout.leftTermX - (11.5 + et * 2.5));
+          const rightPlateW = Math.max(24, layout.rightTermX - (layout.bodyX + layout.bodyW) - (11.5 + et * 2.5));
           const clampShift = leverLocked ? 0.65 : 0;
 
           return (
@@ -1177,7 +1409,7 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
 
               {/* Left Recessed Satin Silkscreen Legend Track */}
               <rect
-                x={layout.leftTermX + 9.2 + et * 0.9}
+                x={layout.leftTermX + 9.2 + et * 2.5}
                 y={y - plateHalfH}
                 width={leftPlateW}
                 height={plateH}
@@ -1188,7 +1420,7 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
               />
               {/* Left Pin Number */}
               <text
-                x={layout.leftTermX + 12.2 + et * 1.1}
+                x={layout.leftTermX + 12.2 + et * 2.8}
                 y={y + 4.1}
                 textAnchor="start"
                 fill={leftIsNC ? '#5B626A' : '#ECE8DF'}
@@ -1238,7 +1470,7 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
               )}
               {/* Right Shifted/Standard Pin Number */}
               <text
-                x={layout.rightTermX - (12.2 + et * 1.1)}
+                x={layout.rightTermX - (12.2 + et * 2.8)}
                 y={y + 4.1}
                 textAnchor="end"
                 fill={rightIsNC ? '#5B626A' : isShifted ? '#F3C872' : '#ECE8DF'}
@@ -1911,9 +2143,9 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
   const clkBayW = topRow.clock.bayW;
   const clkBayX = clockRight - clkBayW - 8;
   const clkBtnW = topRow.clock.btnW;
-  const clkBtnGap = Number((3 + expandT * 1.4).toFixed(1));
+  const clkBtnGap = Number((3 + expandT * 2.2).toFixed(1));
   const clkTrigW = topRow.clock.trigW;
-  const clkLedX = cx + 8 + clkTrigW + 12 + expandT * 2.5;
+  const clkLedX = cx + 8 + clkTrigW + 12 + expandT * 5.0;
   const clkScopeX = topRow.clock.scopeX;
   const clkScopeW = Math.max(54, clkBayX - 6 - clkScopeX);
 
@@ -2443,11 +2675,11 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
 
           {/* Photorealistic T-1¾ Pilot LEDs (5V OK & FLT) + Turned Slotted Fuse Cap */}
           {(() => {
-            const pLed5X = pwrRightX + 12 + expandT * 2;
-            const pLedFltX = pwrRightX + 57 + expandT * 9;
-            const pBezelR = 7.5 + expandT * 1.1;
-            const pCupR = 5.8 + expandT * 0.85;
-            const pDomeR = 5.1 + expandT * 0.8;
+            const pLed5X = pwrRightX + 12 + expandT * 8;
+            const pLedFltX = pwrRightX + 57 + expandT * 24;
+            const pBezelR = 7.5 + expandT * 1.8;
+            const pCupR = 5.8 + expandT * 1.4;
+            const pDomeR = 5.1 + expandT * 1.3;
             return (
               <g pointerEvents="none">
                 {circuit.powerOn && (
@@ -2872,7 +3104,7 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
         {(() => {
           const disp = topRow.display;
           const leftZoneCx = (dx + disp.dividerX) / 2;
-          const digitTopY = 74 - expandT * 1.5;
+          const digitTopY = 73.5 - expandT * 2.5;
           const digitTx = leftZoneCx - (74 * disp.digitScale) / 2;
           return (
             <g>
@@ -2887,10 +3119,10 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                 strokeWidth={1.0}
               />
               <line x1={dx + 6} y1={disp.y + 22} x2={dx + dw - 6} y2={disp.y + 22} stroke="rgba(218, 214, 204, 0.16)" strokeWidth={0.85} />
-              <text x={dx + 10} y={disp.y + 15.2} fill="#EAE6DC" fontSize={11.2 + expandT * 0.6} fontWeight={700} letterSpacing="0.04em" fontFamily="IBM Plex Mono, monospace">
+              <text x={dx + 10} y={disp.y + 15.2} fill="#EAE6DC" fontSize={11.2 + expandT * 1.0} fontWeight={700} letterSpacing="0.04em" fontFamily="IBM Plex Mono, monospace">
                 7-SEG DISPLAY
               </text>
-              <text x={dx + dw - 10} y={disp.y + 15.2} textAnchor="end" fill="rgba(218, 214, 204, 0.56)" fontSize={9.4 + expandT * 0.5} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
+              <text x={dx + dw - 10} y={disp.y + 15.2} textAnchor="end" fill="rgba(218, 214, 204, 0.56)" fontSize={9.4 + expandT * 0.8} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
                 LTS542
               </text>
 
@@ -2906,10 +3138,10 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
               </g>
               <text
                 x={leftZoneCx}
-                y={199 + expandT * 2.5}
+                y={199 + expandT * 4.0}
                 textAnchor="middle"
                 fill="rgba(218, 214, 204, 0.65)"
-                fontSize={8.8 + expandT * 0.55}
+                fontSize={8.8 + expandT * 0.9}
                 fontWeight={700}
                 fontFamily="IBM Plex Mono, monospace"
               >
@@ -2917,10 +3149,10 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
               </text>
               <text
                 x={leftZoneCx}
-                y={211.5 + expandT * 2}
+                y={211.5 + expandT * 3.5}
                 textAnchor="middle"
                 fill="#E07C73"
-                fontSize={8.6 + expandT * 0.55}
+                fontSize={8.6 + expandT * 0.9}
                 fontWeight={700}
                 fontFamily="IBM Plex Mono, monospace"
               >
@@ -2936,11 +3168,11 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                 return (
                   <text
                     key={seg}
-                    x={disp.col1X - 13 - expandT * 2}
+                    x={disp.col1X - 13 - expandT * 3.6}
                     y={py + 4}
                     textAnchor="end"
                     fill="#EAE6DC"
-                    fontSize={11.4 + expandT * 0.9}
+                    fontSize={11.4 + expandT * 1.4}
                     fontWeight={700}
                     fontFamily="IBM Plex Mono, monospace"
                   >
@@ -2953,13 +3185,13 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
               {(['f', 'g', 'dp', 'CA'] as const).map((seg, i) => {
                 const py = disp.pinStartY + i * disp.pinStepY;
                 const isCA = seg === 'CA';
-                const caBoxW = 24 + expandT * 4;
+                const caBoxW = 24 + expandT * 6;
                 return (
                   <g key={seg}>
                     {isCA ? (
                       <>
                         <rect
-                          x={disp.col2X - 14 - expandT * 2 - caBoxW}
+                          x={disp.col2X - 14 - expandT * 3.6 - caBoxW}
                           y={py - 8.5}
                           width={caBoxW}
                           height={17}
@@ -2969,11 +3201,11 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                           strokeWidth={0.9}
                         />
                         <text
-                          x={disp.col2X - 14 - expandT * 2 - caBoxW / 2}
+                          x={disp.col2X - 14 - expandT * 3.6 - caBoxW / 2}
                           y={py + 3.8}
                           textAnchor="middle"
                           fill="#FF8B82"
-                          fontSize={10.5 + expandT * 0.7}
+                          fontSize={10.5 + expandT * 1.1}
                           fontWeight={700}
                           fontFamily="IBM Plex Mono, monospace"
                         >
@@ -2982,11 +3214,11 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                       </>
                     ) : (
                       <text
-                        x={disp.col2X - 14 - expandT * 2}
+                        x={disp.col2X - 14 - expandT * 3.6}
                         y={py + 4}
                         textAnchor="end"
                         fill="#EAE6DC"
-                        fontSize={11.2 + expandT * 0.9}
+                        fontSize={11.2 + expandT * 1.4}
                         fontWeight={700}
                         fontFamily="IBM Plex Mono, monospace"
                       >
@@ -3430,23 +3662,23 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
             const labelFontSize =
               (visibleLabelLen >= 7 ? 9.8 : visibleLabelLen >= 5 ? 10.8 : 11.6) + expandT * 0.85;
             const swPitch = getSwitchX(1, boardWidth) - getSwitchX(0, boardWidth);
-            const plateW = Math.min(82, Math.max(58, swPitch - 9));
-            const defaultPlateW = 48 + expandT * 14;
+            const plateW = Math.min(94, Math.max(58, swPitch - 9));
+            const defaultPlateW = 48 + expandT * 22;
 
             // Proportionally enlarged toggle assembly when Inspector is minimized
-            const wellW = 31 + expandT * 9;
-            const slotW = 12.4 + expandT * 3.0;
-            const nutOuterR = 10.0 + expandT * 1.9;
-            const nutInnerR = 7.4 + expandT * 1.4;
-            const washerR = 11.4 + expandT * 2.1;
-            const bushingR = 7.2 + expandT * 1.3;
-            const batBaseHalf = 2.1 + expandT * 0.45;
-            const batTipHalf = 4.8 + expandT * 0.9;
-            const batTipRx = 4.55 + expandT * 0.85;
-            const batTipRy = 3.15 + expandT * 0.55;
-            const pipX = x - 16 - expandT * 3;
-            const pipBezelR = 4.0 + expandT * 0.65;
-            const pipDomeR = 2.9 + expandT * 0.5;
+            const wellW = 31 + expandT * 14;
+            const slotW = 12.4 + expandT * 4.2;
+            const nutOuterR = 10.0 + expandT * 2.8;
+            const nutInnerR = 7.4 + expandT * 2.0;
+            const washerR = 11.4 + expandT * 3.1;
+            const bushingR = 7.2 + expandT * 1.9;
+            const batBaseHalf = 2.1 + expandT * 0.65;
+            const batTipHalf = 4.8 + expandT * 1.3;
+            const batTipRx = 4.55 + expandT * 1.2;
+            const batTipRy = 3.15 + expandT * 0.8;
+            const pipX = x - 16 - expandT * 5.5;
+            const pipBezelR = 4.0 + expandT * 1.0;
+            const pipDomeR = 2.9 + expandT * 0.75;
 
             const hexVerts = Array.from({ length: 6 }).map((_, k) => {
               const ang = (Math.PI / 3) * k - Math.PI / 6;
@@ -3663,19 +3895,27 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
             circuit.wires.map((wire) => {
               const isSelected = selectedWireIds.includes(wire.id) || selectedWireId === wire.id;
               const isBeingDragged = draggingWireMid?.wireId === wire.id;
-              const isRaised = isSelected || isBeingDragged;
+              const activeSpring = liveWireDrag && liveWireDrag.wireId === wire.id ? liveWireDrag : null;
+              const isAnimatingElastic = activeSpring !== null;
+              const isRaised = isSelected || isBeingDragged || isAnimatingElastic;
               if (isRaised !== renderRaisedPass) return null;
 
               const routed = routedWires[wire.id];
               if (!routed) return null;
               const { d } = routed;
               const colors = WIRE_COLOR_HEX[wire.color];
-              const baseStrokeW = (wire.kind === 'jumper' ? 3.8 : 4.9) + expandT * 0.65;
-              const activeStrokeW = isBeingDragged
-                ? baseStrokeW + 0.85
-                : isSelected
-                ? baseStrokeW + 0.55
-                : baseStrokeW;
+              const elasticTension = activeSpring ? activeSpring.tension : 0;
+              const elasticLift = activeSpring ? activeSpring.lift : 0;
+              const baseStrokeW = (wire.kind === 'jumper' ? 3.8 : 4.9) + expandT * 1.15;
+              const rawStrokeW =
+                baseStrokeW +
+                elasticLift * 0.78 +
+                (isSelected && !isAnimatingElastic ? 0.52 : 0);
+              // Silicone cord necks very slightly (~0..7.5%) as physical drag tension increases
+              const activeStrokeW = rawStrokeW * (1 - elasticTension * 0.075);
+              const shadowDx = 2.5 + elasticLift * 2.8;
+              const shadowDy = 4.8 + elasticLift * 4.8;
+              const shadowOpacity = Math.max(0.42, 0.58 - elasticLift * 0.11);
 
               const startWireDragFromAnyPoint = (e: React.MouseEvent<SVGPathElement>) => {
                 if (e.button !== 0 || wiringFrom) return;
@@ -3709,27 +3949,29 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                   data-wire-id={wire.id}
                   data-wire-selected={isSelected ? 'true' : 'false'}
                   data-wire-dragging={isBeingDragged ? 'true' : 'false'}
+                  data-wire-settling={!isBeingDragged && isAnimatingElastic ? 'true' : 'false'}
+                  data-wire-tension={elasticTension.toFixed(3)}
                 >
-                  {/* Soft Gaussian-feathered cast shadow onto board (elevates dynamically when dragged) */}
+                  {/* Soft Gaussian-feathered cast shadow onto board (elevates smoothly with spring lift) */}
                   <path
                     d={d}
                     fill="none"
-                    stroke="rgba(2, 5, 9, 0.58)"
-                    strokeWidth={isBeingDragged ? activeStrokeW + 2.6 : activeStrokeW + 1.8}
+                    stroke={`rgba(2, 5, 9, ${shadowOpacity.toFixed(2)})`}
+                    strokeWidth={activeStrokeW + 1.8 + elasticLift * 0.9}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    transform={isBeingDragged ? 'translate(5.0, 9.2)' : 'translate(2.5, 4.8)'}
+                    transform={`translate(${shadowDx.toFixed(2)}, ${shadowDy.toFixed(2)})`}
                     filter="url(#dkt-cord-shadow)"
                     pointerEvents="none"
                   />
-                  {/* Subtle diffused backlight ONLY when explicitly selected or actively dragged */}
+                  {/* Subtle diffused backlight ONLY when explicitly selected or actively dragged/settling */}
                   {isRaised && (
                     <path
                       d={d}
                       fill="none"
                       stroke="#EBF2F7"
-                      strokeOpacity={0.46}
-                      strokeWidth={activeStrokeW + 3.4}
+                      strokeOpacity={0.34 + elasticLift * 0.16 + (isSelected ? 0.12 : 0)}
+                      strokeWidth={activeStrokeW + 3.1 + elasticLift * 0.5}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       filter="url(#dkt-cord-shadow)"
@@ -3782,12 +4024,12 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                     className="cursor-grab active:cursor-grabbing"
                     onMouseDown={startWireDragFromAnyPoint}
                   />
-                  {/* Layer 4a: Broad studio overhead cylindrical wrap highlight */}
+                  {/* Layer 4a: Broad studio overhead cylindrical wrap highlight (brightens subtly under tension) */}
                   <path
                     d={d}
                     fill="none"
                     stroke={colors.sheen}
-                    strokeOpacity={0.44}
+                    strokeOpacity={0.44 + elasticTension * 0.16}
                     strokeWidth={Math.max(1.35, activeStrokeW * 0.34)}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -3799,7 +4041,7 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
                     d={d}
                     fill="none"
                     stroke="#FFFFFF"
-                    strokeOpacity={0.22}
+                    strokeOpacity={0.22 + elasticTension * 0.1}
                     strokeWidth={Math.max(0.55, activeStrokeW * 0.13)}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -3825,74 +4067,90 @@ export const TrainerBoardSVG: React.FC<TrainerBoardSVGProps> = ({ boardWidth = B
             const colors = WIRE_COLOR_HEX[wire.color];
             const plugGradId = `url(#dkt-plug-${wire.color})`;
             const isSelected = selectedWireIds.includes(wire.id) || selectedWireId === wire.id;
+            const activeSpring = liveWireDrag && liveWireDrag.wireId === wire.id ? liveWireDrag : null;
+            const bootTension = activeSpring ? activeSpring.tension : 0;
+            const bootLift = activeSpring ? activeSpring.lift : 0;
+            // Subtle axial strain-relief tug along exit axis while plug stays firmly seated in jack
+            const bootPull = bootTension * 2.1 + bootLift * 0.45;
+            const bootTipHalfH = bootRScale(bootTension);
             const bootR = (wire.kind === 'jumper' ? 4.5 : 5.4) + expandT * 0.72 + (isSelected ? 0.35 : 0);
             const { midX, midY } = routed;
             const fromAngle = computePlugTangentDeg(routed.sampledPoints, false, fromG, toG);
             const toAngle = computePlugTangentDeg(routed.sampledPoints, true, fromG, toG);
 
-            const renderStackablePlug = (pxPlug: number, pyPlug: number, angleDeg: number) => (
-              <g pointerEvents="none" transform={`translate(${pxPlug.toFixed(1)}, ${pyPlug.toFixed(1)})`}>
-                <circle cx={1.8} cy={2.8} r={bootR + 0.9} fill="rgba(2, 5, 9, 0.56)" filter="url(#dkt-cord-shadow)" />
+            function bootRScale(t: number): number {
+              return 0.42 - t * 0.045;
+            }
 
-                <g transform={`rotate(${angleDeg.toFixed(1)})`} filter="url(#dkt-shadow-soft)">
-                  <path
-                    d={`M 1.8 ${(-bootR * 0.64).toFixed(2)} L ${(12.0 + expandT * 1.4).toFixed(1)} ${(-bootR * 0.42).toFixed(2)} L ${(12.0 + expandT * 1.4).toFixed(1)} ${(bootR * 0.42).toFixed(2)} L 1.8 ${(bootR * 0.64).toFixed(2)} Z`}
-                    fill={colors.bootDark}
-                  />
-                  <line
-                    x1={2.4}
-                    y1={-bootR * 0.28}
-                    x2={11.2 + expandT * 1.3}
-                    y2={-bootR * 0.18}
-                    stroke={colors.sheen}
-                    strokeOpacity={0.52}
-                    strokeWidth={0.95}
-                    strokeLinecap="round"
-                  />
-                  {[5.4, 7.6, 9.8].map((rxPos) => (
-                    <g key={rxPos}>
-                      <line
-                        x1={rxPos}
-                        y1={-bootR * 0.48}
-                        x2={rxPos}
-                        y2={bootR * 0.48}
-                        stroke="rgba(4, 8, 12, 0.62)"
-                        strokeWidth={0.9}
-                      />
-                      <line
-                        x1={rxPos + 0.85}
-                        y1={-bootR * 0.42}
-                        x2={rxPos + 0.85}
-                        y2={bootR * 0.42}
-                        stroke="rgba(255, 255, 255, 0.14)"
-                        strokeWidth={0.5}
-                      />
-                    </g>
-                  ))}
-                </g>
+            const renderStackablePlug = (pxPlug: number, pyPlug: number, angleDeg: number) => {
+              const collarLen = 12.0 + expandT * 1.4 + bootPull;
+              return (
+                <g pointerEvents="none" transform={`translate(${pxPlug.toFixed(1)}, ${pyPlug.toFixed(1)})`}>
+                  <circle cx={1.8} cy={2.8} r={bootR + 0.9} fill="rgba(2, 5, 9, 0.56)" filter="url(#dkt-cord-shadow)" />
 
-                <circle cx={0.45} cy={0.75} r={bootR + 0.25} fill={colors.bootDark} />
-                <g transform="translate(-0.55, -0.85)">
-                  <circle
-                    cx={0}
-                    cy={0}
-                    r={bootR}
-                    fill={plugGradId}
-                    stroke="rgba(4, 7, 10, 0.42)"
-                    strokeWidth={0.5}
-                  />
-                  <path
-                    d={`M ${(-bootR * 0.68).toFixed(2)} ${(bootR * 0.62).toFixed(2)} A ${(bootR - 0.55).toFixed(2)} ${(bootR - 0.55).toFixed(2)} 0 0 1 ${(bootR * 0.68).toFixed(2)} ${(-bootR * 0.62).toFixed(2)}`}
-                    fill="none"
-                    stroke="rgba(255, 255, 255, 0.34)"
-                    strokeWidth={0.8}
-                    strokeLinecap="round"
-                  />
-                  <circle cx={0} cy={0} r={bootR * 0.48} fill="url(#dkt-steel-bezel)" />
-                  <circle cx={0} cy={0} r={bootR * 0.26} fill="#080B0F" />
+                  <g transform={`rotate(${angleDeg.toFixed(1)})`} filter="url(#dkt-shadow-soft)">
+                    <path
+                      d={`M 1.8 ${(-bootR * 0.64).toFixed(2)} L ${collarLen.toFixed(2)} ${(-bootR * bootTipHalfH).toFixed(2)} L ${collarLen.toFixed(2)} ${(bootR * bootTipHalfH).toFixed(2)} L 1.8 ${(bootR * 0.64).toFixed(2)} Z`}
+                      fill={colors.bootDark}
+                    />
+                    <line
+                      x1={2.4}
+                      y1={-bootR * 0.28}
+                      x2={(11.2 + expandT * 1.3 + bootPull * 0.9).toFixed(2)}
+                      y2={-bootR * 0.18}
+                      stroke={colors.sheen}
+                      strokeOpacity={0.52 + bootTension * 0.15}
+                      strokeWidth={0.95}
+                      strokeLinecap="round"
+                    />
+                    {[5.4, 7.6, 9.8].map((rxBase, idx) => {
+                      const rxPos = rxBase + bootPull * (0.25 + idx * 0.22);
+                      return (
+                        <g key={rxBase}>
+                          <line
+                            x1={rxPos}
+                            y1={-bootR * 0.48}
+                            x2={rxPos}
+                            y2={bootR * 0.48}
+                            stroke="rgba(4, 8, 12, 0.62)"
+                            strokeWidth={0.9}
+                          />
+                          <line
+                            x1={rxPos + 0.85}
+                            y1={-bootR * 0.42}
+                            x2={rxPos + 0.85}
+                            y2={bootR * 0.42}
+                            stroke="rgba(255, 255, 255, 0.14)"
+                            strokeWidth={0.5}
+                          />
+                        </g>
+                      );
+                    })}
+                  </g>
+
+                  <circle cx={0.45} cy={0.75} r={bootR + 0.25} fill={colors.bootDark} />
+                  <g transform="translate(-0.55, -0.85)">
+                    <circle
+                      cx={0}
+                      cy={0}
+                      r={bootR}
+                      fill={plugGradId}
+                      stroke="rgba(4, 7, 10, 0.42)"
+                      strokeWidth={0.5}
+                    />
+                    <path
+                      d={`M ${(-bootR * 0.68).toFixed(2)} ${(bootR * 0.62).toFixed(2)} A ${(bootR - 0.55).toFixed(2)} ${(bootR - 0.55).toFixed(2)} 0 0 1 ${(bootR * 0.68).toFixed(2)} ${(-bootR * 0.62).toFixed(2)}`}
+                      fill="none"
+                      stroke="rgba(255, 255, 255, 0.34)"
+                      strokeWidth={0.8}
+                      strokeLinecap="round"
+                    />
+                    <circle cx={0} cy={0} r={bootR * 0.48} fill="url(#dkt-steel-bezel)" />
+                    <circle cx={0} cy={0} r={bootR * 0.26} fill="#080B0F" />
+                  </g>
                 </g>
-              </g>
-            );
+              );
+            };
 
             return (
               <g key={`boots-${wire.id}`}>
